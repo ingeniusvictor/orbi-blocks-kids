@@ -1,0 +1,8 @@
+{
+  "name": "Orbi Blocks Kids v4",
+  "description": "Un espacio infantil seguro y creativo para imaginar, construir y jugar libremente con bloques de construcción digitales interactivos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
