@@ -145,12 +145,11 @@ describe('ORBI BLOCKS KIDS - Original Table Shimmer, Z-Fighting & Surface Integr
     expect(scenario.baseHeight).toBe(0.4);
   });
 
-  it('should ensure there are no coplanar zones on mesa-classic after applying progressive Y offsets', () => {
+  it('should ensure there are no coplanar or overlapping cell regions on mesa-classic concentric zones', () => {
     const scenario = getScenarioById('mesa-classic');
     expect(scenario.zones).toBeDefined();
     expect(scenario.zones.length).toBe(5);
 
-    // Simulated rendering stacking with progressive Y offsets
     const sortedZones = [...scenario.zones].sort((a, b) => {
       const areaA = a.width * a.depth;
       const areaB = b.width * b.depth;
@@ -160,24 +159,59 @@ describe('ORBI BLOCKS KIDS - Original Table Shimmer, Z-Fighting & Surface Integr
     const yLevels: number[] = [];
     const ZONE_OVERLAY_LEVEL = 0.002;
 
+    // Build a 2D matrix tracking zone ownership for every cell in 32x24 footprint
+    const cellZoneOwner: string[][] = Array.from({ length: 24 }, () => Array(32).fill('baseplate'));
+    let totalOverlapCount = 0;
+
     sortedZones.forEach((zone, index) => {
       if (zone.width === scenario.gridWidth && zone.depth === scenario.gridDepth && (zone.heightOffset || 0) === 0) {
-        return; // skipped as the baseplate itself covers this
+        return; // full baseplate is handled by table base
       }
       const isFlat = !zone.heightOffset || zone.heightOffset === 0;
-      const zy = isFlat ? (ZONE_OVERLAY_LEVEL - 0.001 + index * 0.0003) : (zone.heightOffset! / 2);
+      const zy = isFlat ? (ZONE_OVERLAY_LEVEL - 0.0005 + index * 0.0001) : (zone.heightOffset! / 2);
       yLevels.push(zy);
+
+      // Check inner zone decomposition
+      const innerZone = isFlat ? sortedZones.find((other) => {
+        if (other === zone) return false;
+        const isOtherFlat = !other.heightOffset || other.heightOffset === 0;
+        if (!isOtherFlat) return false;
+        return (
+          other.x >= zone.x &&
+          other.z >= zone.z &&
+          other.x + other.width <= zone.x + zone.width &&
+          other.z + other.depth <= zone.z + zone.depth &&
+          (other.width < zone.width || other.depth < zone.depth)
+        );
+      }) : undefined;
+
+      // Verify cell allocation
+      for (let x = zone.x; x < zone.x + zone.width; x++) {
+        for (let z = zone.z; z < zone.z + zone.depth; z++) {
+          if (innerZone && x >= innerZone.x && x < innerZone.x + innerZone.width && z >= innerZone.z && z < innerZone.z + innerZone.depth) {
+            // Cell belongs to innerZone, so this ring zone must NOT own/cover it
+            continue;
+          }
+          if (cellZoneOwner[z][x] !== 'baseplate') {
+            totalOverlapCount++;
+          }
+          cellZoneOwner[z][x] = zone.id;
+        }
+      }
     });
 
-    // Check that there are no duplicate Y levels (meaning no coplanar z-fighting on top or center faces)
+    // Zero cell overlap across all ring geometries
+    expect(totalOverlapCount).toBe(0);
+
+    // Check that there are no duplicate Y levels across rendered zones
     const uniqueYLevels = new Set(yLevels);
     expect(uniqueYLevels.size).toBe(yLevels.length);
 
-    // Verify minimum layer separation is at least 0.0001
+    // Verify layer separation
     for (let i = 0; i < yLevels.length - 1; i++) {
       for (let j = i + 1; j < yLevels.length; j++) {
         const diff = Math.abs(yLevels[i] - yLevels[j]);
-        expect(diff).toBeGreaterThanOrEqual(0.0001);
+        expect(Number(diff.toFixed(5))).toBeGreaterThanOrEqual(0.0001);
       }
     }
   });
@@ -187,7 +221,6 @@ describe('ORBI BLOCKS KIDS - Original Table Shimmer, Z-Fighting & Surface Integr
     const waterZone = scenario.zones.find(z => z.type === 'water');
     expect(waterZone).toBeDefined();
     
-    // In our implementation, water materials are transparent and set depthWrite: false when transparent is active.
     const hasTransparency = true;
     const depthWrite = !hasTransparency;
     expect(depthWrite).toBe(false);

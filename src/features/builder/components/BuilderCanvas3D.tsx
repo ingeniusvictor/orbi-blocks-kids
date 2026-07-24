@@ -6,6 +6,7 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BlockInstance, LearnGhostInstance } from '../../../types';
 import { getBlockDefinitionById } from '../../../data/blockCatalog';
 import { NUMBER_BLUEPRINTS, LETTER_BLUEPRINTS } from '../data/educationalCatalog';
@@ -13,6 +14,7 @@ import { normalizeLearnGhostInstance, computeFinalGhostRotation, getCanonicalLea
 import { getColorById, getEnergyColorById } from '../../../data/colorCatalog';
 import { getBackgroundById } from '../../../data/backgrounds';
 import {
+  rotateCell3D,
   getBlock3DDimensions,
   getRotated3DDimensions,
   calculateSupportHeight,
@@ -5131,7 +5133,84 @@ export default function BuilderCanvas3D({
         const isFlat = !zone.heightOffset || zone.heightOffset === 0;
         // Flat zones are rendered as very thin overlays at ZONE_OVERLAY_LEVEL
         const zh = isFlat ? 0.002 : zone.heightOffset!;
-        const zoneGeom = new THREE.BoxGeometry(zone.width - 0.04, zh, zone.depth - 0.04);
+
+        const zx = zone.x + zone.width / 2 - tableWidth / 2;
+        const zz = zone.z + zone.depth / 2 - tableDepth / 2;
+        const zy = isFlat ? (ZONE_OVERLAY_LEVEL - 0.0005 + index * 0.0001) : (zh / 2);
+
+        let zoneGeom: THREE.BufferGeometry;
+
+        // Check if there is an inner flat zone nested inside this flat zone
+        const innerZone = isFlat ? sortedZones.find((other) => {
+          if (other === zone) return false;
+          const isOtherFlat = !other.heightOffset || other.heightOffset === 0;
+          if (!isOtherFlat) return false;
+          return (
+            other.x >= zone.x &&
+            other.z >= zone.z &&
+            other.x + other.width <= zone.x + zone.width &&
+            other.z + other.depth <= zone.z + zone.depth &&
+            (other.width < zone.width || other.depth < zone.depth)
+          );
+        }) : undefined;
+
+        if (isFlat && innerZone) {
+          // Decompose concentric flat ring into 4 non-overlapping sub-rectangles surrounding innerZone
+          const subGeoms: THREE.BufferGeometry[] = [];
+          
+          // 1. Top strip (full width, z from zone.z to innerZone.z)
+          const topD = innerZone.z - zone.z;
+          if (topD > 0) {
+            const topW = zone.width;
+            const topCenterX = (zone.x + topW / 2) - tableWidth / 2;
+            const topCenterZ = (zone.z + topD / 2) - tableDepth / 2;
+            const g = new THREE.BoxGeometry(topW - 0.04, zh, topD - 0.04);
+            g.translate(topCenterX - zx, 0, topCenterZ - zz);
+            subGeoms.push(g);
+          }
+
+          // 2. Bottom strip (full width, z from innerZone.z + innerZone.depth to zone.z + zone.depth)
+          const bottomD = (zone.z + zone.depth) - (innerZone.z + innerZone.depth);
+          if (bottomD > 0) {
+            const bottomW = zone.width;
+            const bottomCenterX = (zone.x + bottomW / 2) - tableWidth / 2;
+            const bottomCenterZ = ((innerZone.z + innerZone.depth) + bottomD / 2) - tableDepth / 2;
+            const g = new THREE.BoxGeometry(bottomW - 0.04, zh, bottomD - 0.04);
+            g.translate(bottomCenterX - zx, 0, bottomCenterZ - zz);
+            subGeoms.push(g);
+          }
+
+          // 3. Left strip (x from zone.x to innerZone.x, z across innerZone depth)
+          const leftW = innerZone.x - zone.x;
+          if (leftW > 0) {
+            const leftD = innerZone.depth;
+            const leftCenterX = (zone.x + leftW / 2) - tableWidth / 2;
+            const leftCenterZ = (innerZone.z + leftD / 2) - tableDepth / 2;
+            const g = new THREE.BoxGeometry(leftW - 0.04, zh, leftD - 0.04);
+            g.translate(leftCenterX - zx, 0, leftCenterZ - zz);
+            subGeoms.push(g);
+          }
+
+          // 4. Right strip (x from innerZone.x + innerZone.width to zone.x + zone.width, z across innerZone depth)
+          const rightW = (zone.x + zone.width) - (innerZone.x + innerZone.width);
+          if (rightW > 0) {
+            const rightD = innerZone.depth;
+            const rightCenterX = ((innerZone.x + innerZone.width) + rightW / 2) - tableWidth / 2;
+            const rightCenterZ = (innerZone.z + rightD / 2) - tableDepth / 2;
+            const g = new THREE.BoxGeometry(rightW - 0.04, zh, rightD - 0.04);
+            g.translate(rightCenterX - zx, 0, rightCenterZ - zz);
+            subGeoms.push(g);
+          }
+
+          if (subGeoms.length > 0) {
+            zoneGeom = BufferGeometryUtils.mergeGeometries(subGeoms);
+            subGeoms.forEach(g => g.dispose());
+          } else {
+            zoneGeom = new THREE.BoxGeometry(zone.width - 0.04, zh, zone.depth - 0.04);
+          }
+        } else {
+          zoneGeom = new THREE.BoxGeometry(zone.width - 0.04, zh, zone.depth - 0.04);
+        }
 
         const hasTransparency = !diagnostics.disableTransparencies;
         const forceMatte = diagnostics.forceMatte;
@@ -5182,14 +5261,7 @@ export default function BuilderCanvas3D({
           zoneMesh.renderOrder = index;
         }
 
-        const zx = zone.x + zone.width / 2 - tableWidth / 2;
-        const zz = zone.z + zone.depth / 2 - tableDepth / 2;
-        
-        // Centered Y calculation
-        // Each nested smaller zone sits slightly higher in Y (using index * 0.0003) to completely eliminate coplanar z-fighting!
-        const zy = isFlat ? (ZONE_OVERLAY_LEVEL - 0.001 + index * 0.0003) : (zh / 2);
         zoneMesh.position.set(zx, zy, zz);
-
         scenarioGroup.add(zoneMesh);
       });
 
@@ -6676,7 +6748,7 @@ export default function BuilderCanvas3D({
         }
       }
 
-      const tempAssembly = [...blocks, previewBlock];
+      const tempAssembly: BlockInstance[] = [...blocks, { instanceId: (previewBlock as any).instanceId || 'preview-temp', ...previewBlock } as BlockInstance];
       const integrityRes = validatePhysicalAssemblyIntegrity(tempAssembly);
       const integrityStr = integrityRes.success ? 'SECURE' : `FAIL (${integrityRes.invalidBlocks.length} loose)`;
 
@@ -7514,8 +7586,7 @@ export default function BuilderCanvas3D({
                 duplicatedStudLayers = studLayerCount > 1 ? (studLayerCount - 1) : 0;
               }
 
-              const isMesaClassic = activeScenario.id === 'mesa-classic';
-              const isPass = !isMesaClassic || (
+              const isPass = (
                 baseSurfaceCount === 1 &&
                 gridHelperCount === 1 &&
                 studLayerCount === 1 &&
