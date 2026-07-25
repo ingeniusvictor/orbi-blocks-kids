@@ -45,7 +45,7 @@ describe('MASTER CATALOG-01-QA3 — TRUE OPENINGS, TREE FIT, FUNCTIONAL JOINTS &
     const door = UNIVERSAL_REFERENCE_PIECES.find(p => p.id === 'HABITAT-01')!;
     const window = UNIVERSAL_REFERENCE_PIECES.find(p => p.id === 'HABITAT-02')!;
 
-    expect(door.behaviorType).toBe('hinged');
+    expect(door.behaviorType).toBe('static');
     expect(door.subparts.length).toBeGreaterThanOrEqual(2);
 
     expect(window.materialRoles).toContain('transparent');

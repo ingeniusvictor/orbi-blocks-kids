@@ -174,8 +174,8 @@ describe('MASTER PHYSICAL-FIT-01 — CONNECTOR MAP CERTIFICATION & PHYSICAL VALI
       const canopy: BlockInstance = {
         instanceId: 'tree_canopy_1',
         blockDefinitionId: 'NATURE-02',
-        x: 5,
-        y: 5,
+        x: 4.5,
+        y: 4.5,
         z: 1,
         rotation: 0,
         colorId: 'gaia'

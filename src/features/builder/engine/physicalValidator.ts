@@ -283,12 +283,17 @@ export function getOrbiConnectorMapForBlock(blockDefId: string): OrbiConnectorMa
     bottomSockets.push(createCustomPoint('socket_0_0', 'socket', 0, 0, 0));
     topStuds.push(createCustomPoint('stud_0_0', 'stud', 0, 0, 1));
   } else if (blockDefId === 'NATURE-02') {
-    for (let x = 0; x < 2; x++) {
-      for (let y = 0; y < 2; y++) {
-        bottomSockets.push(createCustomPoint(`socket_${x}_${y}`, 'socket', x, y, 0));
-      }
-    }
-
+    bottomSockets.push({
+      id: 'socket_center',
+      role: 'socket',
+      localGridPosition: { column: 0.5, row: 0.5, level: 0 },
+      localOffset: [1.0, 1.0, 0],
+      facing: [0, 0, -1],
+      connectorType: 'standard_stud',
+      diameter: 0.35,
+      depthOrHeight: 0.15,
+      compatibleWith: ['standard_stud']
+    });
   // Fallback for general unmapped pieces
   } else {
     const dims = getBlock3DDimensions(blockDefId);
@@ -455,20 +460,29 @@ export function validatePhysicalConnection(
 
   // 3. Compute absolute 3D position of all target's bottom sockets
   const absSockets = targetMap.bottomSockets.map(socket => {
-    const rotated = rotateCell3D(
-      socket.localGridPosition.column,
-      socket.localGridPosition.row,
-      socket.localGridPosition.level,
-      tw, td, th,
-      targetBlock.rotationX || 0,
-      targetBlock.rotationY || 0,
-      targetBlock.rotation || 0
-    );
+    const rx = targetBlock.rotationX || 0;
+    const ry = targetBlock.rotationY || 0;
+    const rz = targetBlock.rotation || 0;
+    const mirrored = targetBlock.mirrored || false;
+
+    let lx = (socket.localOffset ? socket.localOffset[0] : (socket.localGridPosition.column + 0.5)) - tw / 2;
+    let ly = (socket.localOffset ? socket.localOffset[1] : (socket.localGridPosition.row + 0.5)) - td / 2;
+    let lz = (socket.localOffset ? socket.localOffset[2] : socket.localGridPosition.level);
+
+    if (mirrored) lx = -lx;
+
+    const radZ = (rz * Math.PI) / 180;
+    const cosZ = Math.cos(radZ);
+    const sinZ = Math.sin(radZ);
+
+    const rotX = lx * cosZ - ly * sinZ;
+    const rotY = lx * sinZ + ly * cosZ;
+
     return {
       socket,
-      absX: targetBlock.x + rotated.x,
-      absY: targetBlock.y + rotated.y,
-      absZ: (targetBlock.z || 0) + rotated.z
+      absX: (targetBlock.x + tw / 2) + rotX,
+      absY: (targetBlock.y + td / 2) + rotY,
+      absZ: (targetBlock.z || 0) + lz
     };
   });
 
@@ -486,20 +500,29 @@ export function validatePhysicalConnection(
       const bh = bDims.h;
 
       const absStuds = bMap.topStuds.map(stud => {
-        const rotated = rotateCell3D(
-          stud.localGridPosition.column,
-          stud.localGridPosition.row,
-          stud.localGridPosition.level,
-          bw, bd, bh,
-          b.rotationX || 0,
-          b.rotationY || 0,
-          b.rotation || 0
-        );
+        const rx = b.rotationX || 0;
+        const ry = b.rotationY || 0;
+        const rz = b.rotation || 0;
+        const mirrored = b.mirrored || false;
+
+        let lx = (stud.localOffset ? stud.localOffset[0] : (stud.localGridPosition.column + 0.5)) - bw / 2;
+        let ly = (stud.localOffset ? stud.localOffset[1] : (stud.localGridPosition.row + 0.5)) - bd / 2;
+        let lz = (stud.localOffset ? stud.localOffset[2] : stud.localGridPosition.level);
+
+        if (mirrored) lx = -lx;
+
+        const radZ = (rz * Math.PI) / 180;
+        const cosZ = Math.cos(radZ);
+        const sinZ = Math.sin(radZ);
+
+        const rotX = lx * cosZ - ly * sinZ;
+        const rotY = lx * sinZ + ly * cosZ;
+
         return {
           stud,
-          absX: b.x + rotated.x,
-          absY: b.y + rotated.y,
-          absZ: (b.z || 0) + rotated.z
+          absX: (b.x + bw / 2) + rotX,
+          absY: (b.y + bd / 2) + rotY,
+          absZ: (b.z || 0) + lz
         };
       });
 
@@ -693,15 +716,42 @@ export function getSnappedPiecePosition(
   rx_m: number, ry_m: number, rz_m: number,
   mirrored_m: boolean
 ): { x: number; y: number; z: number } {
-  const col = mirrored_m ? (w_m - 1 - mc.localGridPosition.column) : mc.localGridPosition.column;
-  const rotatedCell = rotateCell3D(col, mc.localGridPosition.row, mc.localGridPosition.level, w_m, d_m, h_m, rx_m, ry_m, rz_m);
-  
   let worldFacing_m = rotateVector3D(mc.facing, rx_m, ry_m, rz_m);
   if (mirrored_m) {
     worldFacing_m[0] = -worldFacing_m[0];
   }
 
   const isPlug = (mc.role === 'stud' && pc_world.worldFacing[2] === -1) || (mc.role === 'socket' && pc_world.worldFacing[2] === 1);
+
+  if (mc.localOffset) {
+    const lx = (mirrored_m ? (w_m - mc.localOffset[0]) : mc.localOffset[0]) - w_m / 2;
+    const ly = mc.localOffset[1] - d_m / 2;
+    const lz = mc.localOffset[2];
+
+    const radZ = (rz_m * Math.PI) / 180;
+    const cosZ = Math.cos(radZ);
+    const sinZ = Math.sin(radZ);
+
+    const rotX = lx * cosZ - ly * sinZ;
+    const rotY = lx * sinZ + ly * cosZ;
+
+    const targetCX = isPlug ? pc_world.cx : pc_world.cx - Math.round(worldFacing_m[0]);
+    const targetCY = isPlug ? pc_world.cy : pc_world.cy - Math.round(worldFacing_m[1]);
+    const targetCZ = isPlug ? pc_world.cz : pc_world.cz - Math.round(worldFacing_m[2]);
+
+    const movingCenterX = targetCX - rotX;
+    const movingCenterY = targetCY - rotY;
+    const movingCenterZ = targetCZ - lz;
+
+    return {
+      x: movingCenterX - w_m / 2,
+      y: movingCenterY - d_m / 2,
+      z: movingCenterZ
+    };
+  }
+
+  const col = mirrored_m ? (w_m - 1 - mc.localGridPosition.column) : mc.localGridPosition.column;
+  const rotatedCell = rotateCell3D(col, mc.localGridPosition.row, mc.localGridPosition.level, w_m, d_m, h_m, rx_m, ry_m, rz_m);
   
   if (isPlug) {
     return {
@@ -778,8 +828,8 @@ export function resolveConnectorDrivenPlacement({
   for (let bx = startX; bx < endX; bx++) {
     for (let by = startY; by < endY; by++) {
       boardConnectors.push({
-        cx: bx,
-        cy: by,
+        cx: bx + 0.5,
+        cy: by + 0.5,
         cz: 0,
         worldFacing: [0, 0, 1],
         id: `board_stud_${bx}_${by}`,
@@ -818,26 +868,37 @@ export function resolveConnectorDrivenPlacement({
     ];
 
     for (const pc of pConnectors) {
-      const pCol = p.mirrored ? (pw - 1 - pc.localGridPosition.column) : pc.localGridPosition.column;
-      const rotatedCell = rotateCell3D(
-        pCol, pc.localGridPosition.row, pc.localGridPosition.level,
-        pw, pd, ph,
-        p.rotationX || 0,
-        p.rotationY || 0,
-        p.rotation || 0
-      );
-      
-      let worldFacing = rotateVector3D(pc.facing, p.rotationX || 0, p.rotationY || 0, p.rotation || 0);
-      if (p.mirrored) {
-        worldFacing[0] = -worldFacing[0];
-      }
+      const rx = p.rotationX || 0;
+      const ry = p.rotationY || 0;
+      const rz = p.rotation || 0;
+      const mirrored = p.mirrored || false;
+
+      let localX = (pc.localOffset ? pc.localOffset[0] : (pc.localGridPosition.column + 0.5)) - pw / 2;
+      let localY = (pc.localOffset ? pc.localOffset[1] : (pc.localGridPosition.row + 0.5)) - pd / 2;
+      let localZ = (pc.localOffset ? pc.localOffset[2] : pc.localGridPosition.level);
+
+      if (mirrored) localX = -localX;
+
+      const radZ = (rz * Math.PI) / 180;
+      const cosZ = Math.cos(radZ);
+      const sinZ = Math.sin(radZ);
+
+      const rotX = localX * cosZ - localY * sinZ;
+      const rotY = localX * sinZ + localY * cosZ;
+
+      const pcWorldCX = (p.x + pw / 2) + rotX;
+      const pcWorldCY = (p.y + pd / 2) + rotY;
+      const pcWorldCZ = (p.z || 0) + localZ;
+
+      let worldFacing = rotateVector3D(pc.facing, rx, ry, rz);
+      if (mirrored) worldFacing[0] = -worldFacing[0];
 
       placedWorldConnectors.push({
         pieceInstanceId: p.instanceId,
         connector: pc,
-        cx: p.x + rotatedCell.x,
-        cy: p.y + rotatedCell.y,
-        cz: (p.z || 0) + rotatedCell.z,
+        cx: pcWorldCX,
+        cy: pcWorldCY,
+        cz: pcWorldCZ,
         worldFacing
       });
     }
@@ -960,7 +1021,12 @@ export function resolveConnectorDrivenPlacement({
   }
 
   if (candidates.length > 0) {
-    candidates.sort((a, b) => a.distance - b.distance);
+    candidates.sort((a, b) => {
+      if (a.reason !== b.reason) {
+        return a.reason === "PIECE_CONNECTION" ? -1 : 1;
+      }
+      return a.distance - b.distance;
+    });
     const best = candidates[0];
 
     if (best.distance < 8.0) {

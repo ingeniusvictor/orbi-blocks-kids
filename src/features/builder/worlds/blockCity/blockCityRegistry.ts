@@ -186,9 +186,11 @@ export function globalCellToLocalCell(
   chunkColumns = 16,
   chunkRows = 16
 ): { localColumn: number; localRow: number } {
+  const colInt = Math.floor(globalColumn);
+  const rowInt = Math.floor(globalRow);
   return {
-    localColumn: ((globalColumn % chunkColumns) + chunkColumns) % chunkColumns,
-    localRow: ((globalRow % chunkRows) + chunkRows) % chunkRows,
+    localColumn: ((colInt % chunkColumns) + chunkColumns) % chunkColumns,
+    localRow: ((rowInt % chunkRows) + chunkRows) % chunkRows,
   };
 }
 

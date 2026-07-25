@@ -354,10 +354,12 @@ export function getEnergyWorldDefinition(worldId: string): EnergyWorldDefinition
 
 export function isEnergyWorldCellActive(worldId: string, col: number, row: number): boolean {
   const profile = resolveWorldProfile(worldId);
-  if (col < 0 || col >= profile.logicalColumns || row < 0 || row >= profile.logicalRows) {
+  const c = Math.floor(col);
+  const r = Math.floor(row);
+  if (c < 0 || c >= profile.logicalColumns || r < 0 || r >= profile.logicalRows) {
     return false;
   }
-  return profile.activeCellMask[row]?.[col] ?? false;
+  return profile.activeCellMask[r]?.[c] ?? false;
 }
 
 export function getEnergyWorldCameraPreset(worldId: string) {

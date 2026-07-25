@@ -152,6 +152,7 @@ export interface BlockDefinition {
   tags: string[];
   universalSpec?: any;
   connectorMap?: OrbiConnectorMap;
+  placementStrategy?: 'grid' | 'connector' | 'hybrid';
 }
 
 export interface BlockInstance {

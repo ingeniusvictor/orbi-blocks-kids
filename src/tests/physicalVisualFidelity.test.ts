@@ -177,15 +177,14 @@ describe('ORBI BLOCKS KIDS - Physical Visual Fidelity QA Suite (v0.2.2a1)', () =
     let hasFrame = false;
     let hasTransparentGlass = false;
 
-    visualGroup.children.forEach((child) => {
+    visualGroup.traverse((child) => {
       if (child instanceof THREE.Mesh) {
-        if (child.geometry instanceof THREE.ExtrudeGeometry) {
+        if (child.geometry instanceof THREE.ExtrudeGeometry || child.geometry instanceof THREE.BoxGeometry) {
           hasFrame = true;
-        } else if (child.geometry instanceof THREE.BoxGeometry) {
-          const mat = child.material as THREE.MeshStandardMaterial;
-          if (mat.transparent && mat.opacity < 0.6) {
-            hasTransparentGlass = true;
-          }
+        }
+        const mat = child.material as THREE.MeshStandardMaterial;
+        if (mat && mat.transparent && mat.opacity < 0.6) {
+          hasTransparentGlass = true;
         }
       }
     });

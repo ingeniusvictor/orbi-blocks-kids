@@ -38,6 +38,7 @@ import { resolveBuildSurface, ResolvedBuildSurface } from '../utils/buildSurface
 import { resolveWorldProfile } from '../worlds/energyWorlds/energyWorldRegistry';
 import { CITY_DISTRICTS, globalCellToChunk, globalGridToWorld, CityDistrictDefinition } from '../worlds/blockCity/blockCityRegistry';
 import { CityChunkManager } from '../worlds/blockCity/CityChunkManager';
+import { quantizePlacementCoordinate, getFractionalAnchor } from '../engine/coordinatePolicy';
 
 export const OrbiConnectorSpec = CentralSpec;
 
@@ -769,106 +770,169 @@ export function createPhysicalVisualMesh(
     return visualGroup;
   }
 
-  // 6. HABITAT-01 / DoorFrameTemplate
-  if (template === 'DoorFrameTemplate' || def?.id === 'HABITAT-01') {
-    const doorAngle = ((jointValues?.['door_hinge'] ?? 30) * Math.PI) / 180;
+  // 6. HABITAT-01 / DoorFrameTemplate (Puerta Arquitectónica ORBI 2x1x3)
+  // Physical manufacturability status: UNVERIFIED — PHYSICAL METROLOGY, SAFETY AND PROTOTYPE VALIDATION REQUIRED
+  if (template === 'DoorFrameTemplate' || def?.id === 'HABITAT-01' || def?.id === 'orbi_marco_puerta_2x3') {
     const bodyGroup = new THREE.Group();
     visualGroup.add(bodyGroup);
 
-    const frameShape = createRoundedRectPath(2, 1, 0.12);
-    const hole = createRoundedRectPath(1.4, 0.6, 0.05);
-    frameShape.holes.push(hole);
+    // Architectural Frame (Modular Submeshes - W=2, H=3, D=1)
+    const jambLeftMat = material;
+    const jambGeom = new THREE.BoxGeometry(0.24, 2.84, 0.92);
+    
+    const jambLeft = new THREE.Mesh(jambGeom, jambLeftMat);
+    jambLeft.position.set(-0.88, -0.04, 0);
+    jambLeft.castShadow = true;
+    jambLeft.receiveShadow = true;
+    bodyGroup.add(jambLeft);
 
-    const frameGeom = new THREE.ExtrudeGeometry(frameShape, {
-      depth: 2,
-      bevelEnabled: true,
-      bevelThickness: 0.02,
-      bevelSize: 0.02,
-      bevelSegments: 2,
-      curveSegments: 12
-    });
-    frameGeom.rotateX(-Math.PI / 2);
-    frameGeom.center();
-    const frameMesh = new THREE.Mesh(frameGeom, material);
-    frameMesh.castShadow = true;
-    bodyGroup.add(frameMesh);
+    const jambRight = new THREE.Mesh(jambGeom, jambLeftMat);
+    jambRight.position.set(0.88, -0.04, 0);
+    jambRight.castShadow = true;
+    jambRight.receiveShadow = true;
+    bodyGroup.add(jambRight);
 
+    const lintelGeom = new THREE.BoxGeometry(2.00, 0.24, 0.96);
+    const lintelMesh = new THREE.Mesh(lintelGeom, jambLeftMat);
+    lintelMesh.position.set(0, 1.38, 0);
+    lintelMesh.castShadow = true;
+    lintelMesh.receiveShadow = true;
+    bodyGroup.add(lintelMesh);
+
+    const thresholdGeom = new THREE.BoxGeometry(2.00, 0.16, 0.96);
+    const thresholdMesh = new THREE.Mesh(thresholdGeom, jambLeftMat);
+    thresholdMesh.position.set(0, -1.42, 0);
+    thresholdMesh.castShadow = true;
+    thresholdMesh.receiveShadow = true;
+    bodyGroup.add(thresholdMesh);
+
+    // Inset Recessed Door Leaf (Static closed for this phase)
+    const doorLeafGeom = new THREE.BoxGeometry(1.50, 2.64, 0.14);
+    const doorLeafMesh = new THREE.Mesh(doorLeafGeom, material);
+    doorLeafMesh.position.set(0, -0.04, -0.06);
+    doorLeafMesh.castShadow = true;
+    doorLeafMesh.receiveShadow = true;
+    bodyGroup.add(doorLeafMesh);
+
+    // Decorative Upper Panel Trim (Front Face +Z)
+    const upperTrimGeom = new THREE.BoxGeometry(1.26, 1.06, 0.04);
+    const upperTrimMesh = new THREE.Mesh(upperTrimGeom, material);
+    upperTrimMesh.position.set(0, 0.58, 0.03);
+    upperTrimMesh.castShadow = true;
+    bodyGroup.add(upperTrimMesh);
+
+    // Decorative Lower Recessed Panel Trim (Front Face +Z)
+    const lowerTrimGeom = new THREE.BoxGeometry(1.26, 1.14, 0.04);
+    const lowerTrimMesh = new THREE.Mesh(lowerTrimGeom, material);
+    lowerTrimMesh.position.set(0, -0.66, 0.03);
+    lowerTrimMesh.castShadow = true;
+    bodyGroup.add(lowerTrimMesh);
+
+    // Handle Assembly & Escutcheon Plate (Front Face +Z)
+    const handlePlateGeom = new THREE.BoxGeometry(0.10, 0.28, 0.04);
+    const handlePlateMat = new THREE.MeshStandardMaterial({ color: 0xca8a04, metalness: 0.85, roughness: 0.2 });
+    const handlePlateMesh = new THREE.Mesh(handlePlateGeom, handlePlateMat);
+    handlePlateMesh.position.set(0.56, -0.06, 0.05);
+    bodyGroup.add(handlePlateMesh);
+
+    const knobGeom = new THREE.CylinderGeometry(0.05, 0.05, 0.16, 12);
+    knobGeom.rotateX(Math.PI / 2);
+    const knobMesh = new THREE.Mesh(knobGeom, handlePlateMat);
+    knobMesh.position.set(0.56, -0.06, 0.13);
+    bodyGroup.add(knobMesh);
+
+    // Physical Hinge Knuckles (on left jamb exterior)
+    const hingeGeom = new THREE.CylinderGeometry(0.06, 0.06, 0.24, 12);
+    const hingeMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.4 });
+    const upperHinge = new THREE.Mesh(hingeGeom, hingeMat);
+    upperHinge.position.set(-0.74, 0.80, 0.02);
+    bodyGroup.add(upperHinge);
+
+    const lowerHinge = new THREE.Mesh(hingeGeom, hingeMat);
+    lowerHinge.position.set(-0.74, -0.80, 0.02);
+    bodyGroup.add(lowerHinge);
+
+    // Exactly 2 Top Studs & 2 Bottom Sockets at Height = 3
     for (let sx = 0; sx < 2; sx++) {
       const sm = createSemiRoundedConnector(material, spec, clippingPlanes, showHighContrastDevMode);
-      sm.position.set(sx - 0.5, 1, 0);
+      sm.position.set(sx - 0.5, 1.5, 0);
       visualGroup.add(sm);
 
       const sleeve = createInnerSocketSleeve(material, spec, clippingPlanes, showHighContrastDevMode);
-      sleeve.position.set(sx - 0.5, -1 + spec.socketDepth / 2, 0);
+      sleeve.position.set(sx - 0.5, -1.5 + spec.socketDepth / 2, 0);
       visualGroup.add(sleeve);
     }
-
-    const doorGroup = new THREE.Group();
-    doorGroup.position.set(-0.68, 0, 0);
-    doorGroup.rotation.y = doorAngle;
-    bodyGroup.add(doorGroup);
-
-    const doorPanelGeom = new THREE.BoxGeometry(1.35, 1.65, 0.12);
-    doorPanelGeom.translate(0.675, 0, 0);
-    const doorMesh = new THREE.Mesh(doorPanelGeom, material);
-    doorMesh.castShadow = true;
-    doorGroup.add(doorMesh);
-
-    const knobGeom = new THREE.SphereGeometry(0.08, 12, 12);
-    const knobMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.8, roughness: 0.2 });
-    const knobMesh = new THREE.Mesh(knobGeom, knobMat);
-    knobMesh.position.set(1.2, 0, 0.1);
-    doorGroup.add(knobMesh);
 
     return visualGroup;
   }
 
-  // 7. HABITAT-02 / WindowFrameTemplate
-  if (template === 'WindowFrameTemplate' || def?.id === 'HABITAT-02') {
-    const winShape = createRoundedRectPath(2, 1, 0.12);
-    const hole = createRoundedRectPath(1.5, 0.6, 0.05);
-    winShape.holes.push(hole);
+  // 7. HABITAT-02 / WindowFrameTemplate (Ventana Arquitectónica ORBI 2x1x2)
+  // Physical manufacturability status: UNVERIFIED — PHYSICAL METROLOGY, SAFETY AND PROTOTYPE VALIDATION REQUIRED
+  if (template === 'WindowFrameTemplate' || def?.id === 'HABITAT-02' || def?.id === 'block_ventana_2x2') {
+    const bodyGroup = new THREE.Group();
+    visualGroup.add(bodyGroup);
 
-    const frameGeom = new THREE.ExtrudeGeometry(winShape, {
-      depth: 2,
-      bevelEnabled: true,
-      bevelThickness: 0.02,
-      bevelSize: 0.02,
-      bevelSegments: 2,
-      curveSegments: 12
-    });
-    frameGeom.rotateX(-Math.PI / 2);
-    frameGeom.center();
-    const frameMesh = new THREE.Mesh(frameGeom, material);
-    frameMesh.castShadow = true;
-    visualGroup.add(frameMesh);
+    // Frame Jambs & Lintel (W=2, H=2, D=1)
+    const frameGeom = new THREE.BoxGeometry(0.24, 1.76, 0.88);
+    const leftFrame = new THREE.Mesh(frameGeom, material);
+    leftFrame.position.set(-0.88, 0.02, 0);
+    leftFrame.castShadow = true;
+    leftFrame.receiveShadow = true;
+    bodyGroup.add(leftFrame);
 
-    const glassGeom = new THREE.BoxGeometry(1.48, 1.75, 0.08);
+    const rightFrame = new THREE.Mesh(frameGeom, material);
+    rightFrame.position.set(0.88, 0.02, 0);
+    rightFrame.castShadow = true;
+    rightFrame.receiveShadow = true;
+    bodyGroup.add(rightFrame);
+
+    const lintelGeom = new THREE.BoxGeometry(2.00, 0.22, 0.92);
+    const lintelMesh = new THREE.Mesh(lintelGeom, material);
+    lintelMesh.position.set(0, 0.89, 0);
+    lintelMesh.castShadow = true;
+    lintelMesh.receiveShadow = true;
+    bodyGroup.add(lintelMesh);
+
+    // Exterior Bottom Window Sill (Projects forward on Exterior Face +Z)
+    const sillGeom = new THREE.BoxGeometry(2.04, 0.20, 0.98);
+    const sillMesh = new THREE.Mesh(sillGeom, material);
+    sillMesh.position.set(0, -0.90, 0.04);
+    sillMesh.castShadow = true;
+    sillMesh.receiveShadow = true;
+    bodyGroup.add(sillMesh);
+
+    // Integrated Translucent Acrylic Glass Pane
+    const glassGeom = new THREE.BoxGeometry(1.52, 1.54, 0.06);
     const glassMat = new THREE.MeshStandardMaterial({
       color: 0xbae6fd,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.40,
       roughness: 0.1,
-      metalness: 0.85
+      metalness: 0.8
     });
     const glassMesh = new THREE.Mesh(glassGeom, glassMat);
-    visualGroup.add(glassMesh);
+    glassMesh.position.set(0, 0.01, 0);
+    bodyGroup.add(glassMesh);
 
-    const muntinH = new THREE.BoxGeometry(1.48, 0.06, 0.1);
+    // Cross Muntin Bars
+    const muntinH = new THREE.BoxGeometry(1.52, 0.06, 0.08);
     const mH = new THREE.Mesh(muntinH, material);
-    visualGroup.add(mH);
+    mH.position.set(0, 0.01, 0);
+    bodyGroup.add(mH);
 
-    const muntinV = new THREE.BoxGeometry(0.06, 1.75, 0.1);
+    const muntinV = new THREE.BoxGeometry(0.06, 1.54, 0.08);
     const mV = new THREE.Mesh(muntinV, material);
-    visualGroup.add(mV);
+    mV.position.set(0, 0.01, 0);
+    bodyGroup.add(mV);
 
+    // Exactly 2 Top Studs & 2 Bottom Sockets at Height = 2
     for (let sx = 0; sx < 2; sx++) {
       const sm = createSemiRoundedConnector(material, spec, clippingPlanes, showHighContrastDevMode);
-      sm.position.set(sx - 0.5, 1, 0);
+      sm.position.set(sx - 0.5, 1.0, 0);
       visualGroup.add(sm);
 
       const sleeve = createInnerSocketSleeve(material, spec, clippingPlanes, showHighContrastDevMode);
-      sleeve.position.set(sx - 0.5, -1 + spec.socketDepth / 2, 0);
+      sleeve.position.set(sx - 0.5, -1.0 + spec.socketDepth / 2, 0);
       visualGroup.add(sleeve);
     }
 
@@ -1844,8 +1908,6 @@ export function createPhysicalVisualMesh(
     template === 'StraightSlopeTemplate' ||
     template === 'CornerSlopeTemplate' ||
     template === 'WheelTemplate' ||
-    template === 'WindowFrameTemplate' ||
-    template === 'DoorFrameTemplate' ||
     template === 'RotorTemplate' ||
     template === 'FenceTemplate' ||
     template === 'OrganicCloudTemplate' ||
@@ -1860,8 +1922,7 @@ export function createPhysicalVisualMesh(
     def.id === 'orbi_copa_arbol' ||
     def.rendererKey === 'block_inclinado_1x2' ||
     def.rendererKey === 'block_arco_2x1' ||
-    def.rendererKey === 'block_rueda_1x1' ||
-    def.rendererKey === 'block_ventana_2x2';
+    def.rendererKey === 'block_rueda_1x1';
 
   // Apply clipping planes to main material if active
   if (clippingPlanes.length > 0 && (material as any).clippingPlanes === undefined) {
@@ -4154,8 +4215,11 @@ export default function BuilderCanvas3D({
         const gridXFloat = hitPoint.x + tableWidth / 2 - rw / 2;
         const gridYFloat = hitPoint.z + tableDepth / 2 - rd / 2;
 
-        const gx = Math.round(gridXFloat);
-        const gy = Math.round(gridYFloat);
+        const targetDef = getBlockDefinitionById(targetDefId);
+        const strategy = targetDef?.placementStrategy || 'grid';
+
+        const gx = quantizePlacementCoordinate(gridXFloat, strategy, 0);
+        const gy = quantizePlacementCoordinate(gridYFloat, strategy, 0);
 
         const clampedGX = Math.max(0, Math.min(gx, tableWidth - rw));
         const clampedGY = Math.max(0, Math.min(gy, tableDepth - rd));
@@ -4172,6 +4236,30 @@ export default function BuilderCanvas3D({
           tableWidth,
           tableDepth
         );
+
+        if (targetDef && targetDef.placementStrategy === 'connector') {
+          const solverRes = resolveConnectorDrivenPlacement({
+            movingPieceDefinition: targetDef,
+            movingTransform: {
+              x: clampedGX,
+              y: clampedGY,
+              z: calculatedZ,
+              rotation: targetRotation,
+              rotationX: rx,
+              rotationY: ry,
+              mirrored: preview ? (preview as any).mirrored : false
+            } as any,
+            nearbyPlacedPieces: blocksRef.current
+          });
+
+          if (solverRes.valid) {
+            return {
+              x: solverRes.snappedTransform.x,
+              y: solverRes.snappedTransform.y,
+              z: solverRes.snappedTransform.z
+            };
+          }
+        }
 
         return { x: clampedGX, y: clampedGY, z: calculatedZ };
       }
@@ -4603,8 +4691,13 @@ export default function BuilderCanvas3D({
         const gridXFloat = desiredX + tableWidth / 2 - rw / 2;
         const gridYFloat = desiredZ + tableDepth / 2 - rd / 2;
 
-        const gx = Math.round(gridXFloat);
-        const gy = Math.round(gridYFloat);
+        const blockDef = getBlockDefinitionById(blockObj.blockDefinitionId);
+        const strategy = blockDef?.placementStrategy || 'grid';
+        const anchorX = getFractionalAnchor(blockObj.x);
+        const anchorY = getFractionalAnchor(blockObj.y);
+
+        const gx = quantizePlacementCoordinate(gridXFloat, strategy, anchorX);
+        const gy = quantizePlacementCoordinate(gridYFloat, strategy, anchorY);
 
         const clampedGX = Math.max(0, Math.min(gx, tableWidth - rw));
         const clampedGY = Math.max(0, Math.min(gy, tableDepth - rd));

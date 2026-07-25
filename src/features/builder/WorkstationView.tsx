@@ -43,6 +43,7 @@ import {
   OrbiKidsSegmentedControl
 } from '../../components/OrbiKidsComponents';
 import { BLOCKS, getBlockDefinitionById } from '../../data/blockCatalog';
+import { quantizePlacementCoordinate, getFractionalAnchor, getPlacementStrategyForBlock } from './engine/coordinatePolicy';
 import { getTubularConnections } from './utils/tubular';
 import { resolveBuildSurface, validateAllPlacedPiecesAgainstSurface } from './utils/buildSurface';
 import { resolveWorldProfile } from './worlds/energyWorlds/energyWorldRegistry';
@@ -823,9 +824,11 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
       const bProfile = getRotated3DDimensions(b.widthUnits || 1, b.heightUnits || 1, 1, b.rotation);
       const bW = bProfile.rw;
       const bD = bProfile.rd;
+      const bxInt = Math.floor(b.x);
+      const byInt = Math.floor(b.y);
       for (let rx = 0; rx < bW; rx++) {
         for (let ry = 0; ry < bD; ry++) {
-          occupiedRealCells.add(`${b.x + rx},${b.y + ry}`);
+          occupiedRealCells.add(`${bxInt + rx},${byInt + ry}`);
         }
       }
     });
@@ -1406,7 +1409,7 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
     let childConnectorId: string | undefined = undefined;
     let connectionType: string | undefined = undefined;
 
-    if ((window as any).connectorDrivenPlacementEnabled === 'true' && def) {
+    if (def && (def.placementStrategy === 'connector' || (window as any).connectorDrivenPlacementEnabled === 'true')) {
       const solverRes = resolveConnectorDrivenPlacement({
         movingPieceDefinition: def,
         movingTransform: {
@@ -1550,8 +1553,11 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
       const rx = -ly;
       const ry = lx;
 
-      const nextX = Math.round(rx + cx);
-      const nextY = Math.round(ry + cy);
+      const strategy = getPlacementStrategyForBlock(b.blockDefinitionId);
+      const anchorX = getFractionalAnchor(b.x);
+      const anchorY = getFractionalAnchor(b.y);
+      const nextX = quantizePlacementCoordinate(rx + cx, strategy, anchorX);
+      const nextY = quantizePlacementCoordinate(ry + cy, strategy, anchorY);
       const nextRot = ((b.rotation || 0) + 90) % 360;
 
       return {

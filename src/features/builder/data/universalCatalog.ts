@@ -337,15 +337,15 @@ export const UNIVERSAL_REFERENCE_PIECES: OrbiUniversalPieceDefinition[] = [
     ]
   },
 
-  // 6. HABITAT-01 — Puerta Batiente 2x3
+  // 6. HABITAT-01 — Puerta Arquitectónica ORBI 2x1x3
   {
     id: 'HABITAT-01',
     catalogVersion: UNIVERSAL_CATALOG_VERSION,
-    displayName: 'Puerta Batiente con Marco 2x3',
-    shortName: 'Puerta 2x3',
+    displayName: 'Puerta Arquitectónica ORBI 2x1x3',
+    shortName: 'Puerta 2x1x3',
     family: 'habitat',
     category: 'habitat',
-    behaviorType: 'hinged',
+    behaviorType: 'static',
     footprint: { columns: 2, rows: 1 },
     visualBoundsProfile: 'door_frame_2x3',
     collisionProfile: 'door_frame_box',
@@ -355,7 +355,7 @@ export const UNIVERSAL_REFERENCE_PIECES: OrbiUniversalPieceDefinition[] = [
     materialRoles: ['body', 'accent'],
     allowedRotations: [0, 90, 180, 270],
     thumbnailProfile: 'isometric_door_open',
-    educationalDescription: 'Puerta funcional abatible de 0° a 100° montada en marco modular.',
+    educationalDescription: 'Puerta arquitectónica ORBI 2x1x3 con marco modular, dintel, umbral y hoja empotrada. UNVERIFIED — PHYSICAL METROLOGY, SAFETY AND PROTOTYPE VALIDATION REQUIRED',
     suggestedUses: ['Casa', 'Estación de tren', 'Garaje', 'Castillo'],
     compatibilityTags: ['orbi-standard', 'habitat', 'door'],
     subparts: [
@@ -373,7 +373,7 @@ export const UNIVERSAL_REFERENCE_PIECES: OrbiUniversalPieceDefinition[] = [
       {
         id: 'door_panel',
         role: 'door',
-        localPosition: [-0.7, 0, 0],
+        localPosition: [0, 0, 0],
         localRotation: [0, 0, 0],
         geometryProfile: 'door_leaf_panel',
         materialRole: 'accent',
@@ -389,7 +389,7 @@ export const UNIVERSAL_REFERENCE_PIECES: OrbiUniversalPieceDefinition[] = [
         parentSubpartId: 'frame',
         childSubpartId: 'door_panel',
         localAnchor: [-0.7, 0, 0],
-        localAxis: [0, 1, 0], // Rotates around Y
+        localAxis: [0, 1, 0],
         minimumValue: 0,
         maximumValue: 100,
         defaultValue: 30,
@@ -401,12 +401,12 @@ export const UNIVERSAL_REFERENCE_PIECES: OrbiUniversalPieceDefinition[] = [
     ]
   },
 
-  // 7. HABITAT-02 — Ventana Transparente 2x2
+  // 7. HABITAT-02 — Ventana Arquitectónica ORBI 2x1x2
   {
     id: 'HABITAT-02',
     catalogVersion: UNIVERSAL_CATALOG_VERSION,
-    displayName: 'Ventana con Cristal Transparente 2x2',
-    shortName: 'Ventana Transparente',
+    displayName: 'Ventana Arquitectónica ORBI 2x1x2',
+    shortName: 'Ventana 2x1x2',
     family: 'habitat',
     category: 'habitat',
     behaviorType: 'static',
@@ -419,7 +419,7 @@ export const UNIVERSAL_REFERENCE_PIECES: OrbiUniversalPieceDefinition[] = [
     materialRoles: ['body', 'transparent'],
     allowedRotations: [0, 90, 180, 270],
     thumbnailProfile: 'isometric_window_glass',
-    educationalDescription: 'Marco de ventana con panel de cristal óptico transparente.',
+    educationalDescription: 'Ventana arquitectónica ORBI 2x1x2 con alféizar exterior, dintel, marco biselado y cristal translúcido integrado. UNVERIFIED — PHYSICAL METROLOGY, SAFETY AND PROTOTYPE VALIDATION REQUIRED',
     suggestedUses: ['Edificios', 'Vagones de pasajeros', 'Torre de observación', 'Invernadero'],
     compatibilityTags: ['orbi-standard', 'habitat', 'window', 'transparent'],
     subparts: [
@@ -445,7 +445,8 @@ export const UNIVERSAL_REFERENCE_PIECES: OrbiUniversalPieceDefinition[] = [
         independentlyPersistent: false,
         independentlyCollidable: false
       }
-    ]
+    ],
+    joints: []
   },
 
   // 8. NATURE-01 — Tronco Modular 1x1
@@ -461,6 +462,7 @@ export const UNIVERSAL_REFERENCE_PIECES: OrbiUniversalPieceDefinition[] = [
     visualBoundsProfile: 'trunk_1x1',
     collisionProfile: 'cylinder_1x1',
     placementProfile: 'standard',
+    placementStrategy: 'grid',
     supportProfile: 'fixed',
     heightProfile: 'standard',
     materialRoles: ['body'],
@@ -497,6 +499,7 @@ export const UNIVERSAL_REFERENCE_PIECES: OrbiUniversalPieceDefinition[] = [
     visualBoundsProfile: 'foliage_2x2',
     collisionProfile: 'organic_canopy',
     placementProfile: 'standard',
+    placementStrategy: 'connector',
     supportProfile: 'not-supporting',
     heightProfile: 'double',
     materialRoles: ['body'],
@@ -680,7 +683,8 @@ export function convertUniversalPieceToBlockDef(def: OrbiUniversalPieceDefinitio
     heightProfile: (['half', 'standard', 'double'].includes(def.heightProfile as string) ? def.heightProfile : 'standard') as any,
     educationalDescription: def.educationalDescription,
     futureVehicleUses: def.suggestedUses,
-    universalSpec: def
+    universalSpec: def,
+    placementStrategy: (def as any).placementStrategy || 'grid'
   };
 }
 

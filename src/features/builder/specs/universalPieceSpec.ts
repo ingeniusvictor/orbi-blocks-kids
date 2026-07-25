@@ -150,6 +150,7 @@ export interface OrbiUniversalPieceDefinition {
   educationalDescription: string;
   suggestedUses: string[];
   compatibilityTags: string[];
+  placementStrategy?: 'grid' | 'connector' | 'hybrid';
 }
 
 export interface OrbiFunctionalPieceState {

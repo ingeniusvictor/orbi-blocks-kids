@@ -353,33 +353,31 @@ export function check3DCellOverlap(
   profileA: PlacementProfile, ax: number, ay: number, az: number,
   profileB: PlacementProfile, bx: number, by: number, bz: number
 ): boolean {
-  const mapB = new Map<string, { zMin: number; zMax: number }[]>();
-  
   const ha = profileA.dimensions.h;
   const hb = profileB.dimensions.h;
 
-  profileB.occupiedCells.forEach(c => {
-    const key = `${bx + c.x},${by + c.y}`;
-    const zMin = bz + c.z;
-    const zMax = bz + c.z + Math.min(1.0, hb - c.z);
-    
-    if (!mapB.has(key)) {
-      mapB.set(key, []);
-    }
-    mapB.get(key)!.push({ zMin, zMax });
-  });
+  for (const ca of profileA.occupiedCells) {
+    const axMin = ax + ca.x;
+    const axMax = ax + ca.x + 1.0;
+    const ayMin = ay + ca.y;
+    const ayMax = ay + ca.y + 1.0;
+    const azMin = az + ca.z;
+    const azMax = az + ca.z + Math.min(1.0, ha - ca.z);
 
-  for (const c of profileA.occupiedCells) {
-    const key = `${ax + c.x},${ay + c.y}`;
-    const intervals = mapB.get(key);
-    if (intervals) {
-      const zMinA = az + c.z;
-      const zMaxA = az + c.z + Math.min(1.0, ha - c.z);
-      
-      for (const inv of intervals) {
-        if (intervalsOverlap(zMinA, zMaxA, inv.zMin, inv.zMax)) {
-          return true;
-        }
+    for (const cb of profileB.occupiedCells) {
+      const bxMin = bx + cb.x;
+      const bxMax = bx + cb.x + 1.0;
+      const byMin = by + cb.y;
+      const byMax = by + cb.y + 1.0;
+      const bzMin = bz + cb.z;
+      const bzMax = bz + cb.z + Math.min(1.0, hb - cb.z);
+
+      if (
+        intervalsOverlap(axMin, axMax, bxMin, bxMax) &&
+        intervalsOverlap(ayMin, ayMax, byMin, byMax) &&
+        intervalsOverlap(azMin, azMax, bzMin, bzMax)
+      ) {
+        return true;
       }
     }
   }
@@ -545,12 +543,12 @@ export function isPlacementValid3D(
     const footprint = getTableFootprint(worldId, gridWidth, gridDepth);
     const hasInvalidCell = Array.from(horizontalCells).some(key => {
       const [cx, cy] = key.split(',').map(Number);
-      const absX = x + cx;
-      const absY = y + cy;
+      const absX = Math.floor(x + cx);
+      const absY = Math.floor(y + cy);
       if (absX < 0 || absX >= gridWidth || absY < 0 || absY >= gridDepth) {
         return true;
       }
-      return !footprint.activeCellMask[absY][absX];
+      return !(footprint.activeCellMask[absY]?.[absX] ?? false);
     });
 
     if (hasInvalidCell) {
