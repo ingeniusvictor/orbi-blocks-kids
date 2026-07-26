@@ -51,7 +51,8 @@ export type GeometryTemplateKey =
   | 'WingTemplate'
   | 'TailFinTemplate'
   | 'LandingGearTemplate'
-  | 'HelicopterRotorTemplate';
+  | 'HelicopterRotorTemplate'
+  | 'HabitatAdapterTemplate';
 
 export type ConstructionFamily =
   | 'core'
@@ -113,7 +114,7 @@ export interface BlockDefinition {
   category: 'basics' | 'tubular' | 'soft' | 'shapes' | 'special' | 'learn' | 'vehicles' | 'mechanisms' | 'habitat' | 'nature' | 'creatures' | 'aviation';
   constructionFamily?: ConstructionFamily;
   catalogCategory?: 'basics' | 'tubular' | 'soft' | 'shapes' | 'special' | 'vehicles' | 'mechanisms' | 'habitat' | 'nature' | 'creatures' | 'aviation';
-  displayFamily?: 'ORBI CORE' | 'ORBI FLOW' | 'ORBI SOFT' | 'ORBI MOTION' | 'ORBI AVIATION' | 'ORBI LEGACY';
+  displayFamily?: 'ORBI CORE' | 'ORBI FLOW' | 'ORBI SOFT' | 'ORBI MOTION' | 'ORBI AVIATION' | 'ORBI HABITAT' | 'ORBI NATURE' | 'ORBI CREATURES' | 'ORBI LEGACY';
   catalogStatus?: 'legacy-pending-physical-audit';
   widthUnits: number; // width in grid units
   heightUnits: number; // height in grid units

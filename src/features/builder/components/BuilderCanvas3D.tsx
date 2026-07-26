@@ -32,7 +32,8 @@ import {
   getAllConnectorsForBlock,
   getOrbiConnectorMapForBlock,
   validatePhysicalAssemblyIntegrity,
-  rotateVector3D
+  rotateVector3D,
+  computeCanonicalPieceOrigin
 } from '../engine/physicalValidator';
 import { resolveBuildSurface, ResolvedBuildSurface } from '../utils/buildSurface';
 import { resolveWorldProfile } from '../worlds/energyWorlds/energyWorldRegistry';
@@ -310,6 +311,73 @@ function createSemiRoundedConnector(
   domeMesh.receiveShadow = true;
   group.add(domeMesh);
   
+  return group;
+}
+
+// Helper to create Side/Front Facing Connector (Stud) with origin (0,0,0) at its rear base ring
+function createSideFacingConnector(
+  material: THREE.Material,
+  spec: typeof CentralSpec = CentralSpec,
+  clippingPlanes: THREE.Plane[] = [],
+  showHighContrastDevMode: boolean = false
+): THREE.Group {
+  const group = new THREE.Group();
+  
+  const R = orbiConnectorVisualSpec.visibleDiameter / 2;
+  const hCyl = orbiConnectorVisualSpec.visibleCylinderHeight;
+  const hDome = orbiConnectorVisualSpec.visibleDomeHeight;
+  const hFillet = orbiConnectorVisualSpec.baseFilletHeight;
+  const flareR = orbiConnectorVisualSpec.baseFlareRadius;
+  const radialSegs = orbiConnectorVisualSpec.radialSegments;
+  const verticalSegs = orbiConnectorVisualSpec.verticalSegments;
+
+  let activeMat = material;
+  if (showHighContrastDevMode) {
+    activeMat = new THREE.MeshStandardMaterial({
+      color: 0xff00ff,
+      roughness: 0.1,
+      metalness: 0.8,
+    });
+  }
+
+  const activeMatWithClip = clippingPlanes.length > 0 
+    ? activeMat.clone() 
+    : activeMat;
+  if (clippingPlanes.length > 0) {
+    activeMatWithClip.clippingPlanes = clippingPlanes;
+  }
+
+  const studBody = new THREE.Group();
+
+  // 1. Base Fillet (z=0 to z=-hFillet)
+  const filletGeom = new THREE.CylinderGeometry(R, flareR, hFillet, radialSegs);
+  filletGeom.rotateX(-Math.PI / 2);
+  const filletMesh = new THREE.Mesh(filletGeom, activeMatWithClip);
+  filletMesh.position.z = -hFillet / 2;
+  filletMesh.castShadow = true;
+  filletMesh.receiveShadow = true;
+  studBody.add(filletMesh);
+
+  // 2. Main Stud Cylinder (z=-hFillet to z=-(hFillet+hCyl))
+  const cylGeom = new THREE.CylinderGeometry(R, R, hCyl, radialSegs);
+  cylGeom.rotateX(-Math.PI / 2);
+  const cylMesh = new THREE.Mesh(cylGeom, activeMatWithClip);
+  cylMesh.position.z = -(hFillet + hCyl / 2);
+  cylMesh.castShadow = true;
+  cylMesh.receiveShadow = true;
+  studBody.add(cylMesh);
+
+  // 3. Dome Cap (z=-(hFillet+hCyl) to z=-(hFillet+hCyl+hDome))
+  const domeGeom = new THREE.SphereGeometry(R, radialSegs, verticalSegs, 0, Math.PI * 2, 0, Math.PI / 2);
+  domeGeom.rotateX(-Math.PI / 2);
+  const domeMesh = new THREE.Mesh(domeGeom, activeMatWithClip);
+  domeMesh.scale.set(1, 1, hDome / R);
+  domeMesh.position.z = -(hFillet + hCyl);
+  domeMesh.castShadow = true;
+  domeMesh.receiveShadow = true;
+  studBody.add(domeMesh);
+
+  group.add(studBody);
   return group;
 }
 
@@ -1051,6 +1119,77 @@ export function createPhysicalVisualMesh(
       const highlightM = new THREE.Mesh(highlightG, whiteMat);
       highlightM.position.set(ex + 0.05, 0.05, 0.68);
       bodyGroup.add(highlightM);
+    });
+
+    return visualGroup;
+  }
+
+  // 11. HABITAT-03 / HabitatAdapterTemplate (Adaptador Muro-a-Techo 45° 2x2)
+  if (template === 'HabitatAdapterTemplate' || def?.id === 'HABITAT-03' || def?.id === 'orbi_adaptador_techo_2x2') {
+    const bodyGroup = new THREE.Group();
+    visualGroup.add(bodyGroup);
+
+    const w = dims.w;
+    const h = dims.h || 1.0;
+    const d = dims.d;
+
+    const wedgeShape = new THREE.Shape();
+    wedgeShape.moveTo(-d / 2, -h / 2);
+    wedgeShape.lineTo(d / 2, h / 2);
+    wedgeShape.lineTo(d / 2, -h / 2);
+    wedgeShape.closePath();
+
+    const geom = new THREE.ExtrudeGeometry(wedgeShape, {
+      depth: w - 0.04,
+      bevelEnabled: true,
+      bevelThickness: 0.015,
+      bevelSize: 0.015,
+      bevelSegments: 2,
+      curveSegments: 12
+    });
+    geom.center();
+    geom.rotateY(Math.PI / 2);
+
+    const mesh = new THREE.Mesh(geom, material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    bodyGroup.add(mesh);
+
+    // 4 Bottom Sockets
+    for (let sx = 0; sx < w; sx++) {
+      for (let sz = 0; sz < d; sz++) {
+        const sleeve = createInnerSocketSleeve(material, spec, clippingPlanes, showHighContrastDevMode);
+        const studX = sx - w / 2 + 0.5;
+        const studZ = sz - d / 2 + 0.5;
+        sleeve.position.set(studX, -h / 2 + spec.socketDepth / 2, studZ);
+        visualGroup.add(sleeve);
+      }
+    }
+
+    // Original 4 Inclined Top Studs at 45 degrees (PRESERVED)
+    const studsOffsets = [
+      { x: -0.5, y: -0.1464, z: -0.6464 },
+      { x: +0.5, y: -0.1464, z: -0.6464 },
+      { x: -0.5, y: +0.5607, z: +0.0607 },
+      { x: +0.5, y: +0.5607, z: +0.0607 }
+    ];
+
+    studsOffsets.forEach(st => {
+      const sm = createSemiRoundedConnector(material, spec, clippingPlanes, showHighContrastDevMode);
+      sm.position.set(st.x, st.y, st.z);
+      sm.rotation.x = -Math.PI / 4;
+      visualGroup.add(sm);
+    });
+
+    // 2 Front-Facing Studs (Interface C) on Vertical Front Wall (FULLY EXPOSED OUTWARD)
+    const frontStudOffsets = [
+      { x: -0.5, y: 0.0, z: -d / 2 },
+      { x: +0.5, y: 0.0, z: -d / 2 }
+    ];
+    frontStudOffsets.forEach(st => {
+      const sm = createSideFacingConnector(material, spec, clippingPlanes, showHighContrastDevMode);
+      sm.position.set(st.x, st.y, st.z); // Rear base ring touches front wall (z = -1.0); stud body extends forward along -Z
+      visualGroup.add(sm);
     });
 
     return visualGroup;
@@ -4738,6 +4877,23 @@ export default function BuilderCanvas3D({
           targetGX = blockObj.x;
           targetGY = blockObj.y;
           targetZ = blockObj.z || 0;
+        } else {
+          const blockDef = getBlockDefinitionById(blockObj.blockDefinitionId);
+          if (blockDef && (blockDef.placementStrategy === 'connector' || blockObj.blockDefinitionId === 'HABITAT-03')) {
+            const canonical = computeCanonicalPieceOrigin({
+              blockDefinitionId: blockObj.blockDefinitionId,
+              x: targetGX,
+              y: targetGY,
+              z: targetZ,
+              rotation: blockObj.rotation || 0,
+              rotationX: rx,
+              rotationY: ry,
+              mirrored: blockObj.mirrored
+            });
+            targetGX = canonical.x;
+            targetGY = canonical.y;
+            targetZ = canonical.z;
+          }
         }
 
         if (targetGX !== blockObj.x || targetGY !== blockObj.y || targetZ !== blockObj.z) {

@@ -8,6 +8,7 @@ import { getBlockDefinitionById } from '../../../data/blockCatalog';
 import { isBlockCityCellActiveViaChunk } from '../worlds/blockCity/blockCityRegistry';
 import { isEnergyWorld, isEnergyWorldCellActive } from '../worlds/energyWorlds/energyWorldRegistry';
 import { isHydroPilotCellActive } from '../worlds/energyWorlds/hydroPilotWorld';
+import { PieceTransform, resolveConnectorDrivenPlacement, computeCanonicalPieceOrigin } from './physicalValidator';
 
 export const GRID_SIZE_3D = 12; // 12x12 square building board
 
@@ -624,11 +625,62 @@ export function moveBlock3D(
   }
 
   let nz = block.z || 0;
-
   if (manualVerticalOverride) {
-    // If lifting or lowering manually
     nz = Math.max(0, nz + dz);
-  } else {
+  }
+
+  // Canonical connector-driven placement solver during movement
+  const def = getBlockDefinitionById(block.blockDefinitionId);
+  const otherBlocks = blocks.filter(b => b.instanceId !== block.instanceId);
+
+  if (def) {
+    const candidateTransform: PieceTransform = {
+      x: nx,
+      y: ny,
+      z: manualVerticalOverride ? nz : (block.z || 0),
+      rotation: rz,
+      rotationX: rx,
+      rotationY: ry
+    };
+
+    const solverRes = resolveConnectorDrivenPlacement({
+      movingPieceDefinition: def,
+      movingTransform: candidateTransform,
+      nearbyPlacedPieces: otherBlocks
+    });
+
+    if (solverRes.valid && solverRes.snappedTransform) {
+      return {
+        ...block,
+        x: solverRes.snappedTransform.x,
+        y: solverRes.snappedTransform.y,
+        z: solverRes.snappedTransform.z,
+        parentPieceInstanceId: solverRes.parentPieceInstanceId,
+        parentConnectorId: solverRes.parentConnectorId,
+        childConnectorId: solverRes.childConnectorId,
+        updatedAt: Date.now()
+      };
+    }
+  }
+
+  // Canonical connector anchor re-alignment during movement for connector pieces (e.g. HABITAT-03)
+  if (def && (def.placementStrategy === 'connector' || def.id === 'HABITAT-03')) {
+    const canonical = computeCanonicalPieceOrigin({
+      blockDefinitionId: block.blockDefinitionId,
+      x: nx,
+      y: ny,
+      z: manualVerticalOverride ? nz : (block.z || 0),
+      rotation: rz,
+      rotationX: rx,
+      rotationY: ry,
+      mirrored: block.mirrored
+    });
+    nx = canonical.x;
+    ny = canonical.y;
+    nz = canonical.z;
+  }
+
+  if (!manualVerticalOverride) {
     // Auto stack on top of whatever is underneath the new horizontal spot
     nz = calculateSupportHeight(block.instanceId, block.blockDefinitionId, nx, ny, rz, blocks, rx, ry, gridWidth, gridDepth);
   }

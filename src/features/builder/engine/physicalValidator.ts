@@ -5,7 +5,7 @@
 
 import { BlockInstance, OrbiConnectorMap, OrbiConnectorPoint } from '../../../types';
 import { getBlockDefinitionById } from '../../../data/blockCatalog';
-import { rotateCell3D, getBlock3DDimensions, isPlacementValid3D } from './builderEngine3D';
+import { rotateCell3D, getBlock3DDimensions, isPlacementValid3D, getPlacementProfile } from './builderEngine3D';
 
 export interface ConnectionValidationResult {
   success: boolean;
@@ -243,6 +243,84 @@ export function getOrbiConnectorMapForBlock(blockDefId: string): OrbiConnectorMa
       diameter: 0.35,
       depthOrHeight: 1,
       compatibleWith: ['axle']
+    });
+
+  } else if (blockDefId === 'HABITAT-03' || blockDefId === 'orbi_adaptador_techo_2x2') {
+    // 4 Bottom Sockets at level Z=0, facing [0, 0, -1]
+    for (let x = 0; x < 2; x++) {
+      for (let y = 0; y < 2; y++) {
+        bottomSockets.push(createCustomPoint(`socket_${x}_${y}`, 'socket', x, y, 0));
+      }
+    }
+
+    // Original 4 Inclined Top Studs at 45 degrees along Y depth (PRESERVED)
+    topStuds.push({
+      id: 'inclined_stud_0_0',
+      role: 'stud',
+      localGridPosition: { column: 0, row: 0, level: 0 },
+      localOffset: [0.5, 0.3536, 0.3536],
+      facing: [0, -0.7071, 0.7071],
+      connectorType: 'orbi_inclined_45',
+      diameter: 0.35,
+      depthOrHeight: 0.15,
+      compatibleWith: ['orbi_inclined_45', 'standard_stud']
+    });
+    topStuds.push({
+      id: 'inclined_stud_1_0',
+      role: 'stud',
+      localGridPosition: { column: 1, row: 0, level: 0 },
+      localOffset: [1.5, 0.3536, 0.3536],
+      facing: [0, -0.7071, 0.7071],
+      connectorType: 'orbi_inclined_45',
+      diameter: 0.35,
+      depthOrHeight: 0.15,
+      compatibleWith: ['orbi_inclined_45', 'standard_stud']
+    });
+    topStuds.push({
+      id: 'inclined_stud_0_1',
+      role: 'stud',
+      localGridPosition: { column: 0, row: 1, level: 0 },
+      localOffset: [0.5, 1.0607, 1.0607],
+      facing: [0, -0.7071, 0.7071],
+      connectorType: 'orbi_inclined_45',
+      diameter: 0.35,
+      depthOrHeight: 0.15,
+      compatibleWith: ['orbi_inclined_45', 'standard_stud']
+    });
+    topStuds.push({
+      id: 'inclined_stud_1_1',
+      role: 'stud',
+      localGridPosition: { column: 1, row: 1, level: 0 },
+      localOffset: [1.5, 1.0607, 1.0607],
+      facing: [0, -0.7071, 0.7071],
+      connectorType: 'orbi_inclined_45',
+      diameter: 0.35,
+      depthOrHeight: 0.15,
+      compatibleWith: ['orbi_inclined_45', 'standard_stud']
+    });
+
+    // 2 Front-Facing Studs on Vertical Front Wall (ADDED)
+    topStuds.push({
+      id: 'front_stud_0',
+      role: 'stud',
+      localGridPosition: { column: 0, row: 0, level: 0 },
+      localOffset: [0.5, 0.0, 0.5],
+      facing: [0, -1, 0],
+      connectorType: 'standard_stud',
+      diameter: 0.35,
+      depthOrHeight: 0.15,
+      compatibleWith: ['standard_stud']
+    });
+    topStuds.push({
+      id: 'front_stud_1',
+      role: 'stud',
+      localGridPosition: { column: 1, row: 0, level: 0 },
+      localOffset: [1.5, 0.0, 0.5],
+      facing: [0, -1, 0],
+      connectorType: 'standard_stud',
+      diameter: 0.35,
+      depthOrHeight: 0.15,
+      compatibleWith: ['standard_stud']
     });
 
   // 3. MOTION / TRAIN FAMILY
@@ -707,6 +785,77 @@ export function areConnectorsCompatible(c1: OrbiConnectorPoint, c2: OrbiConnecto
   if (c1.role === c2.role && c1.role === 'coupling') return true;
 
   return false;
+}
+
+export function computeCanonicalPieceOrigin({
+  blockDefinitionId,
+  x,
+  y,
+  z,
+  rotation = 0,
+  rotationX = 0,
+  rotationY = 0,
+  mirrored = false
+}: {
+  blockDefinitionId: string;
+  x: number;
+  y: number;
+  z: number;
+  rotation?: number;
+  rotationX?: number;
+  rotationY?: number;
+  mirrored?: boolean;
+}): { x: number; y: number; z: number } {
+  const def = getBlockDefinitionById(blockDefinitionId);
+  if (!def) return { x, y, z };
+
+  const w = def.dimensions.width;
+  const d = def.dimensions.depth;
+
+  const profile = getPlacementProfile(blockDefinitionId, rotation, rotationX, rotationY);
+  const rw = profile.boundingExtents.max.x;
+  const rd = profile.boundingExtents.max.y;
+
+  const map = getOrbiConnectorMapForBlock(blockDefinitionId);
+  if (!map || map.bottomSockets.length === 0) {
+    return { x: Math.round(x), y: Math.round(y), z };
+  }
+
+  const anchorSocket = map.bottomSockets[0];
+  let lx = (anchorSocket.localOffset ? anchorSocket.localOffset[0] : (anchorSocket.localGridPosition.column + 0.5)) - w / 2;
+  let ly = (anchorSocket.localOffset ? anchorSocket.localOffset[1] : (anchorSocket.localGridPosition.row + 0.5)) - d / 2;
+
+  if (mirrored) lx = -lx;
+
+  const radZ = (rotation * Math.PI) / 180;
+  const cosZ = Math.cos(radZ);
+  const sinZ = Math.sin(radZ);
+
+  const rotX = lx * cosZ - ly * sinZ;
+  const rotY = lx * sinZ + ly * cosZ;
+
+  const candidateCenterX = x + rw / 2;
+  const candidateCenterY = y + rd / 2;
+
+  const candidateSocketX = candidateCenterX + rotX;
+  const candidateSocketY = candidateCenterY + rotY;
+
+  const snappedSocketX = Math.round(candidateSocketX - 0.5) + 0.5;
+  const snappedSocketY = Math.round(candidateSocketY - 0.5) + 0.5;
+
+  const snappedCenterX = snappedSocketX - rotX;
+  const snappedCenterY = snappedSocketY - rotY;
+
+  const snappedX = snappedCenterX - rw / 2;
+  const snappedY = snappedCenterY - rd / 2;
+
+  const cleanEps = (v: number) => (Math.abs(v) < 1e-9 ? 0 : (Math.abs(v - Math.round(v)) < 1e-9 ? Math.round(v) : v));
+
+  return {
+    x: cleanEps(snappedX),
+    y: cleanEps(snappedY),
+    z
+  };
 }
 
 export function getSnappedPiecePosition(

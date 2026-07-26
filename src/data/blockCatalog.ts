@@ -438,6 +438,30 @@ export const BLOCKS: BlockDefinition[] = [
     tags: ['puerta', 'marco', 'formas']
   },
   {
+    id: 'HABITAT-03',
+    nameKey: 'Adaptador Muro-a-Techo 45° (2x2)',
+    category: 'habitat',
+    constructionFamily: 'habitat',
+    displayFamily: 'ORBI HABITAT',
+    widthUnits: 2,
+    heightUnits: 1,
+    allowedRotations: [0, 90, 180, 270],
+    rendererKey: 'orbi_adaptador_techo_2x2',
+    defaultColor: 'termo',
+    heightProfile: 'standard',
+    family: 'habitat',
+    geometryTemplate: 'HabitatAdapterTemplate',
+    dimensions: { width: 2, depth: 2, height: 1 },
+    allowedRotationSteps: { x: [0], y: [0], z: [0, 90, 180, 270] },
+    placementProfileKey: 'standard',
+    connectionProfileKey: 'orbi_standard_connection',
+    thumbnailRendererKey: 'isometric_slope',
+    defaultEnergyId: 'termo',
+    complexityLevel: 1,
+    tags: ['habitat', 'roof', 'adapter', '45deg'],
+    placementStrategy: 'connector'
+  },
+  {
     id: 'orbi_techo_curvo_2x2',
     nameKey: 'Techo Curvo (2x2)',
     category: 'shapes',
@@ -1313,7 +1337,8 @@ export class GeometryTemplateRegistryClass {
       { key: 'WingTemplate', name: 'Ala Principal', description: 'Superficie alar plana/curva para sustentación aérea.', hasStuds: true, requiresExtrusion: true },
       { key: 'TailFinTemplate', name: 'Cola Estabilizadora', description: 'Estabilizador de deriva vertical.', hasStuds: true, requiresExtrusion: true },
       { key: 'LandingGearTemplate', name: 'Tren de Aterrizaje', description: 'Estructura de soporte de ruedas para aterrizaje.', hasStuds: true, requiresExtrusion: true },
-      { key: 'HelicopterRotorTemplate', name: 'Rotor Superior', description: 'Rotor de helicóptero cinético.', hasStuds: true, requiresExtrusion: true }
+      { key: 'HelicopterRotorTemplate', name: 'Rotor Superior', description: 'Rotor de helicóptero cinético.', hasStuds: true, requiresExtrusion: true },
+      { key: 'HabitatAdapterTemplate', name: 'Adaptador de Techo 45°', description: 'Adaptador angular de muro a techo.', hasStuds: true, requiresExtrusion: true }
     ];
     templates.forEach(t => this.register(t));
   }

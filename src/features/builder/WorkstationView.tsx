@@ -73,7 +73,7 @@ import {
   check3DCellOverlap
 } from './engine/builderEngine3D';
 import { rotateBlock } from './engine/builderEngine';
-import { validatePhysicalConnection, validatePhysicalAssemblyIntegrity, resolveConnectorDrivenPlacement } from './engine/physicalValidator';
+import { validatePhysicalConnection, validatePhysicalAssemblyIntegrity, resolveConnectorDrivenPlacement, computeCanonicalPieceOrigin } from './engine/physicalValidator';
 import BuilderCanvas3D from './components/BuilderCanvas3D';
 
 export function adjustColorBrightness(hex: string, percent: number): string {
@@ -1521,14 +1521,35 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
   // Dragging / raycast movement updating callback (for placed blocks)
   const handleUpdateBlockFromCanvas = (updatedBlock: BlockInstance) => {
     setBlocks((curr) => {
-      const existing = curr.find((b) => b.instanceId === updatedBlock.instanceId);
+      let finalBlock = updatedBlock;
+      const def = getBlockDefinitionById(updatedBlock.blockDefinitionId);
+      if (def && (def.placementStrategy === 'connector' || updatedBlock.blockDefinitionId === 'HABITAT-03')) {
+        const canonical = computeCanonicalPieceOrigin({
+          blockDefinitionId: updatedBlock.blockDefinitionId,
+          x: updatedBlock.x,
+          y: updatedBlock.y,
+          z: updatedBlock.z || 0,
+          rotation: updatedBlock.rotation || 0,
+          rotationX: updatedBlock.rotationX || 0,
+          rotationY: updatedBlock.rotationY || 0,
+          mirrored: updatedBlock.mirrored
+        });
+        finalBlock = {
+          ...updatedBlock,
+          x: canonical.x,
+          y: canonical.y,
+          z: canonical.z
+        };
+      }
+
+      const existing = curr.find((b) => b.instanceId === finalBlock.instanceId);
       if (existing) {
-        const hasMoved = existing.x !== updatedBlock.x || existing.y !== updatedBlock.y || (existing.z || 0) !== (updatedBlock.z || 0);
+        const hasMoved = existing.x !== finalBlock.x || existing.y !== finalBlock.y || (existing.z || 0) !== (finalBlock.z || 0);
         if (hasMoved) {
           pushHistory(curr);
         }
       }
-      return curr.map((b) => b.instanceId === updatedBlock.instanceId ? updatedBlock : b);
+      return curr.map((b) => b.instanceId === finalBlock.instanceId ? finalBlock : b);
     });
   };
 
@@ -1713,7 +1734,25 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
     }
 
     const moved = moveBlock3D(target, dx, dy, dz, blocks, manualZ, cols, rws, scenarioId);
-    setBlocks((curr) => curr.map((b) => b.instanceId === selectedBlockId ? moved : b));
+    const deltaX = moved.x - target.x;
+    const deltaY = moved.y - target.y;
+    const deltaZ = moved.z - target.z;
+
+    setBlocks((curr) =>
+      curr.map((b) => {
+        if (b.instanceId === selectedBlockId) return moved;
+        if (b.parentPieceInstanceId === selectedBlockId) {
+          return {
+            ...b,
+            x: b.x + deltaX,
+            y: b.y + deltaY,
+            z: (b.z || 0) + deltaZ,
+            updatedAt: Date.now()
+          };
+        }
+        return b;
+      })
+    );
   };
 
   const handleRotateAxis = (axis: 'X' | 'Y' | 'Z') => {
@@ -1845,8 +1884,28 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
           rws
         );
 
+        let finalX = b.x;
+        let finalY = b.y;
+        const def = getBlockDefinitionById(b.blockDefinitionId);
+        if (def && (def.placementStrategy === 'connector' || b.blockDefinitionId === 'HABITAT-03')) {
+          const canonical = computeCanonicalPieceOrigin({
+            blockDefinitionId: b.blockDefinitionId,
+            x: b.x,
+            y: b.y,
+            z: nextZ,
+            rotation: rz,
+            rotationX: rx,
+            rotationY: ry,
+            mirrored: b.mirrored
+          });
+          finalX = canonical.x;
+          finalY = canonical.y;
+        }
+
         return {
           ...b,
+          x: finalX,
+          y: finalY,
           rotation: rz,
           rotationX: rx,
           rotationY: ry,
