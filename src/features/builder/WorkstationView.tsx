@@ -73,6 +73,7 @@ import {
   check3DCellOverlap
 } from './engine/builderEngine3D';
 import { rotateBlock } from './engine/builderEngine';
+import { normalizeRotationAngle, stepRotationAngle, snapToNearest45Angle } from './engine/rotationPolicy';
 import { validatePhysicalConnection, validatePhysicalAssemblyIntegrity, resolveConnectorDrivenPlacement, computeCanonicalPieceOrigin } from './engine/physicalValidator';
 import BuilderCanvas3D from './components/BuilderCanvas3D';
 
@@ -1579,7 +1580,7 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
       const anchorY = getFractionalAnchor(b.y);
       const nextX = quantizePlacementCoordinate(rx + cx, strategy, anchorX);
       const nextY = quantizePlacementCoordinate(ry + cy, strategy, anchorY);
-      const nextRot = ((b.rotation || 0) + 90) % 360;
+      const nextRot = stepRotationAngle(b.rotation || 0, 1, 45);
 
       return {
         ...b,
@@ -1773,11 +1774,11 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
       let ry = (previewBlock as any).rotationY || 0;
 
       if (axis === 'Z') {
-        rz = (rz + 90) % 360;
+        rz = stepRotationAngle(rz, 1, 45);
       } else if (axis === 'X') {
-        rx = (rx + 90) % 360;
+        rx = stepRotationAngle(rx, 1, 45);
       } else if (axis === 'Y') {
-        ry = (ry + 90) % 360;
+        ry = stepRotationAngle(ry, 1, 45);
       }
 
       const nextZ = calculateSupportHeight(
@@ -1864,11 +1865,11 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
         let ry = b.rotationY || 0;
 
         if (axis === 'Z') {
-          rz = (rz + 90) % 360;
+          rz = stepRotationAngle(rz, 1, 45);
         } else if (axis === 'X') {
-          rx = (rx + 90) % 360;
+          rx = stepRotationAngle(rx, 1, 45);
         } else if (axis === 'Y') {
-          ry = (ry + 90) % 360;
+          ry = stepRotationAngle(ry, 1, 45);
         }
 
         const nextZ = calculateSupportHeight(
@@ -3838,13 +3839,13 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
                   <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
                     <div className="flex flex-col text-left">
                       <span className="text-[10px] font-black text-blue-600 uppercase tracking-wide">Giro Plano</span>
-                      <span className="text-[8px] font-bold text-slate-400">Rotar todo el grupo en 90°</span>
+                      <span className="text-[8px] font-bold text-slate-400">Rotar todo el grupo en 45°</span>
                     </div>
                     <button
                       onClick={() => handleRotateAxis('Z')}
                       className="px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white font-black text-xs rounded-xl hover:scale-102 active:scale-95 transition-all shadow-xs cursor-pointer"
                     >
-                      Rotar 90° 🔄
+                      Rotar 45° 🔄
                     </button>
                   </div>
                 </div>
@@ -3949,13 +3950,13 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
                   <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
                     <div className="flex flex-col text-left">
                       <span className="text-[10px] font-black text-blue-600 uppercase tracking-wide">Giro Plano</span>
-                      <span className="text-[8px] font-bold text-slate-400">Rotar todo el grupo en 90°</span>
+                      <span className="text-[8px] font-bold text-slate-400">Rotar todo el grupo en 45°</span>
                     </div>
                     <button
                       onClick={() => handleRotateAxis('Z')}
                       className="px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white font-black text-xs rounded-xl hover:scale-102 active:scale-95 transition-all shadow-xs cursor-pointer"
                     >
-                      Rotar 90° 🔄
+                      Rotar 45° 🔄
                     </button>
                   </div>
                 </div>

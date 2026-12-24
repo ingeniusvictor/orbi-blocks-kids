@@ -218,14 +218,15 @@ describe('ORBI BLOCKS KIDS - Core Builder Engine Unit Tests', () => {
 
   // Test 7: rotateBlock
   describe('rotateBlock', () => {
-    it('should rotate in valid 90 degree increments', () => {
-      expect(rotateBlock(0)).toBe(90);
-      expect(rotateBlock(90)).toBe(180);
-      expect(rotateBlock(180)).toBe(270);
+    it('should rotate in valid 45 degree increments', () => {
+      expect(rotateBlock(0)).toBe(45);
+      expect(rotateBlock(45)).toBe(90);
+      expect(rotateBlock(90)).toBe(135);
+      expect(rotateBlock(315)).toBe(0);
     });
 
     it('should normalize rotation after 360 degrees', () => {
-      expect(rotateBlock(270)).toBe(0);
+      expect(rotateBlock(315)).toBe(0);
     });
   });
 

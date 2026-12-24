@@ -146,11 +146,13 @@ export function createBlockInstance(
   };
 }
 
+import { stepRotationAngle } from './rotationPolicy';
+
 /**
- * Rotates a block 90 degrees clockwise.
+ * Rotates a block 45 degrees clockwise.
  */
 export function rotateBlock(currentRotation: number): number {
-  return (currentRotation + 90) % 360;
+  return stepRotationAngle(currentRotation, 1, 45);
 }
 
 /**
@@ -173,7 +175,7 @@ export function duplicateBlock(
   
   const clamped = clampToBoard(newX, newY, w, h, maxCols, maxRows);
   
-  return createBlockInstance(
+  const duplicated = createBlockInstance(
     block.blockDefinitionId,
     clamped.x,
     clamped.y,
@@ -181,4 +183,12 @@ export function duplicateBlock(
     highestZIndex + 1,
     block.rotation
   );
+
+  return {
+    ...duplicated,
+    z: block.z,
+    rotationX: block.rotationX,
+    rotationY: block.rotationY,
+    mirrored: block.mirrored
+  };
 }

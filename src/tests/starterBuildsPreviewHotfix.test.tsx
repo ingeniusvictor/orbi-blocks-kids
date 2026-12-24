@@ -260,7 +260,7 @@ describe('STARTER-BUILDS-01-HOTFIX — PREVIEW RUNTIME RESTORATION TESTS', () =>
     fireEvent.click(trainBtn);
 
     // Check motion/rotate control buttons are available
-    const rotateBtn = screen.getByText('Rotar 90° 🔄');
+    const rotateBtn = screen.getByRole('button', { name: /Rotar/i });
     expect(rotateBtn).toBeDefined();
 
     // Rotate preview
