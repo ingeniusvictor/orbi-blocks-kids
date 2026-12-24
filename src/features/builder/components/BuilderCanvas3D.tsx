@@ -39,6 +39,12 @@ import {
   computeCanonicalPieceOrigin
 } from '../engine/physicalValidator';
 import { resolveBuildSurface, ResolvedBuildSurface } from '../utils/buildSurface';
+import {
+  getReadableFogDensity,
+  softenLightColor,
+  MIN_AMBIENT_INTENSITY,
+  MIN_MAIN_LIGHT_INTENSITY
+} from '../worlds/worldAtmosphere';
 import { resolveWorldProfile } from '../worlds/energyWorlds/energyWorldRegistry';
 import { CITY_DISTRICTS, globalCellToChunk, globalGridToWorld, CityDistrictDefinition } from '../worlds/blockCity/blockCityRegistry';
 import { CityChunkManager } from '../worlds/blockCity/CityChunkManager';
@@ -3938,110 +3944,6 @@ export default function BuilderCanvas3D({
     };
   };
 
-  // Update Background Scene Colors and Environment
-  useEffect(() => {
-    const scene = sceneRef.current;
-    if (!scene) return;
-
-    const scSettings = getBackgroundSettingsForScenario(activeScenario.id);
-
-    const hexToHexNum = (hexStr: string): number => parseInt(hexStr.replace('#', '0x'));
-    const clearColor = scSettings.clearColor;
-    const plateColor = hexToHexNum(activeScenario.palette.base);
-    const studColor = hexToHexNum(activeScenario.palette.accent);
-    const borderColor = hexToHexNum(activeScenario.palette.border);
-    const fogDensity = scSettings.fogDensity;
-    const ambientColor = scSettings.ambientColor;
-    const ambientIntensity = scSettings.ambientIntensity;
-    const dirColor = scSettings.dirColor;
-    const dirIntensity = scSettings.dirIntensity;
-    const fillColor = scSettings.fillColor;
-    const fillIntensity = scSettings.fillIntensity;
-
-    const tableWidth = activeScenario.gridWidth;
-    const tableDepth = activeScenario.gridDepth;
-    const tableHeight = activeScenario.baseHeight || 0.4;
-
-    // Apply Background & Fog
-    scene.background = new THREE.Color(clearColor);
-    scene.fog = new THREE.FogExp2(clearColor, fogDensity);
-
-    // Apply Baseplate Colors and Recreate Geometries to support dynamic board sizes!
-    const tableGroup = scene.getObjectByName('table_group') as THREE.Group;
-    const tableMesh = scene.getObjectByName('table_mesh') as THREE.Group;
-    const rimMesh = scene.getObjectByName('rim_mesh') as THREE.Group;
-    if (tableGroup && tableMesh && rimMesh) {
-      const quality = QUALITY_PRESETS[activeQualityPresetId];
-      const shadowsEnabled = quality.enableShadows && !diagnostics.disableShadows;
-      rebuildTableAndRim(
-        tableGroup,
-        activeScenario.id,
-        tableWidth,
-        tableDepth,
-        tableHeight,
-        plateColor,
-        borderColor,
-        shadowsEnabled
-      );
-    }
-
-    const instancedStuds = scene.getObjectByName('instanced_studs') as THREE.InstancedMesh;
-    if (instancedStuds && instancedStuds.material instanceof THREE.MeshStandardMaterial) {
-      instancedStuds.material.color.setHex(studColor);
-      instancedStuds.material.needsUpdate = true;
-    }
-
-    // Apply Dynamic Lighting
-    const ambL = scene.getObjectByName('ambient_light') as THREE.AmbientLight;
-    if (ambL) {
-      ambL.color.setHex(ambientColor);
-      ambL.intensity = ambientIntensity;
-    }
-
-    const dirL = scene.getObjectByName('dir_light') as THREE.DirectionalLight;
-    if (dirL) {
-      dirL.color.setHex(dirColor);
-      dirL.intensity = dirIntensity;
-    }
-
-    const fillL = scene.getObjectByName('fill_light') as THREE.DirectionalLight;
-    if (fillL) {
-      fillL.color.setHex(fillColor);
-      fillL.intensity = fillIntensity;
-    }
-
-    // Add starry particles for space!
-    let stars = scene.getObjectByName('stars_particles');
-    if (scSettings.starsEnabled) {
-      if (!stars) {
-        const starCount = 300;
-        const starGeom = new THREE.BufferGeometry();
-        const starPositions = new Float32Array(starCount * 3);
-        for (let i = 0; i < starCount * 3; i += 3) {
-          starPositions[i] = (Math.random() - 0.5) * 60;
-          starPositions[i + 1] = Math.random() * 25 + 5; // suspended above table
-          starPositions[i + 2] = (Math.random() - 0.5) * 60;
-        }
-        starGeom.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
-        const starMat = new THREE.PointsMaterial({
-          color: 0xffffff,
-          size: 0.15,
-          transparent: true,
-          opacity: 0.8
-        });
-        const starPoints = new THREE.Points(starGeom, starMat);
-        starPoints.name = 'stars_particles';
-        scene.add(starPoints);
-      } else {
-        stars.visible = true;
-      }
-    } else {
-      if (stars) {
-        stars.visible = false;
-      }
-    }
-  }, [backgroundId, activeScenario, activeQualityPresetId, diagnostics]);
-
   // Camera viewpoint controller
   useEffect(() => {
     const camera = cameraRef.current;
@@ -5129,6 +5031,114 @@ export default function BuilderCanvas3D({
     };
   }, [isDev, handleRecenterCamera]);
 
+  // Cielo, luz y mesa del mundo activo. Va después de crear la escena: si va antes, al abrir una
+  // creación guardada todavía no hay escena y el mundo se queda con el aspecto por defecto.
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+
+    const scSettings = getBackgroundSettingsForScenario(activeScenario.id);
+
+    const hexToHexNum = (hexStr: string): number => parseInt(hexStr.replace('#', '0x'));
+    const clearColor = scSettings.clearColor;
+    const plateColor = hexToHexNum(activeScenario.palette.base);
+    const borderColor = hexToHexNum(activeScenario.palette.border);
+    const ambientColor = softenLightColor(scSettings.ambientColor);
+    const ambientIntensity = Math.max(scSettings.ambientIntensity, MIN_AMBIENT_INTENSITY);
+    const dirColor = softenLightColor(scSettings.dirColor);
+    const dirIntensity = Math.max(scSettings.dirIntensity, MIN_MAIN_LIGHT_INTENSITY);
+    const fillColor = softenLightColor(scSettings.fillColor);
+    const fillIntensity = scSettings.fillIntensity;
+
+    const tableWidth = activeScenario.gridWidth;
+    const tableDepth = activeScenario.gridDepth;
+    const tableHeight = activeScenario.baseHeight || 0.4;
+
+    // Apply Background & Fog
+    scene.background = new THREE.Color(clearColor);
+    const { position, target } = getWorldCameraPreset(activeScenario.id, {
+      viewportWidth: containerRef.current?.clientWidth || 800,
+      viewportHeight: containerRef.current?.clientHeight || 600,
+      fov: cameraRef.current?.fov ?? 45,
+      columns: tableWidth,
+      rows: tableDepth
+    });
+    const cameraDistance = Math.hypot(position.x - target.x, position.y - target.y, position.z - target.z);
+    scene.fog = new THREE.FogExp2(
+      clearColor,
+      getReadableFogDensity(scSettings.fogDensity, cameraDistance, tableWidth, tableDepth)
+    );
+
+    // Apply Baseplate Colors and Recreate Geometries to support dynamic board sizes!
+    const tableGroup = scene.getObjectByName('table_group') as THREE.Group;
+    const tableMesh = scene.getObjectByName('table_mesh') as THREE.Group;
+    const rimMesh = scene.getObjectByName('rim_mesh') as THREE.Group;
+    if (tableGroup && tableMesh && rimMesh) {
+      const quality = QUALITY_PRESETS[activeQualityPresetId];
+      const shadowsEnabled = quality.enableShadows && !diagnostics.disableShadows;
+      rebuildTableAndRim(
+        tableGroup,
+        activeScenario.id,
+        tableWidth,
+        tableDepth,
+        tableHeight,
+        plateColor,
+        borderColor,
+        shadowsEnabled
+      );
+    }
+
+    // Apply Dynamic Lighting
+    const ambL = scene.getObjectByName('ambient_light') as THREE.AmbientLight;
+    if (ambL) {
+      ambL.color.setHex(ambientColor);
+      ambL.intensity = ambientIntensity;
+    }
+
+    const dirL = scene.getObjectByName('dir_light') as THREE.DirectionalLight;
+    if (dirL) {
+      dirL.color.setHex(dirColor);
+      dirL.intensity = dirIntensity;
+    }
+
+    const fillL = scene.getObjectByName('fill_light') as THREE.DirectionalLight;
+    if (fillL) {
+      fillL.color.setHex(fillColor);
+      fillL.intensity = fillIntensity;
+    }
+
+    // Add starry particles for space!
+    let stars = scene.getObjectByName('stars_particles');
+    if (scSettings.starsEnabled) {
+      if (!stars) {
+        const starCount = 300;
+        const starGeom = new THREE.BufferGeometry();
+        const starPositions = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount * 3; i += 3) {
+          starPositions[i] = (Math.random() - 0.5) * 60;
+          starPositions[i + 1] = Math.random() * 25 + 5; // suspended above table
+          starPositions[i + 2] = (Math.random() - 0.5) * 60;
+        }
+        starGeom.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        const starMat = new THREE.PointsMaterial({
+          color: 0xffffff,
+          size: 0.15,
+          transparent: true,
+          opacity: 0.8
+        });
+        const starPoints = new THREE.Points(starGeom, starMat);
+        starPoints.name = 'stars_particles';
+        scene.add(starPoints);
+      } else {
+        stars.visible = true;
+      }
+    } else {
+      if (stars) {
+        stars.visible = false;
+      }
+    }
+  }, [backgroundId, activeScenario, activeQualityPresetId, diagnostics]);
+
   // Dedicated Effect to build Scenario Baseplate Studs, Zones, Paths, and Decorations
   // Only runs when scenarioId, quality settings, or relevant diagnostics change.
   // Extremely stable! Never runs when orbiting camera or dragging/selecting blocks.
@@ -5162,7 +5172,7 @@ export default function BuilderCanvas3D({
     let studMat = materialCacheRef.current[studMatKey] as THREE.MeshStandardMaterial;
     if (!studMat) {
       studMat = new THREE.MeshStandardMaterial({
-        color: studColorHex,
+        color: 0xffffff, // neutro: Three.js multiplica este color por el de cada botón
         roughness: 0.65, // updated to 0.65 for physical matte feel and no specular shimmer
         metalness: 0.0,  // physical plastic is non-metal
         emissive: new THREE.Color(0x000000),
