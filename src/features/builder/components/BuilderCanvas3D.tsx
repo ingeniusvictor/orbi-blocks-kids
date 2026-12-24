@@ -2892,6 +2892,11 @@ export function isCameraStateValid(
   return true;
 }
 
+// En pantallas verticales la cámara se aleja más de 100 unidades para que quepa la mesa:
+// el plano lejano debe quedar siempre detrás de ella.
+const CAMERA_NEAR = 0.3;
+const CAMERA_FAR = 1000;
+
 export function getWorldCameraPreset(
   worldId: string,
   context: {
@@ -2940,8 +2945,8 @@ export function getWorldCameraPreset(
     target: { x: centerX, y: 0, z: centerZ },
     minDistance: 3,
     maxDistance: Math.max(30, distance * 2.5),
-    near: 0.1,
-    far: 100,
+    near: CAMERA_NEAR,
+    far: CAMERA_FAR,
     transitionDurationMs: 500
   };
 }
@@ -2980,8 +2985,8 @@ export function fitCameraToBuildTable({
   controls.target.set(preset.target.x, preset.target.y, preset.target.z);
   controls.minDistance = preset.minDistance || 3;
   controls.maxDistance = preset.maxDistance || 75;
-  camera.near = preset.near || 0.1;
-  camera.far = preset.far || 100;
+  camera.near = preset.near || CAMERA_NEAR;
+  camera.far = preset.far || CAMERA_FAR;
   camera.updateProjectionMatrix();
   controls.update();
 }
@@ -3390,8 +3395,8 @@ export default function BuilderCanvas3D({
       
       controls.minDistance = preset.minDistance || 3;
       controls.maxDistance = preset.maxDistance || 75;
-      camera.near = preset.near || 0.1;
-      camera.far = preset.far || 100;
+      camera.near = preset.near || CAMERA_NEAR;
+      camera.far = preset.far || CAMERA_FAR;
       
       camera.updateProjectionMatrix();
       controls.update();
@@ -3428,8 +3433,8 @@ export default function BuilderCanvas3D({
 
       controls.minDistance = preset.minDistance || 3;
       controls.maxDistance = preset.maxDistance || 75;
-      camera.near = preset.near || 0.1;
-      camera.far = preset.far || 100;
+      camera.near = preset.near || CAMERA_NEAR;
+      camera.far = preset.far || CAMERA_FAR;
       camera.updateProjectionMatrix();
     }
   }, [activeScenario]);
@@ -3976,8 +3981,8 @@ export default function BuilderCanvas3D({
     const camera = new THREE.PerspectiveCamera(
       45,
       containerRef.current.clientWidth / containerRef.current.clientHeight,
-      0.1,
-      100
+      CAMERA_NEAR,
+      CAMERA_FAR
     );
     // Position camera at an angle looking down at the board
     camera.position.set(0, 10, 13);
@@ -7424,7 +7429,7 @@ export default function BuilderCanvas3D({
       <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
       
       {/* Top Floating Overlay Instructions */}
-      <div className="absolute top-3 left-3 bg-white/85 backdrop-blur-md px-3 py-1.5 rounded-xl text-[10px] md:text-xs font-black text-indigo-950 shadow-md border border-indigo-100 flex items-center gap-2 pointer-events-none uppercase tracking-wide">
+      <div className="absolute bottom-3 left-3 bg-white/85 backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-black text-indigo-950 shadow-md border border-indigo-100 hidden xl:flex max-w-[calc(100%-210px)] items-center gap-2 pointer-events-none uppercase tracking-wide">
         <span>📸 arrastra para girar mesa</span>
         <span className="text-gray-300">|</span>
         <span>🔍 pellizca para zoom</span>
@@ -8116,7 +8121,7 @@ export default function BuilderCanvas3D({
       {/* Centrar Mesa / Ver Mesa Completa Button */}
       <button
         onClick={handleRecenterCamera}
-        className="absolute bottom-[165px] right-3 z-20 bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-black text-[11px] uppercase tracking-wider px-3.5 py-2.5 rounded-2xl shadow-xl flex items-center gap-1.5 border border-emerald-400/30 transition-all cursor-pointer select-none"
+        className="absolute bottom-3 md:bottom-[165px] right-3 z-20 bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-black text-[11px] uppercase tracking-wider px-3.5 py-2.5 rounded-2xl shadow-xl flex items-center gap-1.5 border border-emerald-400/30 transition-all cursor-pointer select-none"
         title={activeScenario.id === 'mesa-block-city' ? "Centrar Ciudad (Tecla Home o Doble Clic)" : "Centrar Mesa (Tecla Home o Doble Clic)"}
         id="btn-recenter-camera"
       >
@@ -8124,7 +8129,7 @@ export default function BuilderCanvas3D({
       </button>
 
       {/* Educational XYZ Axis Compass Widget - Fully optimized with refs */}
-      <div className="absolute bottom-3 right-3 bg-white/90 backdrop-blur-md px-4 py-3 rounded-2xl shadow-xl border border-indigo-50/50 flex flex-col items-center pointer-events-none gap-1 select-none">
+      <div className="absolute bottom-3 right-3 bg-white/90 backdrop-blur-md px-4 py-3 rounded-2xl shadow-xl border border-indigo-50/50 hidden md:flex flex-col items-center pointer-events-none gap-1 select-none">
         <span className="text-[10px] font-black text-indigo-900/60 uppercase tracking-wider">Ejes X/Y/Z</span>
         <svg width="90" height="90" className="overflow-visible">
           {/* Subtle circular grid guides */}

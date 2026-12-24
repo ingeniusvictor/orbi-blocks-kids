@@ -2215,7 +2215,7 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value.substring(0, 24))}
-              className="font-display font-black text-lg md:text-xl text-indigo-950 focus:outline-none focus:bg-amber-50 px-2 py-0.5 rounded-lg border border-transparent focus:border-amber-200 bg-transparent truncate max-w-[160px] md:max-w-[240px]"
+              className="font-display font-black text-lg md:text-xl text-indigo-950 focus:outline-none focus:bg-amber-50 px-2 py-0.5 rounded-lg border border-transparent focus:border-amber-200 bg-transparent truncate max-w-[96px] sm:max-w-[160px] md:max-w-[240px]"
             />
             <span className="text-[10px] text-gray-500 font-extrabold px-2 uppercase tracking-wide">
               {blocks.length} {blocks.length === 1 ? 'bloque' : 'bloques'}
@@ -2224,9 +2224,9 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
         </div>
 
         {/* Undo, Redo, Indicators */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
           {/* Save indicator */}
-          <SaveIndicator state={saveState} />
+          <div className="hidden sm:block"><SaveIndicator state={saveState} /></div>
 
           <OrbiKidsIconButton
             icon={<Undo2 size={18} />}
@@ -2279,10 +2279,11 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
           size="md"
           onClick={handleTermineClick}
           disabled={blocks.length === 0}
+          aria-label="¡Terminé!"
           className="shadow-sm py-2 px-4 border-b-4 rounded-xl text-sm"
         >
           <Check size={18} />
-          <span>¡Terminé!</span>
+          <span className="hidden sm:inline">¡Terminé!</span>
         </OrbiKidsButton>
       </header>
 
@@ -3528,7 +3529,7 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
             />
 
             {/* Floating Stage Selector */}
-            <div className="absolute top-3 right-3 z-20 flex flex-wrap max-w-[280px] md:max-w-none justify-end gap-1 bg-white/90 hover:bg-white/95 backdrop-blur-md p-1 rounded-2xl border border-gray-200/50 shadow-md transition-all">
+            <div className="absolute top-16 left-3 right-3 md:top-3 md:left-auto z-20 flex flex-nowrap overflow-x-auto md:flex-wrap md:justify-end gap-1 bg-white/90 hover:bg-white/95 backdrop-blur-md p-1 rounded-2xl border border-gray-200/50 shadow-md transition-all">
               <span className="text-[10px] font-black text-amber-900 uppercase tracking-wide px-2 flex items-center gap-1">
                  Mundo:
               </span>
@@ -3589,7 +3590,7 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
                       };
                       setBackgroundId(bgMap[sc.id] || 'mesa_clara');
                     }}
-                    className={`rounded-xl font-display font-black text-[10px] px-2.5 py-1 border transition-all cursor-pointer select-none ${
+                    className={`shrink-0 whitespace-nowrap rounded-xl font-display font-black text-xs px-3 py-2 border transition-all cursor-pointer select-none ${
                       scenarioId === sc.id
                         ? 'bg-amber-400 text-amber-950 border-amber-500 shadow-sm scale-102 font-extrabold'
                         : 'bg-transparent text-gray-600 hover:bg-gray-100/50 border-transparent'
@@ -3601,11 +3602,11 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
               })}
             </div>
 
-            {/* Floating Table Profile Indicator */}
-            {(() => {
+            {/* Medida de la mesa: dato técnico que tapaba los botones de QUANTUM y GAIA */}
+            {areDevToolsEnabled() && (() => {
               const currentWp = resolveWorldProfile(scenarioId);
               return (
-                <div className="absolute top-14 right-3 z-20 flex items-center gap-1.5 bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-2xl border border-gray-200/50 shadow-md">
+                <div className="absolute top-28 md:top-24 right-3 z-20 flex items-center gap-1.5 bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-2xl border border-gray-200/50 shadow-md">
                   <span className="text-[10px] font-black text-emerald-900 uppercase tracking-wide">
                      Mesa:
                   </span>

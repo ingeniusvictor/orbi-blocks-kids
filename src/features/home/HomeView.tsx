@@ -245,8 +245,8 @@ export default function HomeView({
             </p>
             
             <div className="relative w-28 h-28 flex items-center justify-center select-none">
-              {/* Circular Progress Ring */}
-              <svg className="absolute inset-0 w-full h-full -rotate-90">
+              {/* Anillo de progreso: está dibujado sobre el candado y no debe quedarse con sus toques */}
+              <svg className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none" aria-hidden="true">
                 <circle
                   cx="56"
                   cy="56"
@@ -275,6 +275,8 @@ export default function HomeView({
                 onMouseLeave={cancelHold}
                 onTouchStart={startHold}
                 onTouchEnd={cancelHold}
+                onTouchCancel={cancelHold}
+                onContextMenu={(e) => e.preventDefault()}
                 className="w-20 h-20 bg-amber-500 border-4 border-amber-600 rounded-full flex items-center justify-center shadow-lg active:scale-95 transition-transform cursor-pointer select-none text-white font-extrabold text-4xl"
                 aria-label="Mantener para desbloquear"
               >
