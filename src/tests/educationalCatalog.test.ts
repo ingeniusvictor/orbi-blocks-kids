@@ -120,13 +120,15 @@ describe('ORBI EDU NUMBERS - Educational Pieces & 0-9 Blueprint Engine Tests', (
     const profile = getPlacementProfile('EDU-N05', 90);
     expect(profile.dimensions).toEqual({ w: 2, d: 2, h: 1 });
     // Intrinsic cells: (0,0), (0,1), (1,1) in 2x2x1
-    // Rotated 90 deg clock-wise:
-    // (0,0) -> (0,1,0)
-    // (0,1) -> (1,1,0)
-    // (1,1) -> (1,0,0)
-    expect(profile.occupiedCells).toContainEqual({ x: 0, y: 1, z: 0 });
-    expect(profile.occupiedCells).toContainEqual({ x: 1, y: 1, z: 0 });
+    // CORREGIDO (RECOVERY-01): esta prueba esperaba el giro en sentido contrario al que se
+    // dibuja. drawnMeshOccupancy.test.ts lo demuestra trazando rayos sobre la malla real.
+    // (0,0) -> (1,0,0)
+    // (0,1) -> (0,0,0)
+    // (1,1) -> (0,1,0)
+    expect(profile.occupiedCells).toHaveLength(3);
     expect(profile.occupiedCells).toContainEqual({ x: 1, y: 0, z: 0 });
+    expect(profile.occupiedCells).toContainEqual({ x: 0, y: 0, z: 0 });
+    expect(profile.occupiedCells).toContainEqual({ x: 0, y: 1, z: 0 });
   });
 
   // Test 14: Rotation of custom-shaped curves (EDU-N10 at 180 deg)

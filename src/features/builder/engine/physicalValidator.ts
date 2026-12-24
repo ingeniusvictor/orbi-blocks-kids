@@ -5,7 +5,7 @@
 
 import { BlockInstance, OrbiConnectorMap, OrbiConnectorPoint } from '../../../types';
 import { getBlockDefinitionById } from '../../../data/blockCatalog';
-import { rotateCell3D, getBlock3DDimensions, isPlacementValid3D, getPlacementProfile } from './builderEngine3D';
+import { rotateCell3D, getBlock3DDimensions, getRotated3DDimensions, isPlacementValid3D, getPlacementProfile } from './builderEngine3D';
 
 export interface ConnectionValidationResult {
   success: boolean;
@@ -400,6 +400,19 @@ export function getOrbiConnectorMapForBlock(blockDefId: string): OrbiConnectorMa
 }
 
 /**
+ * Centro horizontal de una pieza, medido igual que en el renderer. A 90° el ancho y el
+ * fondo se intercambian, así que usar las medidas sin girar desplaza todos sus conectores.
+ * Las piezas inclinadas conservan el cálculo histórico.
+ */
+function getCenterOffset(
+  w: number, d: number, h: number, rotation = 0, rotationX = 0, rotationY = 0
+): { cx: number; cy: number } {
+  if (rotationX % 360 !== 0 || rotationY % 360 !== 0) return { cx: w / 2, cy: d / 2 };
+  const { rw, rd } = getRotated3DDimensions(w, d, h, rotation);
+  return { cx: rw / 2, cy: rd / 2 };
+}
+
+/**
  * Helper to check if two blocks touch/overlap horizontally (along X or Y) and their Z boundaries overlap.
  */
 export function checkHorizontalTouch(
@@ -537,6 +550,7 @@ export function validatePhysicalConnection(
   }
 
   // 3. Compute absolute 3D position of all target's bottom sockets
+  const targetCenter = getCenterOffset(tw, td, th, targetBlock.rotation, targetBlock.rotationX, targetBlock.rotationY);
   const absSockets = targetMap.bottomSockets.map(socket => {
     const rx = targetBlock.rotationX || 0;
     const ry = targetBlock.rotationY || 0;
@@ -558,8 +572,8 @@ export function validatePhysicalConnection(
 
     return {
       socket,
-      absX: (targetBlock.x + tw / 2) + rotX,
-      absY: (targetBlock.y + td / 2) + rotY,
+      absX: (targetBlock.x + targetCenter.cx) + rotX,
+      absY: (targetBlock.y + targetCenter.cy) + rotY,
       absZ: (targetBlock.z || 0) + lz
     };
   });
@@ -575,7 +589,7 @@ export function validatePhysicalConnection(
       const bDims = getBlock3DDimensions(b.blockDefinitionId);
       const bw = bDims.w;
       const bd = bDims.d;
-      const bh = bDims.h;
+      const bCenter = getCenterOffset(bw, bd, bDims.h, b.rotation, b.rotationX, b.rotationY);
 
       const absStuds = bMap.topStuds.map(stud => {
         const rx = b.rotationX || 0;
@@ -598,8 +612,8 @@ export function validatePhysicalConnection(
 
         return {
           stud,
-          absX: (b.x + bw / 2) + rotX,
-          absY: (b.y + bd / 2) + rotY,
+          absX: (b.x + bCenter.cx) + rotX,
+          absY: (b.y + bCenter.cy) + rotY,
           absZ: (b.z || 0) + lz
         };
       });
@@ -892,9 +906,10 @@ export function getSnappedPiecePosition(
     const movingCenterY = targetCY - rotY;
     const movingCenterZ = targetCZ - lz;
 
+    const { cx, cy } = getCenterOffset(w_m, d_m, h_m, rz_m, rx_m, ry_m);
     return {
-      x: movingCenterX - w_m / 2,
-      y: movingCenterY - d_m / 2,
+      x: movingCenterX - cx,
+      y: movingCenterY - cy,
       z: movingCenterZ
     };
   }
@@ -934,13 +949,21 @@ export function resolveConnectorDrivenPlacement({
   movingTransform,
   nearbyPlacedPieces,
   boardConnectorMap,
-  connectorSpec
+  connectorSpec,
+  gridWidth = 24,
+  gridDepth = 16,
+  maxHorizontalSnap = Infinity
 }: {
   movingPieceDefinition: any;
   movingTransform: PieceTransform;
   nearbyPlacedPieces: BlockInstance[];
   boardConnectorMap?: any;
   connectorSpec?: any;
+  /** Tamaño real de la mesa activa. */
+  gridWidth?: number;
+  gridDepth?: number;
+  /** Distancia horizontal máxima a la que un conector puede atraer la pieza. */
+  maxHorizontalSnap?: number;
 }): ConnectorDrivenPlacementResult {
   const movingDefId = movingPieceDefinition.id;
   const w_m = movingPieceDefinition.dimensions.width;
@@ -970,9 +993,9 @@ export function resolveConnectorDrivenPlacement({
   const boardConnectors: { cx: number; cy: number; cz: number; worldFacing: [number, number, number]; id: string; role: 'stud' | 'socket'; connectorType: string }[] = [];
   const windowSize = 10;
   const startX = Math.max(0, Math.floor(drag_x) - windowSize);
-  const endX = Math.min(24, Math.ceil(drag_x) + windowSize);
+  const endX = Math.min(gridWidth, Math.ceil(drag_x) + windowSize);
   const startY = Math.max(0, Math.floor(drag_y) - windowSize);
-  const endY = Math.min(16, Math.ceil(drag_y) + windowSize);
+  const endY = Math.min(gridDepth, Math.ceil(drag_y) + windowSize);
 
   for (let bx = startX; bx < endX; bx++) {
     for (let by = startY; by < endY; by++) {
@@ -1035,8 +1058,9 @@ export function resolveConnectorDrivenPlacement({
       const rotX = localX * cosZ - localY * sinZ;
       const rotY = localX * sinZ + localY * cosZ;
 
-      const pcWorldCX = (p.x + pw / 2) + rotX;
-      const pcWorldCY = (p.y + pd / 2) + rotY;
+      const pCenter = getCenterOffset(pw, pd, ph, rz, rx, ry);
+      const pcWorldCX = (p.x + pCenter.cx) + rotX;
+      const pcWorldCY = (p.y + pCenter.cy) + rotY;
       const pcWorldCZ = (p.z || 0) + localZ;
 
       let worldFacing = rotateVector3D(pc.facing, rx, ry, rz);
@@ -1060,6 +1084,7 @@ export function resolveConnectorDrivenPlacement({
     parentConnectorId?: string;
     childConnectorId?: string;
     distance: number;
+    horizontal: number;
     reason: ConnectorDrivenPlacementReason;
   }[] = [];
 
@@ -1089,12 +1114,15 @@ export function resolveConnectorDrivenPlacement({
       const dy = snapPos.y - drag_y;
       const dz = snapPos.z - drag_z;
       const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+      const horizontal = Math.hypot(dx, dy);
+      if (horizontal > maxHorizontalSnap) continue;
 
       const isValid = isPlacementValid3D(
         '', movingDefId,
         snapPos.x, snapPos.y, snapPos.z,
         rz_m, nearbyPlacedPieces,
-        rx_m, ry_m
+        rx_m, ry_m,
+        gridWidth, gridDepth
       );
 
       if (isValid) {
@@ -1111,6 +1139,7 @@ export function resolveConnectorDrivenPlacement({
           parentConnectorId: bc.id,
           childConnectorId: mc.id,
           distance: dist,
+          horizontal,
           reason: "BOARD_CONNECTION"
         });
       }
@@ -1141,12 +1170,15 @@ export function resolveConnectorDrivenPlacement({
       const dy = snapPos.y - drag_y;
       const dz = snapPos.z - drag_z;
       const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+      const horizontal = Math.hypot(dx, dy);
+      if (horizontal > maxHorizontalSnap) continue;
 
       const isValid = isPlacementValid3D(
         '', movingDefId,
         snapPos.x, snapPos.y, snapPos.z,
         rz_m, nearbyPlacedPieces,
-        rx_m, ry_m
+        rx_m, ry_m,
+        gridWidth, gridDepth
       );
 
       if (isValid) {
@@ -1163,6 +1195,7 @@ export function resolveConnectorDrivenPlacement({
           parentConnectorId: pcw.connector.id,
           childConnectorId: mc.id,
           distance: dist,
+          horizontal,
           reason: "PIECE_CONNECTION"
         });
       }
@@ -1170,12 +1203,16 @@ export function resolveConnectorDrivenPlacement({
   }
 
   if (candidates.length > 0) {
-    candidates.sort((a, b) => {
-      if (a.reason !== b.reason) {
-        return a.reason === "PIECE_CONNECTION" ? -1 : 1;
-      }
-      return a.distance - b.distance;
-    });
+    // Un conector de otra pieza gana a la mesa solo si está prácticamente donde el niño
+    // apunta. Las piezas que no encajan en la mesa (ruedas) conservan el imán largo.
+    const nearestBoard = candidates.reduce(
+      (min, c) => (c.reason === "BOARD_CONNECTION" ? Math.min(min, c.horizontal) : min), Infinity
+    );
+    const isPreferred = (c: { reason: string; horizontal: number }) =>
+      c.reason === "PIECE_CONNECTION" && c.horizontal <= nearestBoard + 1;
+    candidates.sort((a, b) =>
+      Number(isPreferred(b)) - Number(isPreferred(a)) || a.distance - b.distance
+    );
     const best = candidates[0];
 
     if (best.distance < 8.0) {
@@ -1192,7 +1229,7 @@ export function resolveConnectorDrivenPlacement({
   }
 
   if (drag_z === 0) {
-    const isBaseValid = isPlacementValid3D('', movingDefId, drag_x, drag_y, 0, rz_m, nearbyPlacedPieces, rx_m, ry_m);
+    const isBaseValid = isPlacementValid3D('', movingDefId, drag_x, drag_y, 0, rz_m, nearbyPlacedPieces, rx_m, ry_m, gridWidth, gridDepth);
     if (isBaseValid) {
       return {
         valid: true,

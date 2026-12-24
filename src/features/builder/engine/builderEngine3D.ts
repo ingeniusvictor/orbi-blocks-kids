@@ -9,6 +9,16 @@ import { isBlockCityCellActiveViaChunk } from '../worlds/blockCity/blockCityRegi
 import { isEnergyWorld, isEnergyWorldCellActive } from '../worlds/energyWorlds/energyWorldRegistry';
 import { isHydroPilotCellActive } from '../worlds/energyWorlds/hydroPilotWorld';
 import { PieceTransform, resolveConnectorDrivenPlacement, computeCanonicalPieceOrigin } from './physicalValidator';
+import { stepRotationAngle } from './rotationPolicy';
+import {
+  convexPolygonsOverlap,
+  getRotatedExtents,
+  getYawedRect,
+  isFreeYaw,
+  isRightAngle,
+  Point2D,
+  rotateUnitCell
+} from './pieceTransform';
 
 export const GRID_SIZE_3D = 12; // 12x12 square building board
 
@@ -32,6 +42,9 @@ export interface PlacementProfile {
     max: { x: number; y: number; z: number };
   };
   allowedRotations: number[];
+  /** Giro plano no múltiplo de 90°: la huella real es `footprintRects` girada este ángulo. */
+  freeYaw?: number;
+  footprintRects: { x: number; y: number; w: number; d: number }[];
 }
 
 /**
@@ -76,6 +89,12 @@ export function getRotated3DDimensions(
   rotationX = 0,
   rotationY = 0
 ): { rw: number; rd: number; rh: number } {
+  if (isRightAngle(rotation) && isRightAngle(rotationX) && isRightAngle(rotationY)) {
+    const size = getRotatedExtents(w, d, h, rotation, rotationX, rotationY);
+    return { rw: size.w, rd: size.d, rh: size.h };
+  }
+  // Con 45° la pieza conserva el origen de su caja sin girar: es el contrato de los
+  // proyectos guardados. La huella real se resuelve en check3DCellOverlap.
   const result = rotateCell3D(0, 0, 0, w, d, h, rotationX, rotationY, rotation);
   return { rw: result.rw, rd: result.rd, rh: result.rh };
 }
@@ -258,10 +277,13 @@ export function getPlacementProfile(
   }
 
   // Rotate cell coordinates
-  const occupiedCells = baseOccupied.map(c => {
+  const rightAngled = isRightAngle(rotation) && isRightAngle(rotationX) && isRightAngle(rotationY);
+  const rotateCellToProfile = (c: { x: number; y: number; z: number }) => {
+    if (rightAngled) return rotateUnitCell(c, w, d, h, rotation, rotationX, rotationY);
     const r = rotateCell3D(c.x, c.y, c.z, w, d, h, rotationX, rotationY, rotation);
     return { x: r.x, y: r.y, z: r.z };
-  });
+  };
+  const occupiedCells = baseOccupied.map(rotateCellToProfile);
 
   const { rw, rd, rh } = getRotated3DDimensions(w, d, h, rotation, rotationX, rotationY);
 
@@ -269,15 +291,9 @@ export function getPlacementProfile(
   const topAttachCells: { x: number; y: number; z: number }[] = [];
 
   if (ed) {
-    baseSupport.forEach(c => {
-      const r = rotateCell3D(c.x, c.y, c.z, w, d, h, rotationX, rotationY, rotation);
-      supportCells.push({ x: r.x, y: r.y, z: r.z });
-    });
+    supportCells.push(...baseSupport.map(rotateCellToProfile));
     if (!cannotStackOn) {
-      baseTopAttach.forEach(c => {
-        const r = rotateCell3D(c.x, c.y, c.z, w, d, h, rotationX, rotationY, rotation);
-        topAttachCells.push({ x: r.x, y: r.y, z: r.z });
-      });
+      topAttachCells.push(...baseTopAttach.map(rotateCellToProfile));
     }
   } else {
     for (let x = 0; x < rw; x++) {
@@ -307,8 +323,44 @@ export function getPlacementProfile(
       min: { x: 0, y: 0, z: 0 },
       max: { x: rw, y: rd, z: rh }
     },
-    allowedRotations: [0, 90, 180, 270]
+    allowedRotations: [0, 90, 180, 270],
+    freeYaw: isFreeYaw(rotation, rotationX, rotationY) ? rotation : undefined,
+    footprintRects: ed?.occupiedCells
+      ? occupiedCells.filter(c => c.z < 1).map(c => ({ x: c.x, y: c.y, w: 1, d: 1 }))
+      : [{ x: 0, y: 0, w: rw, d: rd }]
   };
+}
+
+/** Huella real en el mundo: uno o más polígonos convexos. */
+function getWorldFootprint(profile: PlacementProfile, x: number, y: number): Point2D[][] {
+  return profile.footprintRects.map(rect =>
+    getYawedRect(rect, profile.dimensions.w, profile.dimensions.d, profile.freeYaw ?? 0, x, y)
+  );
+}
+
+/** Contorno horizontal real de una pieza colocada, en coordenadas de la grilla. */
+export function getPieceFootprint(block: BlockInstance): Point2D[][] {
+  return getWorldFootprint(
+    getPlacementProfile(block.blockDefinitionId, block.rotation, block.rotationX || 0, block.rotationY || 0),
+    block.x, block.y
+  );
+}
+
+function footprintsOverlap(
+  profileA: PlacementProfile, ax: number, ay: number,
+  profileB: PlacementProfile, bx: number, by: number,
+  tolerance?: number
+): boolean {
+  // Descarte rápido por radio envolvente antes de calcular polígonos
+  const a = profileA.dimensions;
+  const b = profileB.dimensions;
+  const reach = (Math.hypot(a.w, a.d) + Math.hypot(b.w, b.d)) / 2;
+  if (Math.hypot(ax + a.w / 2 - bx - b.w / 2, ay + a.d / 2 - by - b.d / 2) >= reach) return false;
+
+  const polysB = getWorldFootprint(profileB, bx, by);
+  return getWorldFootprint(profileA, ax, ay).some(pa =>
+    polysB.some(pb => convexPolygonsOverlap(pa, pb, tolerance))
+  );
 }
 
 /**
@@ -356,6 +408,13 @@ export function check3DCellOverlap(
 ): boolean {
   const ha = profileA.dimensions.h;
   const hb = profileB.dimensions.h;
+
+  if (!intervalsOverlap(az, az + ha, bz, bz + hb)) return false;
+
+  // Alguna de las piezas está a 45°: las celdas no la describen, se compara la huella real.
+  if (profileA.freeYaw !== undefined || profileB.freeYaw !== undefined) {
+    return footprintsOverlap(profileA, ax, ay, profileB, bx, by);
+  }
 
   for (const ca of profileA.occupiedCells) {
     const axMin = ax + ca.x;
@@ -447,6 +506,17 @@ export function isSupported3D(
       block.rotationY || 0
     );
     const oz = block.z || 0;
+    if (profile.freeYaw !== undefined || oProfile.freeYaw !== undefined) {
+      // A 45° las celdas no coinciden: la pieza apoya si su huella real pisa la cara superior.
+      if (
+        oProfile.topAttachCells.length > 0 &&
+        Math.abs(oz + oProfile.dimensions.h - z) < 1e-6 &&
+        footprintsOverlap(profile, x, y, oProfile, block.x, block.y, 0.1)
+      ) {
+        return true;
+      }
+      continue;
+    }
     oProfile.topAttachCells.forEach(c => {
       const absX = block.x + c.x;
       const absY = block.y + c.y;
@@ -618,7 +688,12 @@ export function moveBlock3D(
       gridDepth,
       worldId
     );
-    if (!isValid) {
+    // Una pieza que ya estaba superpuesta (proyectos antiguos) debe poder salir de ahí.
+    const isStuck = !isValid && blocks.some(b => b.instanceId !== block.instanceId && blocksOverlap(block, b));
+    const canEscape = isStuck && isPlacementValid3D(
+      block.instanceId, block.blockDefinitionId, nx, ny, block.z || 0, rz, [], rx, ry, gridWidth, gridDepth, worldId
+    );
+    if (!isValid && !canEscape) {
       nx = block.x;
       ny = block.y;
     }
@@ -633,7 +708,9 @@ export function moveBlock3D(
   const def = getBlockDefinitionById(block.blockDefinitionId);
   const otherBlocks = blocks.filter(b => b.instanceId !== block.instanceId);
 
-  if (def) {
+  // Solo las piezas de conector (ruedas, hélices, árboles…) buscan un imán al moverse, y
+  // únicamente en la celda de destino: un paso nunca debe llevarlas a otro lugar de la mesa.
+  if (def && def.placementStrategy === 'connector') {
     const candidateTransform: PieceTransform = {
       x: nx,
       y: ny,
@@ -646,7 +723,10 @@ export function moveBlock3D(
     const solverRes = resolveConnectorDrivenPlacement({
       movingPieceDefinition: def,
       movingTransform: candidateTransform,
-      nearbyPlacedPieces: otherBlocks
+      nearbyPlacedPieces: otherBlocks,
+      gridWidth,
+      gridDepth,
+      maxHorizontalSnap: 0.75
     });
 
     if (solverRes.valid && solverRes.snappedTransform) {
@@ -692,6 +772,67 @@ export function moveBlock3D(
     z: nz,
     updatedAt: Date.now()
   };
+}
+
+function blocksOverlap(a: BlockInstance, b: BlockInstance): boolean {
+  return check3DCellOverlap(
+    getPlacementProfile(a.blockDefinitionId, a.rotation, a.rotationX || 0, a.rotationY || 0), a.x, a.y, a.z || 0,
+    getPlacementProfile(b.blockDefinitionId, b.rotation, b.rotationX || 0, b.rotationY || 0), b.x, b.y, b.z || 0
+  );
+}
+
+/**
+ * Gira una pieza ya colocada al siguiente ángulo de 45° en el que realmente cabe,
+ * sin atravesar vecinas ni perder su apoyo. Devuelve null si no cabe en ninguno.
+ */
+export function rotateBlock3D(
+  block: BlockInstance,
+  axis: 'X' | 'Y' | 'Z',
+  blocks: BlockInstance[],
+  gridWidth = 24,
+  gridDepth = 16,
+  worldId?: string
+): BlockInstance | null {
+  const z = block.z || 0;
+  const def = getBlockDefinitionById(block.blockDefinitionId);
+  const isValidAt = (b: BlockInstance) => isPlacementValid3D(
+    b.instanceId, b.blockDefinitionId, b.x, b.y, z, b.rotation, blocks,
+    b.rotationX || 0, b.rotationY || 0, gridWidth, gridDepth, worldId
+  );
+  const isSupportedAt = (b: BlockInstance) => isSupported3D(
+    b.instanceId, b.blockDefinitionId, b.x, b.y, z, b.rotation, blocks, b.rotationX || 0, b.rotationY || 0
+  );
+
+  // Si la pieza ya incumplía una regla (proyectos antiguos), no se le exige al girar.
+  const mustBeValid = isValidAt(block);
+  const mustBeSupported = !block.parentPieceInstanceId && isSupportedAt(block);
+
+  for (let step = 1; step < 8; step++) {
+    const next: BlockInstance = {
+      ...block,
+      rotation: axis === 'Z' ? stepRotationAngle(block.rotation, 1, 45 * step) : block.rotation,
+      rotationX: axis === 'X' ? stepRotationAngle(block.rotationX || 0, 1, 45 * step) : block.rotationX || 0,
+      rotationY: axis === 'Y' ? stepRotationAngle(block.rotationY || 0, 1, 45 * step) : block.rotationY || 0,
+      updatedAt: Date.now()
+    };
+    const size = getPlacementProfile(next.blockDefinitionId, next.rotation, next.rotationX, next.rotationY).dimensions;
+    next.x = Math.max(0, Math.min(block.x, gridWidth - size.w));
+    next.y = Math.max(0, Math.min(block.y, gridDepth - size.d));
+
+    if (def?.placementStrategy === 'connector' || block.blockDefinitionId === 'HABITAT-03') {
+      const origin = computeCanonicalPieceOrigin({
+        blockDefinitionId: next.blockDefinitionId, x: next.x, y: next.y, z,
+        rotation: next.rotation, rotationX: next.rotationX, rotationY: next.rotationY, mirrored: next.mirrored
+      });
+      next.x = origin.x;
+      next.y = origin.y;
+    }
+
+    if (mustBeValid && !isValidAt(next)) continue;
+    if (mustBeSupported && !isSupportedAt(next)) continue;
+    return next;
+  }
+  return null;
 }
 
 /**
