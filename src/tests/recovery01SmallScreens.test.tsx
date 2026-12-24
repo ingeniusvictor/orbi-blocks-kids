@@ -1,9 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import HomeView from '../features/home/HomeView';
 import { getWorldCameraPreset } from '../features/builder/components/BuilderCanvas3D';
 
 describe('Defectos encontrados jugando', () => {
+  beforeAll(() => {
+    window.matchMedia ??= vi.fn().mockReturnValue({ matches: false, addEventListener: () => {}, removeEventListener: () => {} });
+  });
+
   it('el anillo de progreso no se queda con los toques del candado de adultos', () => {
     render(<HomeView onStartConstruction={() => {}} onGoToGallery={() => {}} onGoToAdults={() => {}} />);
     fireEvent.click(screen.getByLabelText('Zona de adultos'));

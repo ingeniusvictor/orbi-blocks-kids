@@ -1,110 +1,61 @@
 # ORBI BLOCKS KIDS 🧱🌟
 
-**“Imagina. Construye. Juega.”**  
-*Un espacio de construcción 3D amplio, accesible y centrado en la creatividad para jugar libremente con bloques digitales.*
+**Construye tu universo.** Diez energías. Infinitas construcciones.
 
----
+Un constructor 3D de maxi bloques para jugar en familia, inspirado en las creaciones de Máximo, de cuatro años. Funciona en el navegador, sin cuentas, sin publicidad y sin compras. Las creaciones se guardan solo en el dispositivo.
 
-## 🚀 Resumen Ejecutivo
+## Qué incluye hoy
 
-**ORBI BLOCKS KIDS** es una aplicación web interactiva diseñada para niños de 3 a 8 años que les permite experimentar la diversión del juego de construcción libre de forma 100% digital, gratuita y segura. Inspirada en la simplicidad táctil de los bloques de plástico reales (como cubos y rampas), esta plataforma ofrece una experiencia cuidada, sin frustraciones y centrada en la imaginación del niño.
+- 86 piezas en 11 familias: básicas, tubulares, redondeadas, formas, vehículos, aviación, mecanismos, hábitat, naturaleza, criaturas y especiales.
+- 13 mundos, con las diez energías ORBI y Block City.
+- Encaje por conectores, apilado y giros de 45°.
+- Tren y avión de ejemplo, guías para números y letras, galería con miniaturas y zona de adultos.
 
-Siguiendo las directrices del proyecto y el canon de calidad **ORBI Playroom**, la aplicación es completamente privada:
-- **Sin backend** ni registro de datos personales.
-- **Sin publicidad** o enlaces externos accidentales.
-- **Sin mecánicas de presión** (vidas, temporizadores o rachas obligatorias).
-- **100% Local-first:** Todo se guarda localmente en el navegador del dispositivo del usuario.
+**Todavía no incluye** construcciones que se muevan, exploración ni sonido grabado. Ver la [hoja de ruta](docs/ORBI_BLOCKS_KIDS_PREMIUM_ROADMAP.md).
 
----
-
-## 🛠️ Arquitectura de Software
-
-La aplicación está construida con un stack moderno y eficiente para garantizar 60 FPS de rendimiento en tabletas, móviles y navegadores de escritorio:
+## Empezar
 
 ```
-src/
-├── app/
-│   └── App.tsx               # Coordinador central de rutas y vistas
-├── components/
-│   ├── BlockRenderer.tsx     # Renderizado vectorial SVG (3D-bevel, stud, patterns)
-│   └── OrbiKidsComponents.tsx# Botones interactivos, tarjetas, modals y Toasts
-├── data/
-│   ├── backgrounds.ts        # Temas de escenario (Mesa, Prado, Cielo, Espacio)
-│   ├── blockCatalog.ts       # 10 piezas originales modeladas en cuadrícula
-│   └── colorCatalog.ts       # 11 colores brillantes con patrones de accesibilidad
-├── features/
-│   ├── adults/
-│   │   └── AdultsView.tsx    # Portal de padres con controles de sonido y créditos
-│   ├── builder/
-│   │   ├── engine/
-│   │   │   └── builderEngine.ts # Motor lógico de colisiones y transformaciones 2D
-│   │   └── WorkstationView.tsx # Taller principal y gestor de pointer events
-│   ├── gallery/
-│   │   └── GalleryView.tsx   # Galería de construcciones locales con minimapa vectorial
-│   └── home/
-│       └── HomeView.tsx      # Lobby principal con parental gate interactivo
-├── hooks/
-│   └── useReducedMotion.ts   # Soporte para accesibilidad y movimiento reducido
-├── shared/
-│   ├── audio/
-│   │   └── SoundManager.ts   # Sintetizador con Web Audio API (cero descargas mp3)
-│   └── persistence/
-│       └── indexedDb.ts      # Persistencia local con IndexedDB y fallback de memoria
-└── tests/
-    └── engine.test.ts        # Suite de pruebas unitarias lógicas
+npm ci
+npm run dev
 ```
 
----
+Se abre en `http://localhost:5173`. En Windows también sirve `iniciar-juego.bat`.
 
-## ✨ Características y Decisiones de Diseño Clave
+> `npm run dev` expone el servidor a tu red local. Úsalo solo en redes de confianza.
 
-### 1. Motor de Construcción SVG Responsivo
-No se utiliza un motor 3D pesado. En su lugar, el tablero es una superficie **SVG responsiva** con una cuadrícula de `16`x`12` y viewBox ajustable. Los bloques son grupos de vectores renderizados con:
-- Esquinas ultra-redondeadas para una estética amigable e infantil.
-- Biselados sombreados (Bevel Highlights) que otorgan volumen 3D realista.
-- Conectores/studs circulares táctiles.
-- Especialización geométrica: ruedas de caucho realistas, ventanas de cristal celeste templado, rampas poligonales lisas y arcos de puente curvos.
+| Comando | Para qué |
+|---|---|
+| `npm run test:run` | Ejecuta todas las pruebas una vez |
+| `npm run typecheck` | Comprueba los tipos |
+| `npm run lint` | Revisa el código |
+| `npm run build` | Crea la versión de producción en `dist/` |
 
-### 2. Sintetizador de Sonido (Web Audio API)
-Para asegurar que la aplicación cargue de forma instantánea y funcione sin conexión sin depender de la carga de archivos `.mp3` externos (que a menudo fallan o se demoran), implementamos un sintetizador que genera ondas sonoras puras en tiempo real:
-- **Pick:** Rampa de frecuencia triangular rápida (250Hz a 420Hz).
-- **Snap:** Onda sinusoidal ágil simulando una burbuja alegre (480Hz a 720Hz).
-- **Delete:** Rampa descendente de diente de sierra (300Hz a 100Hz).
-- **Save/Celebration:** Arpegios armónicos ascendentes que imitan un carillón mágico.
-- **Ambient Wind-Chimes:** Notas aleatorias de la escala pentatónica de Sol con volumen muy tenue, simulando campanillas de viento de fondo si la música está activa.
+Añade `?dev=1` a la dirección para ver los paneles técnicos. También se activan en Adultos → Herramientas avanzadas.
 
-### 3. Puerta de Seguridad para Padres (Parental Gate)
-El botón "Adultos" de la pantalla de bienvenida cuenta con un cerrojo que los niños pequeños no pueden activar por accidente:
-1. **Paso 1:** Mantener presionado un candado de seguridad circular durante **3 segundos** seguidos mientras se llena un anillo indicador naranja.
-2. **Paso 2 (Asociación Cognitiva):** Resolver una pequeña prueba de secuencia táctil seleccionando el **Círculo Rojo 🔴** y el **Triángulo Rojo 🔺** de una lista de 4 formas geométricas flotantes.
+## Tecnología
 
-### 4. Accesibilidad Total e Inclusión (Color-Vision Diversity)
-Para niños que tienen dificultades distinguiendo colores, cada swatch de color se asocia con un patrón geométrico interactivo (puntos, rayas diagonales, ondas) impreso sutilmente en la superficie del bloque SVG, evitando que dependan exclusivamente del color de la pieza.  
-Asimismo, se soporta de forma nativa la preferencia **Prefers Reduced Motion** (configurable en el panel de adultos o leída del sistema operativo) para desactivar animaciones decorativas flotantes que puedan causar estimulación excesiva.
+React 19, TypeScript, Three.js, Vite, Tailwind CSS, IndexedDB y Web Audio.
 
----
+## Documentación
 
-## 🧪 Pruebas Unitarias e Integración
+| Documento | Contenido |
+|---|---|
+| [Auditoría](docs/ORBI_BLOCKS_KIDS_AUDIT.md) | Estado real, defectos y pendientes |
+| [Diseño del juego](docs/ORBI_BLOCKS_KIDS_GDD.md) | Visión y mecánicas |
+| [Biblia visual](docs/ORBI_BLOCKS_KIDS_VISUAL_BIBLE.md) | Dirección artística |
+| [Arquitectura](docs/ORBI_BLOCKS_KIDS_TECHNICAL_ARCHITECTURE.md) | Código, contratos y rendimiento |
+| [Construcción](docs/ORBI_BLOCKS_KIDS_CONSTRUCTION_SYSTEM.md) | Encaje, colisiones y giros |
+| [Audio](docs/ORBI_BLOCKS_KIDS_AUDIO_DESIGN.md) | Sonido y música |
+| [Seguridad infantil](docs/ORBI_BLOCKS_KIDS_CHILD_SAFETY.md) | Requisitos y riesgos |
+| [Hoja de ruta](docs/ORBI_BLOCKS_KIDS_PREMIUM_ROADMAP.md) | Próximos módulos |
+| [Benchmark](docs/ORBI_BLOCKS_KIDS_QUALITY_BENCHMARK.md) | 21 categorías de calidad |
+| [Regresión](docs/ORBI_BLOCKS_KIDS_REGRESSION_REPORT.md) | Antes y después |
+| [Decisiones](docs/DECISIONES.md) · [Cambios](CHANGELOG.md) | Registro del proyecto |
 
-La lógica interna de colisiones, rotación y snap está cubierta por una completa suite de pruebas en `src/tests/` dividida en dos suites principales:
-- `engine.test.ts`: 31 pruebas unitarias para el motor geométrico, lógica de clamping, rotación de dimensiones, colisiones y persistencia/historial.
-- `components.test.tsx`: 9 pruebas de integración utilizando React Testing Library y jsdom para verificar flujos de usuario (creación de bloques, rotación de bloques en UI, cambio de color, deshacer/rehacer, gate parental de seguridad, galería y reducción de movimiento).
+## Privacidad
 
----
-
-## ⌨️ Comandos Disponibles
-
-El proyecto se gestiona con scripts estándar de npm:
-
-- **Instalar dependencias:** `npm install`
-- **Iniciar servidor de desarrollo:** `npm run dev` (Corre en el puerto `3000` con host `0.0.0.0` para la visualización en AI Studio).
-- **Compilar para producción:** `npm run build` (Genera estáticos optimizados en `dist/`).
-- **Verificar tipos de TypeScript:** `npm run typecheck` (Ejecuta `tsc --noEmit`).
-- **Analizar con ESLint (Linter):** `npm run lint` (Ejecuta `eslint src`).
-- **Ejecutar pruebas unitarias (Vitest):** `npm run test` (Modo interactivo/watch).
-- **Ejecutar pruebas unitarias en un solo ciclo:** `npm run test:run` (Modo CI/ejecución única).
-
----
+Sin servidor propio, cuentas, publicidad ni telemetría. Única conexión externa: las fuentes de texto se cargan desde Google Fonts, pendiente de incluirlas en el juego.
 
 ## 🎨 Créditos y Declaraciones de Propiedad
 
@@ -116,13 +67,3 @@ ChatGPT / OpenAI.
 
 **Implementación asistida:**  
 Google AI Studio.
-
----
-
-## 🔒 Privacidad y Declaraciones de Seguridad Infantil
-
-- **100% Local-first:** Sin bases de datos remotas ni almacenamiento en servidores externos. Todo se almacena localmente en el navegador del dispositivo mediante IndexedDB (con fallback en memoria).
-- **Sin backend:** No se recopilan datos, direcciones de correo, nombres ni cuentas infantiles.
-- **Sin publicidad ni rastreadores:** No incluye integraciones con redes publicitarias ni herramientas de telemetría.
-- **Sin fotografías privadas ni marcas comerciales:** No contiene imágenes familiares ni logotipos protegidos de marcas existentes de juguetes (como Lego, Duplo o Playmobil). Las geometrías de las piezas, colores y el SoundManager de ondas sintéticas son creaciones conceptuales 100% originales.
-- **Versión Actual:** `v0.2.2a2-physical-fidelity-final-qa-lock`

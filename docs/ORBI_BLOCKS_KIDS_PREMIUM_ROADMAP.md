@@ -1,0 +1,28 @@
+# Hoja de ruta
+
+Todo lo que no figura como VALIDADO es **PROPUESTA**. Se avanza por módulos pequeños que se pueden jugar.
+
+## Cambio respecto al plan inicial
+
+El automóvil conducible (F3) pasa **antes** que el pulido gráfico completo (F2). Motivo: hoy la mayor carencia no es el aspecto, sino que al terminar de construir no ocurre nada. Un piloto pequeño valida la idea central del juego y dirá qué arte y qué sonido hacen falta.
+
+| Orden | Módulo | Contenido | Se acepta cuando |
+|---|---|---|---|
+| ✅ | **F0 RECOVERY-01** | Auditoría, guardado, geometría, mundos y rendimiento | VALIDADO, ver el informe de regresión |
+| 1 | **Cierre de seguridad** | Actualizar Vite, fuentes dentro del juego, aviso real si falla el guardado | Cero avisos altos y cero conexiones externas |
+| 2 | **F3 piloto: mi auto anda** | Reconocer chasis con ruedas, botón ▶, conducir y volver a construir | Diez autos distintos se conducen; la creación no cambia |
+| 3 | **Pequeño constructor** | Bandeja corta, botones de 48 px o más, sin ejes, mesa siempre visible en móvil | Máximo coloca 5 piezas sin ayuda |
+| 4 | **F2 tacto** | Animación y sonido de encaje, reflejos de entorno | Se prefiere a la versión previa en una prueba a ciegas |
+| 5 | **F1 Block System** | ConstructionGraph, mover conjuntos y piezas por parámetros | 200 piezas; una torre se mueve entera |
+| 6 | **F4 un mundo completo** | Un solo mundo rehecho a fondo; HYDRO es candidato por tener más base | Aprobación del director creativo |
+| 7 | **F5 exploración** | Tren, avión y paseo por la creación | Recorrer una ciudad propia |
+| 8 | **F6 aprender y familia** | Corregir números y letras, foto, copia de seguridad y turnos | Las 37 guías se pueden construir |
+| 9 | **F7 estudio creativo** | Reglas visuales y miniaventuras, siempre locales | Por definir tras F5 |
+| 10 | **F8 publicación** | Revisión legal, licencias, tabletas reales | Lista de verificación completa |
+
+## Decisiones que necesitan al propietario
+
+1. ¿Se retira `.antigravity/` del repositorio público? Quitarlo de la rama no borra el historial.
+2. ¿Qué licencia tendrá el proyecto? Hoy hay encabezados Apache-2.0 sin archivo de licencia.
+3. ¿Qué tableta usa Máximo? Será el dispositivo de referencia.
+4. El stash del respaldo local: ¿cuándo se puede revisar en el otro equipo?

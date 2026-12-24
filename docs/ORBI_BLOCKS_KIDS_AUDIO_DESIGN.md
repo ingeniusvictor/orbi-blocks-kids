@@ -1,0 +1,24 @@
+# Diseño de audio
+
+## Estado (HECHO VERIFICADO)
+
+- Todo es sintetizado con osciladores; no hay archivos de audio ni problemas de licencia.
+- Siete sonidos: tomar, encajar, girar, borrar, guardar, celebrar y error. Más un carillón ambiental.
+- Cada uno suena siempre igual, sin variaciones.
+- **VALIDADO:** efectos y música se apagan por separado y la preferencia se recuerda.
+- **Sin verificar:** cómo suenan para una persona, y su volumen real en una tableta.
+
+## Principios
+
+El encaje es el sonido más importante: debe dar gusto repetirlo cien veces. Nada estridente, nada que asuste, ningún sonido que castigue. El error es una invitación, no un reproche.
+
+## PROPUESTA
+
+| Etapa | Contenido |
+|---|---|
+| 1. Tacto | Encaje en dos partes (clic seco y cuerpo), distinto según tamaño, altura y mesa o pieza. De 4 a 6 variaciones por sonido, sin repetir la anterior. Falta añadir: soltar y deslizar |
+| 2. Vida | Motor suave ligado a la velocidad, ruedas, hélice, bocina |
+| 3. Mundos | Un ambiente por energía: agua, viento, naturaleza |
+| 4. Música | Piezas originales y calmadas, con instrumentos de juguete |
+
+Límites técnicos: salida máxima controlada por un limitador, nunca más de 8 sonidos a la vez, tres volúmenes (efectos, ambiente y música). Solo recursos propios o con licencia verificada y registrada.

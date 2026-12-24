@@ -1,0 +1,66 @@
+# Arquitectura técnica
+
+Describe el código real. Salvo indicación, todo es **HECHO VERIFICADO**.
+
+## Capas
+
+```
+app/App.tsx                       Navegación entre inicio, taller, galería y adultos
+features/home                     Inicio y candado de adultos
+features/builder/WorkstationView  Taller: estado, historial, paneles y guardado
+features/builder/components/BuilderCanvas3D  Escena Three.js, cámara y punteros
+features/builder/engine           Reglas de construcción
+  pieceTransform.ts               Transformación única de una pieza (sin Three.js)
+  builderEngine3D.ts              Perfiles, colisiones, apoyo, mover y girar
+  physicalValidator.ts            Conectores, encaje e integridad
+  pieceMeshPrototype.ts           Geometría fusionada y compartida entre piezas iguales
+features/builder/worlds           Mundos, Block City y ambiente (worldAtmosphere.ts)
+data                              Catálogos de piezas, colores y fondos
+shared/persistence                IndexedDB y almacenamiento seguro
+shared/audio/SoundManager         Sonido sintetizado
+```
+
+## Contratos que no deben romperse
+
+1. **Coordenadas:** `x` columna, `y` fondo, `z` altura. El origen es la esquina de la caja de la pieza.
+2. **El dibujo es la verdad.** Una pieza se dibuja en `x + ancho/2, y + fondo/2` con giro de Euler `(rx, -rz, ry)`. La lógica debe coincidir; `drawnMeshOccupancy.test.ts` lo comprueba lanzando rayos contra la malla real.
+3. **A 45°** se guarda el origen de la caja sin girar. Cambiarlo rompería creaciones existentes.
+4. **Los identificadores de pieza son permanentes.**
+5. **`schemaVersion` 3:** las migraciones antiguas solo se aplican a versiones anteriores. Guardar nunca mueve piezas.
+6. `getPlacementProfile` devuelve un objeto **compartido**: no se debe modificar.
+
+## Dibujo
+
+- Cada pieza se modela con unas 30 mallas. Se fusionan por material una sola vez por tipo, color y estado.
+- Al cambiar algo, solo se rehace la pieza afectada. Las ruedas permanecen separadas para poder girar.
+- El volumen de colisión no se dibuja, pero sí recibe toques.
+- Los diagnósticos de conectores solo se calculan con las herramientas avanzadas activas.
+
+## Rendimiento medido
+
+Chrome sin ventana, 1280x800, bloques 2x2, Intel UHD, con las compilaciones alternadas. Entre paréntesis, el rango de 3 mediciones de la versión nueva. El original es una medición.
+
+| Piezas | FPS original | FPS nuevo | Pausa al elegir, original | Pausa al elegir, nueva | Llamadas de dibujo |
+|---|---|---|---|---|---|
+| 50 | 60 | 60 (26 a 60) | 536 ms | 49 ms (35 a 53) | 1.452 → 92 |
+| 200 | 36 | 60 | 2.079 ms | 72 ms (70 a 82) | 6.283 → 364 |
+| 600 | 12 | 31 a 32 | 7.535 ms | 160 ms (156 a 197) | 19.316 → 1.097 |
+
+Una medición con 50 piezas dio 26 FPS por una pausa aislada que no se repitió.
+
+En la RTX 2060 Max-Q, una medición por versión: con 600 piezas pasa de 14 a 60 FPS y la pausa al elegir, de 4.361 ms a 135 ms. Con 200, de 44 a 60 FPS y de 1.126 ms a 71 ms.
+
+**No medido:** tabletas ni móviles reales, consumo de memoria prolongado, mundos grandes con decoración.
+
+## ¿Hace falta otro motor?
+
+**HECHO VERIFICADO:** los límites observados venían de cómo se usaba Three.js, no de Three.js. **Decisión:** se mantiene. Se reconsiderará si, tras usar instancias, 2.000 piezas no llegan a 30 FPS en una tableta de referencia.
+
+## Deuda
+
+| Tema | Detalle | PROPUESTA |
+|---|---|---|
+| Archivos gigantes | `BuilderCanvas3D` 8.400 líneas, `WorkstationView` 4.400 | Extraer por partes: geometrías, cámara, punteros. Sin reescribir |
+| Paquete único | 1,4 MB de JavaScript | Cargar el taller aparte del inicio |
+| Conexiones | Se recalculan, no se guardan como estructura | `ConstructionGraph`, ver el documento de construcción |
+| Piezas inclinadas a 45° | Colisión aproximada en X e Y | Volúmenes convexos por pieza |

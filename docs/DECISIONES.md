@@ -1,0 +1,14 @@
+# Registro de decisiones
+
+| N.º | Decisión | Motivo | Se revisa si |
+|---|---|---|---|
+| 1 | Seguir con Three.js | Los límites medidos venían del uso, no de la librería | 2.000 piezas no llegan a 30 FPS con instancias |
+| 2 | El dibujo manda sobre la lógica | El niño confía en lo que ve | Nunca |
+| 3 | Conservar el origen sin girar a 45° | Cambiarlo rompería creaciones guardadas | Existe una migración probada |
+| 4 | `schemaVersion` 3; migraciones solo hacia atrás | Guardar movía piezas | Cambia el formato |
+| 5 | Un conector gana a la mesa solo a menos de 1 unidad | Evita que la pieza salte lejos del dedo | Pruebas con niños |
+| 6 | Fusionar mallas por tipo antes que usar instancias | Mucho beneficio con poco riesgo; conserva partes móviles | Se necesiten más de 600 piezas fluidas |
+| 7 | Luz del mundo al 25 % de tinte y niebla máxima del 12 % | El color de la pieza es su energía | El director creativo pide otro aspecto |
+| 8 | Herramientas técnicas tras un interruptor de adultos | Distraían y tapaban la mesa; siguen disponibles | No aplica |
+| 9 | Piloto del automóvil antes del pulido gráfico | Falta que ocurra algo al terminar | El director prefiere otro orden |
+| 10 | Corregir el caso 13 del catálogo educativo | Contradecía el dibujo, demostrado con rayos | No aplica |
