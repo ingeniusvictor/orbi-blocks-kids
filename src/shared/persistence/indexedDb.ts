@@ -13,6 +13,9 @@ const DB_NAME = 'OrbiBlocksKidsDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'projects';
 
+/** Versión del esquema de los proyectos que crea y guarda el juego. */
+export const CURRENT_SCHEMA_VERSION = 3;
+
 // Memory fallback store in case IndexedDB is blocked (e.g. Incognito) or fails
 const memoryStore: Record<string, BuildProject> = {};
 
@@ -94,6 +97,7 @@ export function migrateProject(project: BuildProject): BuildProject {
   }
 
   const originalBlocks = [...project.blocks];
+  let heightsChanged = false;
   
   let blocksTemp = project.blocks.map(block => {
     let blockId = block.blockDefinitionId;
@@ -102,12 +106,15 @@ export function migrateProject(project: BuildProject): BuildProject {
 
     if (blockId === 'orbi_placa_1x2') {
       blockId = 'core-half-1x2';
+      heightsChanged = true;
       changed = true;
     } else if (blockId === 'orbi_placa_1x4') {
       blockId = 'core-half-1x4';
+      heightsChanged = true;
       changed = true;
     } else if (blockId === 'orbi_placa_2x2') {
       blockId = 'core-half-2x2';
+      heightsChanged = true;
       changed = true;
     } else if (blockId === 'curva_l_2x2' || blockId === 'orbi_curva_l_2x2') {
       blockId = 'EDU-N09';
@@ -126,7 +133,10 @@ export function migrateProject(project: BuildProject): BuildProject {
   });
 
   // Defensive v0.3.3a1 coordinate migration
-  let isV033a1 = project.schemaVersion < 3;
+  // Las mesas canónicas (`tableSizeVersion`) son posteriores a ese formato: en ellas una
+  // coordenada fraccionaria es un encastre legítimo (árbol, techo, giro de 45°) y nunca
+  // debe recentrarse, porque eso desarma la construcción del niño.
+  const usesLegacyCoordinates = project.schemaVersion < 3 && !project.tableSizeVersion;
   let blocksNeedMigration = false;
   for (const b of blocksTemp) {
     if (b.x < 0 || b.y < 0 || b.x >= columns || b.y >= rows || b.x % 1 !== 0 || b.y % 1 !== 0) {
@@ -135,7 +145,7 @@ export function migrateProject(project: BuildProject): BuildProject {
     }
   }
 
-  if (isV033a1 && blocksNeedMigration) {
+  if (usesLegacyCoordinates && blocksNeedMigration) {
     const surface = resolveBuildSurface({ worldId, tableProfile });
     let migratedBlocks = blocksTemp.map(block => {
       let newX = block.x;
@@ -181,7 +191,8 @@ export function migrateProject(project: BuildProject): BuildProject {
     migrated = true;
   }
 
-  if (project.schemaVersion < 3 || migrated) {
+  // Las alturas solo se recalculan si cambió el formato o el alto de alguna pieza.
+  if (usesLegacyCoordinates || heightsChanged) {
     // Sort blocks by original z coordinate ascending to do bottom-up height recalculation
     const sorted = [...blocksTemp].sort((a, b) => {
       const origA = originalBlocks.find(ob => ob.instanceId === a.instanceId)!;

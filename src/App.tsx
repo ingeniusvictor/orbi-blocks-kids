@@ -9,6 +9,7 @@ import GalleryView from './features/gallery/GalleryView';
 import AdultsView from './features/adults/AdultsView';
 import WorkstationView from './features/builder/WorkstationView';
 import { soundManager } from './shared/audio/SoundManager';
+import { readStorage } from './shared/persistence/safeStorage';
 
 type ViewState = 'home' | 'gallery' | 'adults' | 'builder';
 
@@ -19,7 +20,7 @@ export default function App() {
 
   // Load parent audio/music settings on launch
   useEffect(() => {
-    const settingsStr = localStorage.getItem('orbi_blocks_adult_settings');
+    const settingsStr = readStorage('orbi_blocks_adult_settings');
     if (settingsStr) {
       try {
         const settings = JSON.parse(settingsStr);

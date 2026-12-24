@@ -4,6 +4,7 @@
  */
 
 import { useState, useEffect } from 'react';
+import { readStorage } from '../shared/persistence/safeStorage';
 
 export function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);
@@ -13,7 +14,7 @@ export function useReducedMotion(): boolean {
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     const updateMotionState = () => {
       // 2. Check also adult settings in localStorage if present
-      const adultSettingsStr = localStorage.getItem('orbi_blocks_adult_settings');
+      const adultSettingsStr = readStorage('orbi_blocks_adult_settings');
       if (adultSettingsStr) {
         try {
           const settings = JSON.parse(adultSettingsStr);
