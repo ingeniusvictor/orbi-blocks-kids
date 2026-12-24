@@ -57,7 +57,7 @@ import { ENERGY_COLORS } from '../../data/energyColorCatalog';
 import { BACKGROUNDS, getBackgroundById } from '../../data/backgrounds';
 import { BASEPLATE_SCENARIOS, getScenarioById } from './scenarios/baseplateScenarioRegistry';
 import { soundManager } from '../../shared/audio/SoundManager';
-import { saveProject, getProject, CURRENT_SCHEMA_VERSION } from '../../shared/persistence/indexedDb';
+import { saveProject, getProject, retryUnsavedProjects, CURRENT_SCHEMA_VERSION } from '../../shared/persistence/indexedDb';
 import { areDevToolsEnabled } from '../../shared/devTools';
 import { OrbiConnectorSpec } from './specs/orbiConnectorSpec';
 import { CALIBRATION_BLOCKS, CALIBRATION_PREVIEW } from './specs/calibrationCases';
@@ -81,6 +81,7 @@ import { isFreeYaw } from './engine/pieceTransform';
 import { normalizeRotationAngle, stepRotationAngle, snapToNearest45Angle } from './engine/rotationPolicy';
 import { validatePhysicalConnection, validatePhysicalAssemblyIntegrity, resolveConnectorDrivenPlacement, computeCanonicalPieceOrigin } from './engine/physicalValidator';
 import BuilderCanvas3D from './components/BuilderCanvas3D';
+import { StorageNotice } from '../../components/StorageNotice';
 import DriveControls from '../livingBuilds/DriveControls';
 import { DrivingSession } from '../livingBuilds/vehicleRig';
 import { createDriveWorld, MAX_SPEED } from '../livingBuilds/driveSimulation';
@@ -830,6 +831,8 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   };
 
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  // Se mantiene hasta que un guardado posterior funcione de verdad
+  const [saveFailed, setSaveFailed] = useState(false);
   const [showCelebration, setShowCelebration] = useState(false);
 
   // Construcciones vivas: conducir lo que se construyó, sin modificarlo
@@ -1416,7 +1419,12 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
 
     saveTimeout.current = window.setTimeout(async () => {
       pendingSave.current = null;
-      await saveProject(updatedProject);
+      const saved = await saveProject(updatedProject);
+      setSaveFailed(!saved);
+      if (!saved) {
+        setSaveState('idle');
+        return;
+      }
       setSaveState('saved');
       
       // Auto transition saved indicator to idle
@@ -1429,6 +1437,20 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
       if (saveTimeout.current) window.clearTimeout(saveTimeout.current);
     };
   }, [blocks, backgroundId, scenarioId, title, project, projectId]);
+
+  const handleRetrySave = async () => {
+    const saved = await retryUnsavedProjects();
+    setSaveFailed(!saved);
+    return saved;
+  };
+
+  // Antes de cerrar la pestaña con algo sin guardar, el navegador pregunta
+  useEffect(() => {
+    if (!saveFailed) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [saveFailed]);
 
   // Enter Placement Mode when selecting a block from the catalog scroller
   const handleSpawnBlock = (definitionId: string) => {
@@ -3688,6 +3710,13 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                 <Play size={30} fill="currentColor" aria-hidden />
                 <span>¡A rodar!</span>
               </button>
+            )}
+
+            {saveFailed && !driving && (
+              <StorageNotice
+                onRetry={handleRetrySave}
+                className={isLittle ? 'absolute top-20 left-3 z-20' : 'absolute bottom-3 left-3 z-20'}
+              />
             )}
 
             {/* Floating Stage Selector */}

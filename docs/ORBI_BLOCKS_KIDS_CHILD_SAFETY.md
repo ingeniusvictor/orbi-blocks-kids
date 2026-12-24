@@ -8,7 +8,7 @@
 | Sin chat, perfiles públicos ni cuentas | HECHO VERIFICADO |
 | Sin rachas, vidas ni presión de tiempo | HECHO VERIFICADO |
 | Creaciones solo en el dispositivo | HECHO VERIFICADO: IndexedDB local |
-| Sin conexiones a terceros | **No se cumple:** las fuentes se piden a Google |
+| Sin conexiones a terceros | VALIDADO: en Chrome, la versión compilada solo pidió archivos propios, y un intento de conexión externa quedó bloqueado |
 | Sonido y movimiento desactivables | VALIDADO: ajustes separados en la zona de adultos |
 | Sin destellos | Sin medir formalmente |
 
@@ -22,11 +22,9 @@
 
 | Riesgo | Acción propuesta |
 |---|---|
-| Google recibe la dirección IP al cargar las fuentes | Incluir las fuentes en el juego |
-| La pantalla dice «Guardado» aunque el almacenamiento falle | Avisar al adulto con claridad |
 | Sin copia de seguridad: borrar datos del navegador borra todo | Exportar e importar en la zona de adultos |
 | `.antigravity/` expone registros de trabajo en un repositorio público | Decisión del propietario |
-| El servidor de desarrollo se abre a toda la red, con una versión de Vite con avisos críticos | Actualizar Vite y usar solo este equipo por defecto |
+| `bun.lock`, que el proyecto no usa, aún fija versiones antiguas con avisos | Decidir si se elimina |
 
 ## Antes de publicar
 

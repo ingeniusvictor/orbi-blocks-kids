@@ -25,6 +25,7 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
   const [littleBuilder, setLittleBuilder] = useState(() => readBuilderLevel() === 'little');
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [showClearedToast, setShowClearedToast] = useState(false);
+  const [clearFailed, setClearFailed] = useState(false);
 
   // Load settings on mount
   useEffect(() => {
@@ -82,8 +83,9 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
 
   const handleResetData = async () => {
     soundManager.playDelete();
-    await clearAllProjects();
+    const cleared = await clearAllProjects();
     setShowClearConfirm(false);
+    setClearFailed(!cleared);
     setShowClearedToast(true);
     setTimeout(() => {
       setShowClearedToast(false);
@@ -316,7 +318,7 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
       {/* Floating Cleared Toast */}
       {showClearedToast && (
         <div className="fixed bottom-10 left-1/2 -translate-x-1/2 bg-red-600 text-white px-6 py-3 rounded-2xl font-bold shadow-2xl z-50 animate-bounce">
-          ¡Creaciones borradas con éxito!
+          {clearFailed ? 'No se pudieron borrar. Siguen en este dispositivo.' : '¡Creaciones borradas con éxito!'}
         </div>
       )}
     </div>

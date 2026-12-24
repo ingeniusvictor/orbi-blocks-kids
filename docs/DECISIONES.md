@@ -19,3 +19,7 @@
 | 15 | Los niveles ocultan, no bloquean | Nadie queda limitado por su edad, y la creación es siempre la misma | No aplica |
 | 16 | Un toque impreciso se corrige hasta 3 casillas | Rechazar sin explicar frustra a quien no lee | Pruebas con niños |
 | 17 | En Pequeño constructor no están los mundos ni «¡Terminé!» | Bandeja corta y mesa despejada; ambos siguen en el taller completo | Máximo los pide |
+| 18 | Vite 6.4.6 y no la 8 | Cierra los avisos sin arriesgar un salto mayor | Vite 6 deja de recibir parches |
+| 19 | Bloquear conexiones externas al compilar, no solo evitarlas | Una dependencia futura tampoco podrá conectarse | Se necesite un servicio propio aprobado |
+| 20 | El aviso de guardado no interrumpe el juego | Es para el adulto; el niño puede seguir construyendo | No aplica |
+| 21 | Retirar `@google/genai`, `express` y `dotenv` | Sin uso en el código y con avisos de seguridad | Se apruebe una función que los necesite |

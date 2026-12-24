@@ -19,6 +19,34 @@ export const CURRENT_SCHEMA_VERSION = 3;
 // Memory fallback store in case IndexedDB is blocked (e.g. Incognito) or fails
 const memoryStore: Record<string, BuildProject> = {};
 
+/** Creaciones que solo viven en memoria: se pierden al cerrar el juego. */
+const unsavedProjectIds = new Set<string>();
+
+export function hasUnsavedProjects(): boolean {
+  return unsavedProjectIds.size > 0;
+}
+
+/** Avisa cuando cambia `hasUnsavedProjects`; un guardado al salir del taller termina después de salir. */
+export function onUnsavedChange(listener: () => void): () => void {
+  unsavedListeners.add(listener);
+  return () => { unsavedListeners.delete(listener); };
+}
+const unsavedListeners = new Set<() => void>();
+
+function markUnsaved(projectId: string, unsaved: boolean) {
+  if (unsavedProjectIds.has(projectId) === unsaved) return;
+  if (unsaved) unsavedProjectIds.add(projectId);
+  else unsavedProjectIds.delete(projectId);
+  unsavedListeners.forEach((listener) => listener());
+}
+
+let lastReadFailed = false;
+
+/** `true` si la última lista de creaciones puede estar incompleta porque no se pudo leer el dispositivo. */
+export function didProjectReadFail(): boolean {
+  return lastReadFailed;
+}
+
 function horizontalOverlap(blockA: BlockInstance, blockB: BlockInstance): boolean {
   const profileA = getPlacementProfile(blockA.blockDefinitionId, blockA.rotation, blockA.rotationX || 0, blockA.rotationY || 0);
   const wA = profileA.dimensions.w;
@@ -313,7 +341,30 @@ function openDB(): Promise<IDBDatabase> {
   });
 }
 
-export async function saveProject(project: BuildProject): Promise<void> {
+/**
+ * Escribe y espera a que el navegador confirme la transacción completa. Que la petición
+ * termine bien no basta: sin espacio, el fallo llega después, al cerrar la transacción.
+ */
+async function writeToDisk(write: (store: IDBObjectStore) => void): Promise<void> {
+  const db = await openDB();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction([STORE_NAME], 'readwrite');
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error || new Error('Transaction aborted'));
+      write(transaction.objectStore(STORE_NAME));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Guarda una creación. Devuelve `false` si no quedó en el dispositivo: sigue disponible
+ * en memoria mientras el juego esté abierto, y hay que decirlo.
+ */
+export async function saveProject(project: BuildProject): Promise<boolean> {
   const migrated = migrateProject(project);
   // Update timestamp
   migrated.updatedAt = Date.now();
@@ -322,18 +373,32 @@ export async function saveProject(project: BuildProject): Promise<void> {
   memoryStore[migrated.projectId] = migrated;
 
   try {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const transaction = db.transaction([STORE_NAME], 'readwrite');
-      const store = transaction.objectStore(STORE_NAME);
-      const request = store.put(migrated);
-
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
-    });
+    await writeToDisk((store) => store.put(migrated));
+    markUnsaved(migrated.projectId, false);
+    return true;
   } catch (error) {
     console.warn('IndexedDB failed, project saved in memory instead:', error);
+    markUnsaved(migrated.projectId, true);
+    return false;
   }
+}
+
+/** Reintenta las creaciones que quedaron solo en memoria. `true` si ya no queda ninguna. */
+export async function retryUnsavedProjects(): Promise<boolean> {
+  for (const projectId of [...unsavedProjectIds]) {
+    const project = memoryStore[projectId];
+    if (!project) {
+      markUnsaved(projectId, false);
+      continue;
+    }
+    try {
+      await writeToDisk((store) => store.put(project));
+      markUnsaved(projectId, false);
+    } catch {
+      return false;
+    }
+  }
+  return true;
 }
 
 export async function getProjects(): Promise<BuildProject[]> {
@@ -345,6 +410,7 @@ export async function getProjects(): Promise<BuildProject[]> {
       const request = store.getAll();
 
       request.onsuccess = () => {
+        lastReadFailed = false;
         const dbProjects = (request.result as BuildProject[]).map(migrateProject);
         // Sort by updatedAt descending
         dbProjects.sort((a, b) => b.updatedAt - a.updatedAt);
@@ -366,6 +432,7 @@ export async function getProjects(): Promise<BuildProject[]> {
       };
 
       request.onerror = () => {
+        lastReadFailed = true;
         // Fallback to memory
         const list = Object.values(memoryStore).map(migrateProject);
         list.sort((a, b) => b.updatedAt - a.updatedAt);
@@ -374,6 +441,7 @@ export async function getProjects(): Promise<BuildProject[]> {
     });
   } catch (error) {
     console.warn('IndexedDB failed, loaded projects from memory instead:', error);
+    lastReadFailed = isIndexedDBSupported();
     const list = Object.values(memoryStore).map(migrateProject);
     list.sort((a, b) => b.updatedAt - a.updatedAt);
     return list;
@@ -409,41 +477,28 @@ export async function getProject(projectId: string): Promise<BuildProject | null
   }
 }
 
-export async function deleteProject(projectId: string): Promise<void> {
-  delete memoryStore[projectId];
-
-  try {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const transaction = db.transaction([STORE_NAME], 'readwrite');
-      const store = transaction.objectStore(STORE_NAME);
-      const request = store.delete(projectId);
-
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
-    });
-  } catch (error) {
-    console.warn('IndexedDB delete failed:', error);
-  }
+/** Devuelve `false` si la creación sigue en el dispositivo. */
+export async function deleteProject(projectId: string): Promise<boolean> {
+  return eraseFromDisk([projectId], (store) => store.delete(projectId));
 }
 
-export async function clearAllProjects(): Promise<void> {
-  // Clear memory cache
-  for (const key in memoryStore) {
-    delete memoryStore[key];
-  }
+/** Devuelve `false` si las creaciones siguen en el dispositivo. */
+export async function clearAllProjects(): Promise<boolean> {
+  return eraseFromDisk(Object.keys(memoryStore), (store) => store.clear());
+}
 
+async function eraseFromDisk(projectIds: string[], erase: (store: IDBObjectStore) => void): Promise<boolean> {
   try {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const transaction = db.transaction([STORE_NAME], 'readwrite');
-      const store = transaction.objectStore(STORE_NAME);
-      const request = store.clear();
-
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
-    });
+    // Sin IndexedDB nunca hubo nada en disco: basta con olvidar la copia en memoria
+    if (isIndexedDBSupported()) await writeToDisk(erase);
   } catch (error) {
-    console.warn('IndexedDB clear failed:', error);
+    console.warn('IndexedDB delete failed:', error);
+    // Lo que nunca llegó al disco sí se puede borrar del todo
+    if (!projectIds.length || !projectIds.every((id) => unsavedProjectIds.has(id))) return false;
   }
+  projectIds.forEach((id) => {
+    delete memoryStore[id];
+    markUnsaved(id, false);
+  });
+  return true;
 }

@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { installFakeIndexedDb } from './fakeIndexedDb';
+
 /**
  * Node 25+ define su propio `localStorage` global, que vale `undefined` si no se inicia con
  * --localstorage-file y tapa el de jsdom. Un navegador real siempre expone uno, así que
@@ -20,3 +22,6 @@ if (typeof window !== 'undefined' && !window.localStorage) {
   };
   Object.defineProperty(window, 'localStorage', { value: storage, configurable: true, writable: true });
 }
+
+// Igual con IndexedDB: jsdom no lo trae, y sin él el juego avisa, con razón, de que no guarda.
+if (typeof window !== 'undefined' && !window.indexedDB) installFakeIndexedDb();

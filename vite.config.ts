@@ -2,11 +2,34 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, type Plugin} from 'vite';
+
+/**
+ * El juego publicado no puede conectarse a nada que no venga con él. Solo se aplica al compilar:
+ * en desarrollo, Vite necesita sus propios guiones en la página.
+ */
+const CONTENT_POLICY = [
+  "default-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'"
+].join('; ');
+
+const localOnly = (): Plugin => ({
+  name: 'orbi-local-only',
+  apply: 'build',
+  transformIndexHtml: () => [{
+    tag: 'meta',
+    attrs: { 'http-equiv': 'Content-Security-Policy', content: CONTENT_POLICY },
+    injectTo: 'head-prepend'
+  }]
+});
 
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), localOnly()],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

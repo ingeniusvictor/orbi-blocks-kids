@@ -82,14 +82,14 @@ Evidencia: [mundos antes](evidencia/mundos-antes.jpg), [mundos después](evidenc
 
 | Prioridad | Hallazgo (HECHO VERIFICADO) |
 |---|---|
-| Alta | `npm audit`: 25 avisos (3 críticos, 8 altos). Uno afecta al servidor de desarrollo de Vite, que hoy se expone a toda la red con `--host=0.0.0.0` |
+| Alta | `npm audit`: 25 avisos (3 críticos, 8 altos). Uno afecta al servidor de desarrollo de Vite, que hoy se expone a toda la red con `--host=0.0.0.0`. **Resuelto** en el cierre de seguridad |
 | Alta | `.antigravity/` publica 95 MB de registros de sesión. No hallé claves ni correos con búsqueda por patrones, pero sí 2.871 rutas de archivos locales |
-| Alta | Las fuentes se piden a Google, mientras la zona de adultos afirma «Sin internet» |
-| Media | Si IndexedDB falla, la creación queda solo en memoria y la pantalla dice «Guardado» |
+| Alta | Las fuentes se piden a Google, mientras la zona de adultos afirma «Sin internet». **Resuelto** |
+| Media | Si IndexedDB falla, la creación queda solo en memoria y la pantalla dice «Guardado». **Resuelto** |
 | Media | No hay archivo LICENSE, aunque 64 archivos declaran Apache-2.0 |
 | Media | En móvil, al elegir pieza el panel de controles tapa la mesa. Resuelto en Pequeño constructor; sigue en el taller completo |
 | Media | Las guías de números y letras solapadas; el progreso cuenta cada bloque como 1x1 |
-| Baja | `@google/genai`, `express` y `dotenv` no se usan en `src` |
+| Baja | `@google/genai`, `express` y `dotenv` no se usan en `src`. **Retirados** |
 | Baja | En `ruta-kinetrix` el camino sobresale de la mesa y parte de ella no tiene botones |
 
 El stash histórico y el bundle de respaldo **no se han auditado**: no están en GitHub ni en este equipo.

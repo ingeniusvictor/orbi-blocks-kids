@@ -7,7 +7,8 @@ import { useEffect, useState } from 'react';
 import { Play, Copy, Edit3, Trash2, ArrowLeft, Plus, Smile, Calendar, Check, X } from 'lucide-react';
 import { OrbiKidsButton, OrbiKidsIconButton, OrbiKidsCard, OrbiKidsModal } from '../../components/OrbiKidsComponents';
 import { soundManager } from '../../shared/audio/SoundManager';
-import { getProjects, saveProject, deleteProject } from '../../shared/persistence/indexedDb';
+import { StorageNotice } from '../../components/StorageNotice';
+import { getProjects, saveProject, deleteProject, didProjectReadFail, hasUnsavedProjects, onUnsavedChange, retryUnsavedProjects } from '../../shared/persistence/indexedDb';
 import { BuildProject, BlockInstance } from '../../types';
 import { getBackgroundById } from '../../data/backgrounds';
 import { BuildThumbnail } from '../../components/BuildThumbnail';
@@ -22,15 +23,27 @@ export default function GalleryView({ onBack, onOpenProject, onNewProject }: Gal
   const [projects, setProjects] = useState<BuildProject[]>([]);
   const [renameProject, setRenameProject] = useState<BuildProject | null>(null);
   const [renameTitle, setRenameTitle] = useState('');
+  const [unsaved, setUnsaved] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
+  const [readFailed, setReadFailed] = useState(false);
   const [deleteProjectConfirm, setDeleteProjectConfirm] = useState<BuildProject | null>(null);
 
   useEffect(() => {
     loadProjects();
+    return onUnsavedChange(() => setUnsaved(hasUnsavedProjects()));
   }, []);
 
   const loadProjects = async () => {
     const list = await getProjects();
     setProjects(list);
+    setUnsaved(hasUnsavedProjects());
+    setReadFailed(didProjectReadFail());
+  };
+
+  const handleRetrySave = async () => {
+    const saved = await retryUnsavedProjects();
+    setUnsaved(!saved);
+    return saved;
   };
 
   const handleOpen = (id: string) => {
@@ -84,7 +97,8 @@ export default function GalleryView({ onBack, onOpenProject, onNewProject }: Gal
   const handleDeleteConfirm = async () => {
     if (!deleteProjectConfirm) return;
     soundManager.playDelete();
-    await deleteProject(deleteProjectConfirm.projectId);
+    const deleted = await deleteProject(deleteProjectConfirm.projectId);
+    setDeleteFailed(!deleted);
     setDeleteProjectConfirm(null);
     loadProjects();
   };
@@ -115,6 +129,17 @@ export default function GalleryView({ onBack, onOpenProject, onNewProject }: Gal
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-sky-50 to-pink-50 p-6 md:p-10 flex flex-col">
+      {unsaved && <StorageNotice onRetry={handleRetrySave} className="mx-auto mb-4" />}
+      {readFailed && (
+        <p role="alert" className="mx-auto mb-4 px-5 py-3 rounded-2xl bg-amber-500 text-amber-950 font-display font-bold text-center">
+          No se pudieron abrir las creaciones guardadas. No se borraron: prueba a cerrar y volver a abrir el juego.
+        </p>
+      )}
+      {deleteFailed && (
+        <p role="alert" className="mx-auto mb-4 px-5 py-3 rounded-2xl bg-rose-600 text-white font-display font-bold text-center">
+          No se pudo borrar. La creación sigue en este dispositivo.
+        </p>
+      )}
       {/* Header Bar */}
       <div className="max-w-6xl mx-auto w-full flex items-center justify-between mb-8">
         <OrbiKidsIconButton

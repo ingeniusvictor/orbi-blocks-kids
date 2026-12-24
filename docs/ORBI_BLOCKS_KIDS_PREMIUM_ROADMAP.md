@@ -9,7 +9,7 @@ El automóvil conducible (F3) pasa **antes** que el pulido gráfico completo (F2
 | Orden | Módulo | Contenido | Se acepta cuando |
 |---|---|---|---|
 | ✅ | **F0 RECOVERY-01** | Auditoría, guardado, geometría, mundos y rendimiento | VALIDADO, ver el informe de regresión |
-| 1 | **Cierre de seguridad** | Actualizar Vite, fuentes dentro del juego, aviso real si falla el guardado | Cero avisos altos y cero conexiones externas |
+| ✅ | **Cierre de seguridad** | Actualizar Vite, fuentes dentro del juego, aviso real si falla el guardado | VALIDADO: cero avisos de `npm audit` y cero conexiones externas |
 | 🟡 | **F3 piloto: mi auto anda** | Reconocer chasis con ruedas, botón ▶, conducir y volver a construir | Diez autos distintos se conducen y la creación no cambia: VALIDADO. **Falta** probarlo con Máximo y en una tableta |
 | 🟡 | **Pequeño constructor** | Bandeja corta, botones de 48 px o más, sin ejes, mesa siempre visible en móvil | Construido y VALIDADO con toques simulados. **Falta** lo que lo aprueba: Máximo coloca 5 piezas sin ayuda |
 | 4 | **F2 tacto** | Animación y sonido de encaje, reflejos de entorno | Se prefiere a la versión previa en una prueba a ciegas |

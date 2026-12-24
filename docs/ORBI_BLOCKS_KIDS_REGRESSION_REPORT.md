@@ -50,3 +50,14 @@ Con 600 piezas en Intel UHD y 1280x800, el nivel da 24 FPS y el taller completo 
 Evidencia: [móvil](evidencia/pequeno-constructor-movil.jpg), [ciudad](evidencia/pequeno-constructor-ciudad.jpg).
 
 **Sin verificar:** una tableta real y Máximo jugando.
+
+## Cierre de seguridad
+
+**HECHO VERIFICADO** en Chrome sobre la versión compilada, a 390x844 y 1280x800:
+
+- Todas las peticiones fueron al propio juego. Un intento de conexión externa quedó bloqueado.
+- Con la escritura cancelada a propósito apareció **No se guardó** y la pieza no estaba en disco. Al restaurarla y reintentar, quedó guardada y el aviso desapareció. [Captura](evidencia/aviso-no-guardado.jpg).
+- `npm audit`: de 25 avisos a 0.
+- 620 pruebas en verde, 11 nuevas y ninguna anterior modificada. Una prueba previa esperaba «Guardado» en un entorno sin IndexedDB, que era el defecto corregido; se añadió ese almacenamiento al entorno (`src/tests/setup.ts`), como lo tiene un navegador.
+
+**Sin verificar:** un disco lleno de verdad (se simuló cancelando la escritura), Safari, Firefox y `npm run tableta` desde una tableta.

@@ -24,7 +24,7 @@ npm run dev
 
 Se abre en `http://localhost:5173`. En Windows también sirve `iniciar-juego.bat`.
 
-> `npm run dev` expone el servidor a tu red local. Úsalo solo en redes de confianza.
+**En una tableta o teléfono** de la misma red wifi: `npm run tableta` y abre la dirección «Network» que aparece. Entrega el juego compilado a cualquier equipo de esa red, así que úsalo en casa. Las creaciones se guardan en cada dispositivo.
 
 | Comando | Para qué |
 |---|---|
@@ -57,7 +57,7 @@ React 19, TypeScript, Three.js, Vite, Tailwind CSS, IndexedDB y Web Audio.
 
 ## Privacidad
 
-Sin servidor propio, cuentas, publicidad ni telemetría. Única conexión externa: las fuentes de texto se cargan desde Google Fonts, pendiente de incluirlas en el juego.
+Sin servidor propio, cuentas, publicidad ni telemetría. Ninguna conexión externa: las fuentes de texto (licencia OFL, en `public/licencias/`) vienen con el juego.
 
 ## 🎨 Créditos y Declaraciones de Propiedad
 

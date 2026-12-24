@@ -1,5 +1,19 @@
 # Cambios
 
+## [Sin publicar] Cierre de seguridad, 24-12-2026
+
+### Corregido
+- «Guardado» solo aparece cuando la creación quedó de verdad en el dispositivo. Si no, sale **No se guardó**, con la explicación y un botón para reintentar.
+- Cerrar la pestaña con algo sin guardar pide confirmación.
+- Si no se pueden leer o borrar creaciones, el juego lo dice.
+
+### Seguridad
+- Cero avisos en `npm audit` (había 25). Vite pasa a 6.4.6, sin cambio de versión mayor.
+- Las fuentes vienen con el juego: ya no se pide nada a Google.
+- La versión compilada bloquea cualquier conexión externa.
+- `npm run dev` solo responde a este equipo. Para jugar en una tableta está `npm run tableta`.
+- Se retiraron `@google/genai`, `express` y `dotenv`, que no se usaban.
+
 ## [Sin publicar] Pequeño constructor, 24-12-2026
 
 ### Añadido
