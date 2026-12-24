@@ -3,8 +3,39 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+/** Cómo es la pieza que encaja: cuántos botones cubre y a qué altura queda (0 es la mesa). */
+export interface SnapFeel { cells: number; level: number }
+
+/** Pequeñas diferencias de tono: el mismo juguete nunca suena dos veces igual. */
+const VARIATIONS = [1, 1.035, 0.965, 1.018, 0.982];
+const MAX_VOICES = 8;
+/** Escala pentatónica: una torre sube cantando y ninguna nota choca con otra. */
+const LEVEL_NOTES = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2];
+
+/** Tono del cuerpo del encaje: las piezas grandes suenan más graves y las altas más agudas. */
+export function getSnapPitch({ cells, level }: SnapFeel): number {
+  const note = LEVEL_NOTES[Math.min(LEVEL_NOTES.length - 1, Math.max(0, Math.round(level)))];
+  return 430 * Math.max(1, cells) ** -0.2 * note;
+}
+
+/** Hasta 0.5 no cambia nada; por encima se curva y nunca pasa de 0.8. */
+export function limitLevel(level: number): number {
+  const size = Math.abs(level);
+  return size <= 0.5 ? level : Math.sign(level) * (0.5 + 0.3 * Math.tanh((size - 0.5) / 0.3));
+}
+
+function createCeilingCurve(): Float32Array<ArrayBuffer> {
+  const curve = new Float32Array(2049);
+  curve.forEach((_, i) => { curve[i] = limitLevel(i / 1024 - 1); });
+  return curve;
+}
+
 class SoundManager {
   private ctx: AudioContext | null = null;
+  private ceiling: WaveShaperNode | null = null;
+  private click: AudioBuffer | null = null;
+  private voiceEnds: number[] = [];
+  private lastVariation = -1;
   private soundEnabled = true;
   private musicEnabled = false; // default music off, toggleable in adults panel
   private ambientInterval: number | null = null;
@@ -20,6 +51,32 @@ class SoundManager {
     } catch (e) {
       console.warn('Web Audio API is not supported in this environment', e);
     }
+  }
+
+  /** Todo sale por un techo suave: varios sonidos juntos nunca suman un golpe fuerte. */
+  private output(ctx: AudioContext): AudioNode {
+    if (!ctx.createWaveShaper) return ctx.destination;
+    if (this.ceiling?.context !== ctx) {
+      const ceiling = ctx.createWaveShaper();
+      ceiling.curve = createCeilingCurve();
+      ceiling.connect(ctx.destination);
+      this.ceiling = ceiling;
+    }
+    return this.ceiling;
+  }
+
+  /** Reserva sitio para un sonido; `false` si ya hay demasiados a la vez. */
+  private takeVoice(ctx: AudioContext, duration: number): boolean {
+    this.voiceEnds = this.voiceEnds.filter(end => end > ctx.currentTime);
+    if (this.voiceEnds.length >= MAX_VOICES) return false;
+    this.voiceEnds.push(ctx.currentTime + duration);
+    return true;
+  }
+
+  private vary(): number {
+    const step = 1 + Math.floor(Math.random() * (VARIATIONS.length - 1));
+    this.lastVariation = (Math.max(0, this.lastVariation) + step) % VARIATIONS.length;
+    return VARIATIONS[this.lastVariation];
   }
 
   setSoundEnabled(enabled: boolean) {
@@ -58,6 +115,7 @@ class SoundManager {
     if (this.ctx.state === 'suspended') {
       this.ctx.resume();
     }
+    if (!this.takeVoice(this.ctx, duration)) return;
 
     const osc = this.ctx.createOscillator();
     const gainNode = this.ctx.createGain();
@@ -72,7 +130,7 @@ class SoundManager {
     gainNode.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
 
     osc.connect(gainNode);
-    gainNode.connect(this.ctx.destination);
+    gainNode.connect(this.output(this.ctx));
 
     osc.start();
     osc.stop(this.ctx.currentTime + duration);
@@ -81,19 +139,68 @@ class SoundManager {
   playPick() {
     this.init();
     // Soft cute sweep up
-    this.createOscillator('triangle', 250, 420, 0.08, 0.12);
+    const tone = this.vary();
+    this.createOscillator('triangle', 250 * tone, 420 * tone, 0.08, 0.12);
   }
 
-  playSnap() {
+  /** Encaje en dos partes, como el plástico: el clic seco de los botones y el cuerpo de la pieza. */
+  playSnap(feel: SnapFeel = { cells: 4, level: 1 }) {
     this.init();
-    // Cheerful snappy bubble click
-    this.createOscillator('sine', 480, 720, 0.06, 0.15);
+    const ctx = this.ctx;
+    if (!ctx || !this.soundEnabled) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    if (!this.takeVoice(ctx, 0.2)) return;
+
+    const now = ctx.currentTime;
+    const tone = this.vary();
+    const onTable = feel.level < 0.5;
+    const out = this.output(ctx);
+
+    if (this.click?.sampleRate !== ctx.sampleRate) {
+      this.click = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.03), ctx.sampleRate);
+      const samples = this.click.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) {
+        samples[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.004));
+      }
+    }
+    const playClick = (at: number, frequency: number, volume: number) => {
+      const source = ctx.createBufferSource();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      source.buffer = this.click;
+      filter.type = 'bandpass';
+      filter.frequency.value = frequency * tone;
+      filter.Q.value = 1.1;
+      gain.gain.value = volume;
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(out);
+      source.start(at);
+    };
+    // Sobre la mesa suena más apagado que plástico contra plástico
+    playClick(now, onTable ? 1700 : 2600, onTable ? 0.3 : 0.38);
+    playClick(now + 0.022, onTable ? 1200 : 1900, 0.16);
+
+    const pitch = getSnapPitch(feel) * tone;
+    const body = ctx.createOscillator();
+    const gain = ctx.createGain();
+    body.type = 'triangle';
+    body.frequency.setValueAtTime(pitch * 1.35, now);
+    body.frequency.exponentialRampToValueAtTime(pitch, now + 0.03);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(onTable ? 0.24 : 0.2, now + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.17);
+    body.connect(gain);
+    gain.connect(out);
+    body.start(now);
+    body.stop(now + 0.18);
   }
 
   playRotate() {
     this.init();
     // Warm mid frequency bubble
-    this.createOscillator('triangle', 330, 480, 0.1, 0.1);
+    const tone = this.vary();
+    this.createOscillator('triangle', 330 * tone, 480 * tone, 0.1, 0.1);
   }
 
   playDelete() {
@@ -170,7 +277,7 @@ class SoundManager {
     gain.gain.value = 0;
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.output(this.ctx));
     osc.start();
     this.motor = { osc, filter, gain };
   }

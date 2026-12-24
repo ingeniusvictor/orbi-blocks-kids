@@ -6,6 +6,7 @@
 
 - **El color es la energía.** Una pieza FOTON debe reconocerse en cualquier mundo. La luz conserva como máximo un 25 % del tono del mundo.
 - **La niebla no esconde.** Tapa como máximo un 12 % en la esquina más lejana de la mesa.
+- **El brillo no destiñe.** Medido en las diez energías, de frente y desde arriba: ningún canal cambia más de 7 puntos de 255.
 - **Cada botón de la mesa lleva el color exacto de su zona.**
 
 ## Energías canónicas
@@ -17,8 +18,8 @@ FOTON amarillo solar · HYDRO azul profundo · AERO cian del viento · TERMO nar
 | Aspecto | Hoy |
 |---|---|
 | Piezas | Volumen, bordes suaves, botones con cúpula y receptores. Buena base |
-| Material | Un solo plástico: sin reflejos de entorno, todo se ve mate |
-| Luz | Ambiente, principal y relleno. Sin iluminación de entorno |
+| Material | Plástico con reflejos en las piezas. Falta diferenciar materiales |
+| Luz | Ambiente, principal y relleno. La sombra cubre toda la mesa |
 | Mundos | 9 de 13 son una mesa con rectángulos de color y casi sin decoración |
 | Interfaz | Buenos botones grandes en el inicio; en el taller, texto de 8 a 10 px |
 
@@ -34,7 +35,7 @@ FOTON amarillo solar · HYDRO azul profundo · AERO cian del viento · TERMO nar
 
 ## Materiales por construir (PROPUESTA)
 
-Plástico brillante y mate, translúcido, caucho, cristal, agua, vegetal y energético. Todos por parámetros, sin texturas salvo necesidad. El primer paso es un mapa de entorno suave, que da reflejos de juguete a todas las piezas a la vez.
+Plástico brillante y mate, translúcido, caucho, cristal, agua, vegetal y energético. Todos por parámetros, sin texturas salvo necesidad. El primer paso, los reflejos en todas las piezas, está hecho.
 
 ## Formas
 

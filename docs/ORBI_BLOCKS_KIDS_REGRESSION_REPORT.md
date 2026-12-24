@@ -61,3 +61,20 @@ Evidencia: [móvil](evidencia/pequeno-constructor-movil.jpg), [ciudad](evidencia
 - 620 pruebas en verde, 11 nuevas y ninguna anterior modificada. Una prueba previa esperaba «Guardado» en un entorno sin IndexedDB, que era el defecto corregido; se añadió ese almacenamiento al entorno (`src/tests/setup.ts`), como lo tiene un navegador.
 
 **Sin verificar:** un disco lleno de verdad (se simuló cancelando la escritura), Safari, Firefox y `npm run tableta` desde una tableta.
+
+## Tacto y sonido
+
+**HECHO VERIFICADO** en Chrome, con la gráfica Intel UHD a 1280x800:
+
+| 600 piezas | Antes | Ahora |
+|---|---|---|
+| Mesa clásica, explorador | 33 FPS | 39 FPS |
+| Block City, explorador | 40 FPS | 41 FPS |
+| Mesa clásica, pequeño constructor | 24 FPS | 24 FPS |
+
+- Color de las diez energías, de frente y desde arriba: ningún canal cambia más de 7 puntos de 255. Al girar alrededor, las tapas conservan su color. [Antes y después](evidencia/tacto-antes-despues.jpg).
+- El clic llega unos 0,17 s después de tocar, medido en la versión de desarrollo: 0,08 s son la caída.
+- Doce encajes a la vez llegan a 0,78 de volumen máximo sobre 1.
+- Conducir, arrastrar y girar la cámara conservan sombra y color. 635 pruebas en verde, 15 nuevas y ninguna anterior modificada.
+
+**Sin verificar:** cómo suena para una persona, su volumen en una tableta y la prueba a ciegas de la hoja de ruta.

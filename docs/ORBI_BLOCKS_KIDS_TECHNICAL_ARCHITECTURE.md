@@ -14,6 +14,9 @@ features/builder/engine           Reglas de construcción
   builderEngine3D.ts              Perfiles, colisiones, apoyo, mover y girar
   physicalValidator.ts            Conectores, encaje e integridad
   pieceMeshPrototype.ts           Geometría fusionada y compartida entre piezas iguales
+  snapMotion.ts                   Caída y asiento de una pieza recién puesta; solo mueve el dibujo
+  toyShine.ts                     Reflejos de las piezas, sin iluminarlas
+  tableSun.ts                     Sol fijo cuya sombra cubre la mesa entera
 features/builder/worlds           Mundos, Block City y ambiente (worldAtmosphere.ts)
 features/livingBuilds             Construcciones vivas (interruptor en featureFlag.ts)
 features/littleBuilder            Nivel Pequeño constructor (interruptor en builderLevel.ts)

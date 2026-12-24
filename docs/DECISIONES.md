@@ -23,3 +23,6 @@
 | 19 | Bloquear conexiones externas al compilar, no solo evitarlas | Una dependencia futura tampoco podrá conectarse | Se necesite un servicio propio aprobado |
 | 20 | El aviso de guardado no interrumpe el juego | Es para el adulto; el niño puede seguir construyendo | No aplica |
 | 21 | Retirar `@google/genai`, `express` y `dotenv` | Sin uso en el código y con avisos de seguridad | Se apruebe una función que los necesite |
+| 22 | La caída mueve solo el dibujo, no los datos | Guardar, deshacer o conducir a mitad de la caída no puede dejar una pieza mal puesta | No aplica |
+| 23 | El reflejo solo brilla y su luz acompaña a la cámara | Si iluminara o estuviera fija, las tapas se verían casi blancas y se perdería el color de la energía | Se cambie el motor de materiales |
+| 24 | Los mundos y la mesa no reciben reflejos | Las piezas son lo que debe destacar, y así cuesta menos | Se rehaga el arte de los mundos |

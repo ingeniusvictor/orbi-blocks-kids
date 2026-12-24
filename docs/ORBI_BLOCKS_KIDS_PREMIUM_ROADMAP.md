@@ -12,7 +12,7 @@ El automóvil conducible (F3) pasa **antes** que el pulido gráfico completo (F2
 | ✅ | **Cierre de seguridad** | Actualizar Vite, fuentes dentro del juego, aviso real si falla el guardado | VALIDADO: cero avisos de `npm audit` y cero conexiones externas |
 | 🟡 | **F3 piloto: mi auto anda** | Reconocer chasis con ruedas, botón ▶, conducir y volver a construir | Diez autos distintos se conducen y la creación no cambia: VALIDADO. **Falta** probarlo con Máximo y en una tableta |
 | 🟡 | **Pequeño constructor** | Bandeja corta, botones de 48 px o más, sin ejes, mesa siempre visible en móvil | Construido y VALIDADO con toques simulados. **Falta** lo que lo aprueba: Máximo coloca 5 piezas sin ayuda |
-| 4 | **F2 tacto** | Animación y sonido de encaje, reflejos de entorno | Se prefiere a la versión previa en una prueba a ciegas |
+| 4 | **F2 tacto** | Animación y sonido de encaje, reflejos de entorno | Hecho y medido (39 FPS con 600 piezas en Intel). **Falta la prueba:** que se prefiera a ciegas a la versión previa |
 | 5 | **F1 Block System** | ConstructionGraph, mover conjuntos y piezas por parámetros | 200 piezas; una torre se mueve entera |
 | 6 | **F4 un mundo completo** | Un solo mundo rehecho a fondo; HYDRO es candidato por tener más base | Aprobación del director creativo |
 | 7 | **F5 exploración** | Tren, avión y paseo por la creación | Recorrer una ciudad propia |

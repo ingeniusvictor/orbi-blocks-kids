@@ -36,16 +36,13 @@ export class VehicleRig {
   private pending = 0;
   private cameraReady = false;
   private readonly cameraTarget = new THREE.Vector3();
-  private readonly sunRest?: { light: THREE.Vector3; target: THREE.Vector3 };
 
   constructor(
     private readonly session: DrivingSession,
     private readonly getPiece: (id: string) => THREE.Object3D | undefined,
     private readonly tableWidth: number,
-    private readonly tableDepth: number,
-    private readonly sun?: THREE.DirectionalLight
+    private readonly tableDepth: number
   ) {
-    if (sun) this.sunRest = { light: sun.position.clone(), target: sun.target.position.clone() };
     this.state = createDriveState(session.vehicle);
     getTravellingBlockIds(session.vehicle).forEach(id => {
       const piece = getPiece(id);
@@ -132,20 +129,8 @@ export class VehicleRig {
       object.rotation.y = steers ? -this.state.steer : 0;
     });
 
-    // La sombra solo cubre el centro de la mesa: la luz acompaña al vehículo para que no la pierda
-    if (this.sun && this.sunRest) {
-      const shift = position.clone().sub(this.sunRest.target).setY(0);
-      this.moveSun(this.sunRest.light.clone().add(shift), this.sunRest.target.clone().add(shift));
-    }
-
     this.followWithCamera(time, camera, target, position, reducedMotion);
     onFrame(this.state.speed, bumped);
-  }
-
-  private moveSun(light: THREE.Vector3, target: THREE.Vector3): void {
-    this.sun!.position.copy(light);
-    this.sun!.target.position.copy(target);
-    this.sun!.target.updateMatrixWorld();
   }
 
   private followWithCamera(
@@ -183,7 +168,6 @@ export class VehicleRig {
 
   /** Devuelve cada dibujo a su lugar de construcción. */
   dispose(): void {
-    if (this.sun && this.sunRest) this.moveSun(this.sunRest.light, this.sunRest.target);
     this.rest.forEach((rest, id) => {
       const piece = this.getPiece(id);
       if (!piece) return;

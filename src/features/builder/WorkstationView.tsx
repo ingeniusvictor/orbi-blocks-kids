@@ -84,6 +84,7 @@ import BuilderCanvas3D from './components/BuilderCanvas3D';
 import { StorageNotice } from '../../components/StorageNotice';
 import DriveControls from '../livingBuilds/DriveControls';
 import { DrivingSession } from '../livingBuilds/vehicleRig';
+import { Landing } from './engine/snapMotion';
 import { createDriveWorld, MAX_SPEED } from '../livingBuilds/driveSimulation';
 import { findVehicles, pickVehicle } from '../livingBuilds/vehicleAssembly';
 import { LIVING_BUILDS_ENABLED } from '../livingBuilds/featureFlag';
@@ -840,6 +841,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   const vehicles = React.useMemo(() => (LIVING_BUILDS_ENABLED ? findVehicles(blocks) : []), [blocks]);
   const vehicleToDrive = pickVehicle(vehicles, selectedBlockId);
   const [driving, setDriving] = useState<DrivingSession | null>(null);
+  const [landing, setLanding] = useState<Landing | null>(null);
   // El taller completo se oculta sin desmontarse: la escena 3D y lo que se construye no se reinician
   const fullWorkshopStyle = driving || isLittle ? { display: 'none' } : undefined;
   const lastBumpRef = useRef(0);
@@ -1365,6 +1367,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     soundManager.playSave();
     pushHistory(blocks);
     setBlocks((curr) => [...curr, ...realInstances]);
+    setLanding({ ids: realInstances.map(b => b.instanceId), still: reducedMotion });
 
     // Exit preview mode
     setPreviewAssemblyBlocks(null);
@@ -1618,8 +1621,6 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
       return;
     }
 
-    soundManager.playSnap();
-
     const maxZ = blocks.reduce((max, b) => (b.zIndex > max ? b.zIndex : max), 0);
     
     const newBlock: BlockInstance = {
@@ -1643,6 +1644,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
 
     pushHistory(blocks);
     setBlocks((curr) => [...curr, newBlock]);
+    setLanding({ ids: [newBlock.instanceId], still: reducedMotion });
     setPreviewBlock(null);
     setSelectedBlockId(newBlock.instanceId); // Auto-select the newly added piece for immediate edit/tools
   };
@@ -3680,6 +3682,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
               }}
               previewAssemblyBlocks={previewAssemblyBlocks}
               driving={driving}
+              landing={landing}
               simple={isLittle}
               onTapPlace={isLittle ? handleLittleTapPlace : undefined}
             />

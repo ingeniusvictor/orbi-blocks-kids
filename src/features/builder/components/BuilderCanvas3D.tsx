@@ -17,6 +17,9 @@ import { getRenderCenterHeight } from '../engine/pieceTransform';
 import { DrivingSession, VehicleRig } from '../../livingBuilds/vehicleRig';
 import { getLittleCameraView, LittleFramingContext } from '../../littleBuilder/littleFraming';
 import { PiecePrototypeCache } from '../engine/pieceMeshPrototype';
+import { getLevelDelays, Landing, SnapMotion } from '../engine/snapMotion';
+import { fitSunToTable } from '../engine/tableSun';
+import { createToyRoom, giveToyShine, ToyRoom } from '../engine/toyShine';
 import { getBackgroundById } from '../../../data/backgrounds';
 import {
   rotateCell3D,
@@ -95,7 +98,7 @@ export const QUALITY_PRESETS: Record<string, QualityPreset> = {
     id: 'QUALITY_BALANCED',
     name: 'Equilibrado',
     pixelRatioCap: 1.5,
-    shadowMapSize: 1024,
+    shadowMapSize: 2048,
     shadowsOnBaseplateStuds: false, // High roughness AO style
     transparencyQuality: 'balanced',
     scenarioDecorations: 'full',
@@ -107,7 +110,7 @@ export const QUALITY_PRESETS: Record<string, QualityPreset> = {
     id: 'QUALITY_HIGH',
     name: 'Fidelidad Alta',
     pixelRatioCap: 2.0,
-    shadowMapSize: 2048,
+    shadowMapSize: 4096,
     shadowsOnBaseplateStuds: true, // Render shadow maps on studs
     transparencyQuality: 'high',
     scenarioDecorations: 'full',
@@ -3170,6 +3173,8 @@ interface BuilderCanvas3DProps {
   previewAssemblyBlocks?: BlockInstance[] | null;
   /** Mientras existe, la mesa no se edita: el vehículo rueda y la cámara lo sigue. */
   driving?: DrivingSession | null;
+  /** Piezas recién puestas: caen, se asientan y suenan al tocar. */
+  landing?: Landing | null;
   /** Pequeño constructor: sin consejos escritos ni ejes X/Y/Z. */
   simple?: boolean;
   /** Si existe, la pieza en la mano sigue al dedo y se coloca al soltarla. */
@@ -3209,6 +3214,7 @@ export default function BuilderCanvas3D({
   onUpdateGhostInstance,
   previewAssemblyBlocks = null,
   driving = null,
+  landing = null,
   simple = false,
   onTapPlace
 }: BuilderCanvas3DProps) {
@@ -3217,6 +3223,13 @@ export default function BuilderCanvas3D({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const geometryCacheRef = useRef<{ [key: string]: THREE.BufferGeometry }>({});
   const piecePrototypesRef = useRef(new PiecePrototypeCache());
+  const toyRoomRef = useRef<ToyRoom | null>(null);
+  const snapMotionRef = useRef<SnapMotion | null>(null);
+  // La sombra es lo más caro de dibujar: se rehace solo cuando algo pudo moverse.
+  // Todo cambio de la escena que no ocurre en el bucle de dibujo viene de un render de React.
+  const shadowsStaleRef = useRef(true);
+  useEffect(() => { shadowsStaleRef.current = true; });
+  snapMotionRef.current ??= new SnapMotion(id => blockMeshesRef.current[id]);
   const pieceSpecRef = useRef<string | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -4060,8 +4073,10 @@ export default function BuilderCanvas3D({
     if (renderer.shadowMap) {
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.autoUpdate = false;
     }
     rendererRef.current = renderer;
+    toyRoomRef.current = createToyRoom(renderer);
 
     // Clear old contents
     containerRef.current.innerHTML = '';
@@ -4162,18 +4177,10 @@ export default function BuilderCanvas3D({
 
     const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
     dirLight.name = 'dir_light';
-    dirLight.position.set(8, 15, 6);
     dirLight.castShadow = true;
-    dirLight.shadow.mapSize.width = 1024;
-    dirLight.shadow.mapSize.height = 1024;
-    dirLight.shadow.camera.near = 0.5;
-    dirLight.shadow.camera.far = 30;
-    const d = 10;
-    dirLight.shadow.camera.left = -d;
-    dirLight.shadow.camera.right = d;
-    dirLight.shadow.camera.top = d;
-    dirLight.shadow.camera.bottom = -d;
-    dirLight.shadow.bias = -0.0002;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    fitSunToTable(dirLight, activeScenarioRef.current.gridWidth, activeScenarioRef.current.gridDepth);
     dirLight.shadow.normalBias = 0.02; // Eliminate shadow acne on curved studs and slanted edges!
     scene.add(dirLight);
 
@@ -4950,11 +4957,13 @@ export default function BuilderCanvas3D({
       if (isDraggingRef.current) {
         isDraggingRef.current = false;
         controls.enabled = true; // Re-enable orbit controls
-        soundManager.playSnap();
 
+        // Tocar una pieza sin moverla no es encajarla: ya sonó al elegirla
         if (hasMovedDuringDragRef.current && draggedInstanceIdRef.current) {
           const blockObj = blocksRef.current.find((b) => b.instanceId === draggedInstanceIdRef.current);
           if (blockObj) {
+            const { w, d } = getBlock3DDimensions(blockObj.blockDefinitionId);
+            soundManager.playSnap({ cells: w * d, level: blockObj.z || 0 });
             onUpdateBlockRef.current({ ...blockObj });
           }
         }
@@ -4984,11 +4993,13 @@ export default function BuilderCanvas3D({
     // 9. Animation render loop
     let animFrameId: number;
     let lastFrameTime = performance.now();
+    let shadowFrame = 0;
     const animate = () => {
       animFrameId = requestAnimationFrame(animate);
       const frameTime = performance.now();
       const elapsed = (frameTime - lastFrameTime) / 1000;
       lastFrameTime = frameTime;
+      const pieceMoving = snapMotionRef.current?.update(elapsed) || isDraggingRef.current;
       const vehicleRig = vehicleRigRef.current;
       if (vehicleRig) vehicleRig.update(elapsed, camera, controls.target);
       else controls.update();
@@ -5020,9 +5031,11 @@ export default function BuilderCanvas3D({
         }
       }
 
+      let decorationMoving = false;
       // Rotate any star decorations and windmill propellers inside the scene for extra playfulness!
       scene.traverse((obj) => {
         if (obj.name === "spinning_star") {
+          decorationMoving = decorationMoving || obj.castShadow; // las aspas de los molinos no dan sombra
           obj.rotation.y += 0.02;
           obj.rotation.x += 0.01;
           const baseY = obj.userData && typeof obj.userData.baseY === 'number' ? obj.userData.baseY : 0.5;
@@ -5032,6 +5045,14 @@ export default function BuilderCanvas3D({
         }
       });
 
+      // El repaso periódico cubre lo imprevisto, como que el navegador reinicie la gráfica
+      shadowFrame = (shadowFrame + 1) % 60;
+      if (shadowsStaleRef.current || pieceMoving || vehicleRig || decorationMoving || shadowFrame === 0) {
+        renderer.shadowMap.needsUpdate = true;
+        shadowsStaleRef.current = false;
+      }
+      camera.updateMatrixWorld();
+      toyRoomRef.current?.follow(camera);
       renderer.render(scene, camera);
 
       // Direct DOM update of 3D compass axis widgets to avoid React re-renders on every frame!
@@ -5129,6 +5150,8 @@ export default function BuilderCanvas3D({
       rimMat.dispose();
       dragPlaneGeom.dispose();
       dragPlaneMat.dispose();
+      toyRoomRef.current?.dispose();
+      toyRoomRef.current = null;
       renderer.dispose();
 
       // Dispose of cached materials on unmount
@@ -5212,6 +5235,7 @@ export default function BuilderCanvas3D({
 
     const dirL = scene.getObjectByName('dir_light') as THREE.DirectionalLight;
     if (dirL) {
+      fitSunToTable(dirL, tableWidth, tableDepth);
       dirL.color.setHex(dirColor);
       dirL.intensity = dirIntensity;
     }
@@ -6648,7 +6672,7 @@ export default function BuilderCanvas3D({
       }
 
       // B. Physical Visual Render Mesh (detailed, hollow, rounded)
-      const visualMesh = piecePrototypesRef.current.get(visualKey, () => createPhysicalVisualMesh(
+      const visualMesh = piecePrototypesRef.current.get(visualKey, () => giveToyShine(createPhysicalVisualMesh(
         def,
         dims,
         buildMaterial(),
@@ -6661,7 +6685,7 @@ export default function BuilderCanvas3D({
         showHighContrastDevMode,
         block.jointValues,
         block.mirrored
-      ));
+      ), toyRoomRef.current));
 
       // Shadow Optimization: Disable shadow casting for VISIBLE/DORMANT blocks
       const shouldCastShadow = shadowsEnabled && (blockState === "ACTIVE");
@@ -6713,6 +6737,7 @@ export default function BuilderCanvas3D({
       const radsZ = (block.rotation * Math.PI) / 180;
       meshContainer.rotation.set(radsX, -radsZ, radsY);
       meshContainer.position.set(0, getRenderCenterHeight(dims, block.z || 0, rh, block.rotation, block.rotationX || 0, block.rotationY || 0), 0);
+      blockGroup.userData.bodyHeight = meshContainer.position.y;
 
       blockGroup.add(meshContainer);
 
@@ -7473,15 +7498,32 @@ export default function BuilderCanvas3D({
     };
   }, [blocks, selectedBlockId, previewBlock, customSpec, showCrossSection, showExplodedView, showHighContrastDevMode, activeScenario, activeBlueprintId, showBlueprintGhost, blueprintOpacity, blueprintGuideMode, chunkStatuses, learnGhostInstances, interactionMode, previewAssemblyBlocks]);
 
+  // Encaje: va después de colocar las piezas, porque mueve sus dibujos
+  useEffect(() => {
+    const motion = snapMotionRef.current;
+    if (!landing || !motion) return;
+    const pieces = blocksRef.current.filter(b => landing.ids.includes(b.instanceId));
+    const delays = getLevelDelays(pieces.map(p => p.z || 0));
+    const heard = new Set<number>();
+    pieces.forEach((piece, i) => {
+      const { w, d } = getBlock3DDimensions(piece.blockDefinitionId);
+      // Un conjunto suena una vez por piso, no una por pieza
+      const sound = heard.has(delays[i]) ? undefined : () => soundManager.playSnap({ cells: w * d, level: piece.z || 0 });
+      heard.add(delays[i]);
+      if (!landing.still) motion.start(piece.instanceId, delays[i], sound);
+      else if (i === 0) sound?.();
+    });
+  }, [landing]);
+
   // Conducir: va después de colocar las piezas, porque mueve sus dibujos
   useEffect(() => {
     const camera = cameraRef.current;
     const controls = controlsRef.current;
     if (!driving || !camera || !controls) return;
+    snapMotionRef.current?.finish();
     const { gridWidth, gridDepth } = activeScenarioRef.current;
     const view = { position: camera.position.clone(), target: controls.target.clone() };
-    const sun = sceneRef.current?.getObjectByName('dir_light') as THREE.DirectionalLight | undefined;
-    const rig = new VehicleRig(driving, id => blockMeshesRef.current[id], gridWidth, gridDepth, sun);
+    const rig = new VehicleRig(driving, id => blockMeshesRef.current[id], gridWidth, gridDepth);
     controls.enabled = false;
     if (cameraTransitionRef.current) cameraTransitionRef.current.active = false;
     vehicleRigRef.current = rig;

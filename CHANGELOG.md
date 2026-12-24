@@ -1,5 +1,19 @@
 # Cambios
 
+## [Sin publicar] Tacto y sonido, 24-12-2026
+
+### Añadido
+- Al poner una pieza, cae, toca y se asienta en menos de 0,3 s. Los conjuntos se arman piso por piso. Con «reducir movimiento» aparece en su sitio y solo suena.
+- Nuevo sonido de encaje, en dos partes: el clic de los botones y el cuerpo de la pieza. Las grandes suenan más graves, las torres suben de nota y nunca se repite el mismo tono dos veces seguidas.
+- Reflejos de plástico en las piezas, sin cambiar el color de ninguna energía.
+
+### Corregido
+- La sombra cubre la mesa entera. Antes solo cubría el centro y las piezas de los bordes parecían flotar.
+- Tocar una pieza sin moverla ya no suena como si encajara.
+
+### Rendimiento
+- La sombra se recalcula solo cuando algo se mueve. Con 600 piezas en la gráfica Intel: mesa clásica de 33 a 39 FPS; ciudad y pequeño constructor, iguales.
+
 ## [Sin publicar] Cierre de seguridad, 24-12-2026
 
 ### Corregido
