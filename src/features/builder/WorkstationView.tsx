@@ -31,7 +31,8 @@ import {
   Atom,
   Zap,
   Infinity as InfinityIcon,
-  Heart
+  Heart,
+  Play
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -79,6 +80,12 @@ import { isFreeYaw } from './engine/pieceTransform';
 import { normalizeRotationAngle, stepRotationAngle, snapToNearest45Angle } from './engine/rotationPolicy';
 import { validatePhysicalConnection, validatePhysicalAssemblyIntegrity, resolveConnectorDrivenPlacement, computeCanonicalPieceOrigin } from './engine/physicalValidator';
 import BuilderCanvas3D from './components/BuilderCanvas3D';
+import DriveControls from '../livingBuilds/DriveControls';
+import { DrivingSession } from '../livingBuilds/vehicleRig';
+import { createDriveWorld, MAX_SPEED } from '../livingBuilds/driveSimulation';
+import { findVehicles, pickVehicle } from '../livingBuilds/vehicleAssembly';
+import { LIVING_BUILDS_ENABLED } from '../livingBuilds/featureFlag';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 export function adjustColorBrightness(hex: string, percent: number): string {
   const num = parseInt(hex.replace('#', ''), 16);
@@ -796,6 +803,48 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
 
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [showCelebration, setShowCelebration] = useState(false);
+
+  // Construcciones vivas: conducir lo que se construyó, sin modificarlo
+  const reducedMotion = useReducedMotion();
+  const vehicles = React.useMemo(() => (LIVING_BUILDS_ENABLED ? findVehicles(blocks) : []), [blocks]);
+  const vehicleToDrive = pickVehicle(vehicles, selectedBlockId);
+  const [driving, setDriving] = useState<DrivingSession | null>(null);
+  const hiddenWhileDriving = driving ? { display: 'none' } : undefined;
+  const lastBumpRef = useRef(0);
+
+  const handleStartDriving = () => {
+    if (!vehicleToDrive) return;
+    const surface = resolveBuildSurface({ worldId: scenarioId });
+    setSelectedBlockId(null);
+    setMobileCatalogOpen(false);
+    setMobileControlsOpen(false);
+    soundManager.playSnap();
+    soundManager.startMotor();
+    setDriving({
+      vehicle: vehicleToDrive,
+      world: createDriveWorld(
+        vehicleToDrive, blocks, getTableFootprint(scenarioId, surface.columns, surface.rows).activeCellMask
+      ),
+      input: { current: { throttle: 0, steer: 0 } },
+      reducedMotion,
+      onFrame: (speed, bumped) => {
+        soundManager.setMotorEffort(Math.min(1, Math.abs(speed) / MAX_SPEED));
+        // Empujar contra algo no debe convertirse en un tamborileo
+        if (bumped && Date.now() - lastBumpRef.current > 600) {
+          lastBumpRef.current = Date.now();
+          soundManager.playBump();
+        }
+      }
+    });
+  };
+
+  const handleStopDriving = () => {
+    soundManager.stopMotor();
+    soundManager.playSnap();
+    setDriving(null);
+  };
+
+  useEffect(() => () => soundManager.stopMotor(), []);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [celebrationMessage, setCelebrationMessage] = useState('');
 
@@ -2199,7 +2248,7 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
     <div className="h-screen w-full bg-slate-100 flex flex-col justify-between overflow-hidden select-none relative">
       
       {/* HEADER BAR */}
-      <header className={`bg-white/95 backdrop-blur border-b-2 border-gray-200 px-4 shadow-sm flex items-center justify-between z-10 flex-shrink-0 ${isShortScreen ? 'py-1.5' : 'py-3'}`}>
+      <header style={hiddenWhileDriving} className={`bg-white/95 backdrop-blur border-b-2 border-gray-200 px-4 shadow-sm flex items-center justify-between z-10 flex-shrink-0 ${isShortScreen ? 'py-1.5' : 'py-3'}`}>
         
         {/* Back and Title */}
         <div className="flex items-center gap-3">
@@ -2657,6 +2706,7 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
           </aside>
         ) : (
           <aside 
+            style={hiddenWhileDriving}
             className={`fixed md:static inset-y-0 left-0 z-30 flex flex-col w-64 border-r-2 border-slate-200/80 bg-amber-50 flex-shrink-0 transition-transform duration-300 ease-out md:translate-x-0 ${
               mobileCatalogOpen ? 'translate-x-0' : '-translate-x-full'
             } h-full overflow-hidden`}
@@ -3462,7 +3512,7 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
         <main className="flex-1 min-w-0 h-full relative flex flex-col p-2 md:p-3 bg-slate-200">
           
           {/* FLOATING TRIGGERS FOR MOBILE DRAWERS */}
-          <div className="absolute top-3 left-3 z-20 flex gap-2 md:hidden">
+          <div style={hiddenWhileDriving} className="absolute top-3 left-3 z-20 flex gap-2 md:hidden">
             <button
               onClick={() => {
                 soundManager.playPick();
@@ -3526,10 +3576,25 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
                 });
               }}
               previewAssemblyBlocks={previewAssemblyBlocks}
+              driving={driving}
             />
 
+            {driving ? (
+              <DriveControls input={driving.input} onHorn={() => soundManager.playHorn()} onExit={handleStopDriving} />
+            ) : vehicleToDrive && !previewBlock && !previewAssemblyBlocks && !isDevModeActive && activeCategory !== 'learn' && (
+              <button
+                type="button"
+                onClick={handleStartDriving}
+                aria-label="Conducir mi vehículo"
+                className="absolute bottom-16 md:bottom-20 left-1/2 -translate-x-1/2 z-20 h-16 pl-5 pr-6 rounded-full bg-emerald-500 hover:bg-emerald-600 border-4 border-white shadow-2xl text-white font-display font-black text-xl flex items-center gap-2 whitespace-nowrap active:scale-95 transition-transform"
+              >
+                <Play size={30} fill="currentColor" aria-hidden />
+                <span>¡A rodar!</span>
+              </button>
+            )}
+
             {/* Floating Stage Selector */}
-            <div className="absolute top-16 left-3 right-3 md:top-3 md:left-auto z-20 flex flex-nowrap overflow-x-auto md:flex-wrap md:justify-end gap-1 bg-white/90 hover:bg-white/95 backdrop-blur-md p-1 rounded-2xl border border-gray-200/50 shadow-md transition-all">
+            <div style={hiddenWhileDriving} className="absolute top-16 left-3 right-3 md:top-3 md:left-auto z-20 flex flex-nowrap overflow-x-auto md:flex-wrap md:justify-end gap-1 bg-white/90 hover:bg-white/95 backdrop-blur-md p-1 rounded-2xl border border-gray-200/50 shadow-md transition-all">
               <span className="text-[10px] font-black text-amber-900 uppercase tracking-wide px-2 flex items-center gap-1">
                  Mundo:
               </span>
@@ -3621,6 +3686,7 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
 
         {/* RIGHT ZONE: EDITING PANEL / ENERGIES & D-PAD */}
         <aside 
+          style={hiddenWhileDriving}
           className={`fixed md:static inset-y-0 right-0 z-30 flex flex-col w-80 border-l-2 border-slate-200/80 bg-white flex-shrink-0 transition-transform duration-300 ease-out md:translate-x-0 ${
             mobileControlsOpen ? 'translate-x-0' : 'translate-x-full'
           } h-full overflow-hidden`}

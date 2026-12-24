@@ -26,7 +26,7 @@
 - Las inclinaciones de 45° en X o Y usan una colisión aproximada.
 - Girar una pieza base no arrastra las que tiene encima.
 - Arrastrar una pieza que pivotó a 45° vuelve a redondear su posición.
-- Tren y avión de ejemplo contienen un solapamiento cada uno.
+- El avión de ejemplo contiene un solapamiento. El del tren se corrigió: unía la locomotora con el primer vagón.
 
 ## PROPUESTA: ConstructionGraph
 

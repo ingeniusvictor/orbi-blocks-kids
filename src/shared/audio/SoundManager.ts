@@ -8,6 +8,7 @@ class SoundManager {
   private soundEnabled = true;
   private musicEnabled = false; // default music off, toggleable in adults panel
   private ambientInterval: number | null = null;
+  private motor: { osc: OscillatorNode; filter: BiquadFilterNode; gain: GainNode } | null = null;
 
   init() {
     if (this.ctx) return;
@@ -23,6 +24,7 @@ class SoundManager {
 
   setSoundEnabled(enabled: boolean) {
     this.soundEnabled = enabled;
+    if (!enabled) this.stopMotor();
   }
 
   setMusicEnabled(enabled: boolean) {
@@ -139,6 +141,54 @@ class SoundManager {
     this.init();
     // Warm low warning bump
     this.createOscillator('triangle', 180, 130, 0.15, 0.12);
+  }
+
+  /** Golpe blando: avisa que algo estorba, sin sonar a castigo. */
+  playBump() {
+    this.init();
+    this.createOscillator('sine', 170, 90, 0.18, 0.14);
+  }
+
+  playHorn() {
+    this.init();
+    this.createOscillator('triangle', 392, 392, 0.3, 0.09);
+    this.createOscillator('triangle', 494, 494, 0.3, 0.09);
+  }
+
+  startMotor() {
+    this.init();
+    this.stopMotor();
+    if (!this.ctx || !this.soundEnabled) return;
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = 55;
+    filter.type = 'lowpass';
+    filter.frequency.value = 320;
+    gain.gain.value = 0;
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    this.motor = { osc, filter, gain };
+  }
+
+  /** `effort` va de 0 (quieto) a 1 (velocidad máxima). */
+  setMotorEffort(effort: number) {
+    if (!this.motor || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.motor.osc.frequency.setTargetAtTime(55 + effort * 65, now, 0.08);
+    this.motor.gain.gain.setTargetAtTime(0.02 + effort * 0.05, now, 0.08);
+  }
+
+  stopMotor() {
+    if (!this.motor || !this.ctx) return;
+    const { osc, gain } = this.motor;
+    gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+    osc.stop(this.ctx.currentTime + 0.3);
+    this.motor = null;
   }
 
   startAmbientMusic() {

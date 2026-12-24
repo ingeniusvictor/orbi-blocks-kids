@@ -9,9 +9,10 @@ Un constructor 3D de maxi bloques para jugar en familia, inspirado en las creaci
 - 86 piezas en 11 familias: básicas, tubulares, redondeadas, formas, vehículos, aviación, mecanismos, hábitat, naturaleza, criaturas y especiales.
 - 13 mundos, con las diez energías ORBI y Block City.
 - Encaje por conectores, apilado y giros de 45°.
+- **¡A rodar!:** los autos y trenes construidos se conducen por la mesa, sin modificar la creación.
 - Tren y avión de ejemplo, guías para números y letras, galería con miniaturas y zona de adultos.
 
-**Todavía no incluye** construcciones que se muevan, exploración ni sonido grabado. Ver la [hoja de ruta](docs/ORBI_BLOCKS_KIDS_PREMIUM_ROADMAP.md).
+**Todavía no incluye** aviones que vuelen, mecanismos, personajes ni sonido grabado. Ver la [hoja de ruta](docs/ORBI_BLOCKS_KIDS_PREMIUM_ROADMAP.md).
 
 ## Empezar
 

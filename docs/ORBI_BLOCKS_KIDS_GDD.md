@@ -12,8 +12,8 @@
 |---|---|---|
 | Imagina | 13 mundos y 86 piezas | Bandeja corta de piezas sugeridas |
 | Construye | Constructor 3D con encaje y giro de 45° | Tocar, arrastrar y soltar con una mano |
-| Dale vida | No existe. Las ruedas pueden girar por código, sin control del jugador | Botón ▶ que despierta la creación |
-| Juega y explora | Solo cámara orbital | Conducir y recorrer lo construido |
+| Dale vida | Botón ¡A rodar! en autos y trenes | Aviones, mecanismos y energías |
+| Juega y explora | Conducir por la mesa con cámara de seguimiento | Recorrer mundos amplios |
 | Mejora | Guardado y galería | Volver de jugar a construir en un toque |
 
 El juego no tiene cuatro modos. Es un solo constructor que crece.
@@ -28,16 +28,25 @@ No son modos ni restricciones por edad. Un adulto la ajusta y cualquiera puede c
 | Constructor explorador | Todas las familias, guías, vehículos y mecanismos simples |
 | Avanzado y familiar | Ejes, precisión, conjuntos y proyectos grandes |
 
-## Living Builds: piloto del automóvil (PROPUESTA)
+## Living Builds: ¡A rodar!
 
-1. El niño construye con un chasis y cuatro ruedas, más lo que quiera encima.
-2. Aparece ▶ cuando el grupo tiene al menos dos ejes con ruedas.
-3. La mesa se vuelve pista. Dos controles grandes: girar y avanzar. Sin choques que destruyan ni forma de perder.
-4. Al tocar 🧱 vuelve exactamente a donde estaba.
+**VALIDADO** con pruebas y jugando en Chrome, con teclado y con dos dedos simulados:
 
-**Movimiento determinista, sin física general:** velocidad, giro según la distancia entre ejes, ruedas que giran según lo recorrido y altura según el terreno. La creación guardada nunca cambia.
+1. El niño construye con un chasis, o con un cuerpo y tres o más ruedas sueltas pegadas a sus costados.
+2. Aparece **¡A rodar!** Si hay varios vehículos, se conduce el seleccionado o el que tiene más piezas.
+3. Cuatro botones grandes: doblar, avanzar y retroceder. Al soltar, frena solo.
+4. Contra el borde o contra otra construcción rebota suave. No se cae, no vuelca y no rompe nada.
+5. 🧱 devuelve cada pieza a su lugar exacto y la cámara a la vista anterior.
 
-**Aceptación:** diez autos distintos se conducen a 60 FPS en la referencia; volver a construir deja las piezas idénticas; un niño lo logra sin leer.
+La trompa curva indica cuál es el frente. Los vagones enganchados siguen a la locomotora. Con movimiento reducido, la cámara acompaña sin girar.
+
+**Límites conocidos (HECHO VERIFICADO):**
+
+- Los adornos de los mundos (casas, fuentes, tuberías) no son obstáculos: el auto los atraviesa.
+- Una pieza vecina que solo está al lado, sin encajar, se queda en la mesa.
+- Con una construcción grande a la vista, en Intel UHD baja de 60 FPS (ver arquitectura).
+
+**Sin verificar:** que un niño lo logre sin ayuda, una tableta real y el sonido escuchado por una persona.
 
 ## Energías (PROPUESTA)
 

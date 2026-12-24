@@ -14,6 +14,7 @@ import { normalizeLearnGhostInstance, computeFinalGhostRotation, getCanonicalLea
 import { getColorById, getEnergyColorById } from '../../../data/colorCatalog';
 import { areDevToolsEnabled } from '../../../shared/devTools';
 import { getRenderCenterHeight } from '../engine/pieceTransform';
+import { DrivingSession, VehicleRig } from '../../livingBuilds/vehicleRig';
 import { PiecePrototypeCache } from '../engine/pieceMeshPrototype';
 import { getBackgroundById } from '../../../data/backgrounds';
 import {
@@ -2332,6 +2333,9 @@ export function createPhysicalVisualMesh(
     const hubMesh = new THREE.Mesh(hubGeom, hubMat);
     hubMesh.castShadow = true;
     visualGroup.add(hubMesh);
+
+    // Las tres comparten centro y giran juntas al rodar
+    [tireMesh, rimMesh, hubMesh].forEach(part => { part.userData = { isMotionWheel: true }; });
   }
 
   // 6. TREE CANOPY (Bumpy fluffy plastic cloud)
@@ -3148,6 +3152,8 @@ interface BuilderCanvas3DProps {
   onSelectGhostInstance?: (id: string | null) => void;
   onUpdateGhostInstance?: (instance: LearnGhostInstance) => void;
   previewAssemblyBlocks?: BlockInstance[] | null;
+  /** Mientras existe, la mesa no se edita: el vehículo rueda y la cámara lo sigue. */
+  driving?: DrivingSession | null;
 }
 
 export default function BuilderCanvas3D({
@@ -3181,8 +3187,10 @@ export default function BuilderCanvas3D({
   interactionMode = "build",
   onSelectGhostInstance,
   onUpdateGhostInstance,
-  previewAssemblyBlocks = null
+  previewAssemblyBlocks = null,
+  driving = null
 }: BuilderCanvas3DProps) {
+  const hiddenWhileDriving = driving ? { display: 'none' } : undefined;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const geometryCacheRef = useRef<{ [key: string]: THREE.BufferGeometry }>({});
   const piecePrototypesRef = useRef(new PiecePrototypeCache());
@@ -3191,6 +3199,8 @@ export default function BuilderCanvas3D({
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
+  const vehicleRigRef = useRef<VehicleRig | null>(null);
+  const cameraAfterDrivingRef = useRef<{ position: THREE.Vector3; target: THREE.Vector3; at: number } | null>(null);
 
   const [activeQualityPresetId, setActiveQualityPresetId] = React.useState<'QUALITY_LOW' | 'QUALITY_BALANCED' | 'QUALITY_HIGH'>(qualityPresetId);
   const devToolsEnabled = areDevToolsEnabled();
@@ -3556,6 +3566,7 @@ export default function BuilderCanvas3D({
   }, [onUpdateBlock, onSelectBlock, onUpdatePreviewPosition, onConfirmPlacement]);
 
   const handleRecenterCamera = React.useCallback(() => {
+    if (vehicleRigRef.current) return;
     applyWorldCameraPreset({
       worldId: activeScenario.id,
       mode: "animated",
@@ -3743,6 +3754,16 @@ export default function BuilderCanvas3D({
       // Call canonical camera fit on resize
       const camera = cameraRef.current;
       const controls = controlsRef.current;
+      if (vehicleRigRef.current) return;
+      // Al dejar de conducir reaparecen los paneles: se vuelve a la vista que había, no a la inicial
+      const previousView = cameraAfterDrivingRef.current;
+      cameraAfterDrivingRef.current = null;
+      if (camera && controls && previousView && Date.now() - previousView.at < 1000) {
+        camera.position.copy(previousView.position);
+        controls.target.copy(previousView.target);
+        controls.update();
+        return;
+      }
       if (camera && controls) {
         fitCameraToBuildTable({
           columns: activeScenarioRef.current.gridWidth,
@@ -4325,6 +4346,7 @@ export default function BuilderCanvas3D({
 
     // 8. Event Listeners for Raycasting, Click, and Drag
     const onPointerDown = (event: PointerEvent) => {
+      if (vehicleRigRef.current) return;
       if (!containerRef.current) return;
       
       // If Placement Mode is active, clicking snaps the preview block to that position
@@ -4496,6 +4518,7 @@ export default function BuilderCanvas3D({
     };
 
     const onPointerMove = (event: PointerEvent) => {
+      if (vehicleRigRef.current) return;
       if (draggedGhostIdRef.current && containerRef.current) {
         const rect = renderer.domElement.getBoundingClientRect();
         const mouseX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -4860,6 +4883,7 @@ export default function BuilderCanvas3D({
     };
 
     const onDblClick = (event: MouseEvent) => {
+      if (vehicleRigRef.current) return;
       if (previewBlockRef.current && onConfirmPlacementRef.current) {
         event.preventDefault();
         event.stopPropagation();
@@ -4879,11 +4903,17 @@ export default function BuilderCanvas3D({
 
     // 9. Animation render loop
     let animFrameId: number;
+    let lastFrameTime = performance.now();
     const animate = () => {
       animFrameId = requestAnimationFrame(animate);
-      controls.update();
+      const frameTime = performance.now();
+      const elapsed = (frameTime - lastFrameTime) / 1000;
+      lastFrameTime = frameTime;
+      const vehicleRig = vehicleRigRef.current;
+      if (vehicleRig) vehicleRig.update(elapsed, camera, controls.target);
+      else controls.update();
 
-      if (cameraTransitionRef.current && cameraTransitionRef.current.active) {
+      if (!vehicleRig && cameraTransitionRef.current && cameraTransitionRef.current.active) {
         const trans = cameraTransitionRef.current;
         const elapsed = Date.now() - trans.startTime;
         const t = Math.min(1, elapsed / trans.duration);
@@ -7363,6 +7393,29 @@ export default function BuilderCanvas3D({
     };
   }, [blocks, selectedBlockId, previewBlock, customSpec, showCrossSection, showExplodedView, showHighContrastDevMode, activeScenario, activeBlueprintId, showBlueprintGhost, blueprintOpacity, blueprintGuideMode, chunkStatuses, learnGhostInstances, interactionMode, previewAssemblyBlocks]);
 
+  // Conducir: va después de colocar las piezas, porque mueve sus dibujos
+  useEffect(() => {
+    const camera = cameraRef.current;
+    const controls = controlsRef.current;
+    if (!driving || !camera || !controls) return;
+    const { gridWidth, gridDepth } = activeScenarioRef.current;
+    const view = { position: camera.position.clone(), target: controls.target.clone() };
+    const sun = sceneRef.current?.getObjectByName('dir_light') as THREE.DirectionalLight | undefined;
+    const rig = new VehicleRig(driving, id => blockMeshesRef.current[id], gridWidth, gridDepth, sun);
+    controls.enabled = false;
+    if (cameraTransitionRef.current) cameraTransitionRef.current.active = false;
+    vehicleRigRef.current = rig;
+    return () => {
+      rig.dispose();
+      vehicleRigRef.current = null;
+      controls.enabled = true;
+      camera.position.copy(view.position);
+      controls.target.copy(view.target);
+      controls.update();
+      cameraAfterDrivingRef.current = { ...view, at: Date.now() };
+    };
+  }, [driving]);
+
   const previewDiagnostics = React.useMemo(() => {
     const scene = sceneRef.current;
     if (!scene) {
@@ -7429,7 +7482,7 @@ export default function BuilderCanvas3D({
       <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
       
       {/* Top Floating Overlay Instructions */}
-      <div className="absolute bottom-3 left-3 bg-white/85 backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-black text-indigo-950 shadow-md border border-indigo-100 hidden xl:flex max-w-[calc(100%-210px)] items-center gap-2 pointer-events-none uppercase tracking-wide">
+      <div style={hiddenWhileDriving} className="absolute bottom-3 left-3 bg-white/85 backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-black text-indigo-950 shadow-md border border-indigo-100 hidden xl:flex max-w-[calc(100%-210px)] items-center gap-2 pointer-events-none uppercase tracking-wide">
         <span>📸 arrastra para girar mesa</span>
         <span className="text-gray-300">|</span>
         <span>🔍 pellizca para zoom</span>
@@ -8121,6 +8174,7 @@ export default function BuilderCanvas3D({
       {/* Centrar Mesa / Ver Mesa Completa Button */}
       <button
         onClick={handleRecenterCamera}
+        style={hiddenWhileDriving}
         className="absolute bottom-3 md:bottom-[165px] right-3 z-20 bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-black text-[11px] uppercase tracking-wider px-3.5 py-2.5 rounded-2xl shadow-xl flex items-center gap-1.5 border border-emerald-400/30 transition-all cursor-pointer select-none"
         title={activeScenario.id === 'mesa-block-city' ? "Centrar Ciudad (Tecla Home o Doble Clic)" : "Centrar Mesa (Tecla Home o Doble Clic)"}
         id="btn-recenter-camera"
@@ -8129,7 +8183,7 @@ export default function BuilderCanvas3D({
       </button>
 
       {/* Educational XYZ Axis Compass Widget - Fully optimized with refs */}
-      <div className="absolute bottom-3 right-3 bg-white/90 backdrop-blur-md px-4 py-3 rounded-2xl shadow-xl border border-indigo-50/50 hidden md:flex flex-col items-center pointer-events-none gap-1 select-none">
+      <div style={hiddenWhileDriving} className="absolute bottom-3 right-3 bg-white/90 backdrop-blur-md px-4 py-3 rounded-2xl shadow-xl border border-indigo-50/50 hidden md:flex flex-col items-center pointer-events-none gap-1 select-none">
         <span className="text-[10px] font-black text-indigo-900/60 uppercase tracking-wider">Ejes X/Y/Z</span>
         <svg width="90" height="90" className="overflow-visible">
           {/* Subtle circular grid guides */}
@@ -8242,7 +8296,7 @@ export default function BuilderCanvas3D({
       )}
 
       {/* 🧭 DISTRICT & CHUNKS CONTROLLER (BLOCK CITY ON-SCREEN DASHBOARD) */}
-      {activeScenario.id === 'mesa-block-city' && (
+      {activeScenario.id === 'mesa-block-city' && !driving && (
         <>
           {/* Main Toggle Button */}
           <button

@@ -15,6 +15,11 @@ features/builder/engine           Reglas de construcción
   physicalValidator.ts            Conectores, encaje e integridad
   pieceMeshPrototype.ts           Geometría fusionada y compartida entre piezas iguales
 features/builder/worlds           Mundos, Block City y ambiente (worldAtmosphere.ts)
+features/livingBuilds             Construcciones vivas (interruptor en featureFlag.ts)
+  vehicleAssembly.ts              Reconoce vehículos y trenes. Solo lee piezas
+  driveSimulation.ts              Conducción determinista a 120 pasos por segundo
+  vehicleRig.ts                   Mueve los dibujos y la cámara, y los devuelve a su sitio
+  DriveControls.tsx               Mandos táctiles y de teclado
 data                              Catálogos de piezas, colores y fondos
 shared/persistence                IndexedDB y almacenamiento seguro
 shared/audio/SoundManager         Sonido sintetizado
@@ -50,6 +55,18 @@ Una medición con 50 piezas dio 26 FPS por una pausa aislada que no se repitió.
 
 En la RTX 2060 Max-Q, una medición por versión: con 600 piezas pasa de 14 a 60 FPS y la pausa al elegir, de 4.361 ms a 135 ms. Con 200, de 44 a 60 FPS y de 1.126 ms a 71 ms.
 
+### Conduciendo
+
+Intel UHD, una medición por caso, compilación de producción:
+
+| Escena | FPS |
+|---|---|
+| Un auto, mesa vacía | 60 |
+| 200 piezas a la vista | 38 a 41 |
+| 600 piezas a la vista | 33 a 36 |
+
+Reconocer si hay un vehículo tarda 2 ms con 200 piezas y 8 ms con 600, en cada cambio.
+
 **No medido:** tabletas ni móviles reales, consumo de memoria prolongado, mundos grandes con decoración.
 
 ## ¿Hace falta otro motor?
@@ -62,5 +79,5 @@ En la RTX 2060 Max-Q, una medición por versión: con 600 piezas pasa de 14 a 60
 |---|---|---|
 | Archivos gigantes | `BuilderCanvas3D` 8.400 líneas, `WorkstationView` 4.400 | Extraer por partes: geometrías, cámara, punteros. Sin reescribir |
 | Paquete único | 1,4 MB de JavaScript | Cargar el taller aparte del inicio |
-| Conexiones | Se recalculan, no se guardan como estructura | `ConstructionGraph`, ver el documento de construcción |
+| Conexiones | Se recalculan. `getConnectedGroups` ya agrupa las piezas unidas, primer paso del grafo | `ConstructionGraph`, ver el documento de construcción |
 | Piezas inclinadas a 45° | Colisión aproximada en X e Y | Volúmenes convexos por pieza |

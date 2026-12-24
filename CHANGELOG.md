@@ -1,5 +1,16 @@
 # Cambios
 
+## [Sin publicar] Construcciones vivas, 24-12-2026
+
+### Añadido
+- Botón **¡A rodar!** cuando la construcción tiene un chasis, o tres o más ruedas sueltas en dos ejes.
+- Conducir con botones grandes, varios dedos a la vez, flechas o WASD. Bocina, motor suave y cámara que sigue al vehículo.
+- Los vagones enganchados siguen a la locomotora.
+- Al volver a construir, todo queda donde estaba: conducir nunca modifica la creación.
+
+### Corregido
+- En el tren de ejemplo, la cabina se apoyaba también en el primer vagón. Los vagones están ahora una casilla más atrás.
+
 ## [Sin publicar] RECOVERY-01, 24-12-2026
 
 ### Corregido

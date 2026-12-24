@@ -6,6 +6,7 @@
 - Siete sonidos: tomar, encajar, girar, borrar, guardar, celebrar y error. Más un carillón ambiental.
 - Cada uno suena siempre igual, sin variaciones.
 - **VALIDADO:** efectos y música se apagan por separado y la preferencia se recuerda.
+- **VALIDADO en código:** al conducir hay motor grave ligado a la velocidad, golpe blando y bocina; obedecen al mismo interruptor de efectos.
 - **Sin verificar:** cómo suenan para una persona, y su volumen real en una tableta.
 
 ## Principios

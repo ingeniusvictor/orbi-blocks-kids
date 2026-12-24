@@ -10,7 +10,7 @@ El automóvil conducible (F3) pasa **antes** que el pulido gráfico completo (F2
 |---|---|---|---|
 | ✅ | **F0 RECOVERY-01** | Auditoría, guardado, geometría, mundos y rendimiento | VALIDADO, ver el informe de regresión |
 | 1 | **Cierre de seguridad** | Actualizar Vite, fuentes dentro del juego, aviso real si falla el guardado | Cero avisos altos y cero conexiones externas |
-| 2 | **F3 piloto: mi auto anda** | Reconocer chasis con ruedas, botón ▶, conducir y volver a construir | Diez autos distintos se conducen; la creación no cambia |
+| 🟡 | **F3 piloto: mi auto anda** | Reconocer chasis con ruedas, botón ▶, conducir y volver a construir | Diez autos distintos se conducen y la creación no cambia: VALIDADO. **Falta** probarlo con Máximo y en una tableta |
 | 3 | **Pequeño constructor** | Bandeja corta, botones de 48 px o más, sin ejes, mesa siempre visible en móvil | Máximo coloca 5 piezas sin ayuda |
 | 4 | **F2 tacto** | Animación y sonido de encaje, reflejos de entorno | Se prefiere a la versión previa en una prueba a ciegas |
 | 5 | **F1 Block System** | ConstructionGraph, mover conjuntos y piezas por parámetros | 200 piezas; una torre se mueve entera |

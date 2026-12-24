@@ -12,3 +12,6 @@
 | 8 | Herramientas técnicas tras un interruptor de adultos | Distraían y tapaban la mesa; siguen disponibles | No aplica |
 | 9 | Piloto del automóvil antes del pulido gráfico | Falta que ocurra algo al terminar | El director prefiere otro orden |
 | 10 | Corregir el caso 13 del catálogo educativo | Contradecía el dibujo, demostrado con rayos | No aplica |
+| 11 | Conducir mueve los dibujos, nunca los datos | La creación no puede dañarse jugando | No aplica |
+| 12 | Conducción determinista, sin motor de física | Siempre responde, no vuelca y se puede probar | Se necesiten rampas o choques entre vehículos |
+| 13 | Vagones que siguen al enganche | El tren de ejemplo muestra el botón y debía rodar entero | No aplica |

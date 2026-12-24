@@ -77,7 +77,7 @@ export const ORBI_MOTION_TRAIN_STARTER_BLOCKS: BlockInstance[] = [
   {
     instanceId: 'starter_wagon1_chassis',
     blockDefinitionId: 'motion-01-chassis-2x4',
-    x: 1,
+    x: 0,
     y: 5,
     z: 0,
     rotation: 0,
@@ -86,7 +86,7 @@ export const ORBI_MOTION_TRAIN_STARTER_BLOCKS: BlockInstance[] = [
   {
     instanceId: 'starter_wagon1_body',
     blockDefinitionId: 'motion-12-open-wagon-2x4',
-    x: 1,
+    x: 0,
     y: 5,
     z: 1,
     rotation: 0,
@@ -95,7 +95,7 @@ export const ORBI_MOTION_TRAIN_STARTER_BLOCKS: BlockInstance[] = [
   {
     instanceId: 'starter_wagon1_core',
     blockDefinitionId: 'block_2x2',
-    x: 2,
+    x: 1,
     y: 5,
     z: 2,
     rotation: 0,
@@ -106,7 +106,7 @@ export const ORBI_MOTION_TRAIN_STARTER_BLOCKS: BlockInstance[] = [
   {
     instanceId: 'starter_wagon2_chassis',
     blockDefinitionId: 'motion-01-chassis-2x4',
-    x: -4,
+    x: -5,
     y: 5,
     z: 0,
     rotation: 0,
@@ -115,7 +115,7 @@ export const ORBI_MOTION_TRAIN_STARTER_BLOCKS: BlockInstance[] = [
   {
     instanceId: 'starter_wagon2_body',
     blockDefinitionId: 'motion-12-open-wagon-2x4',
-    x: -4,
+    x: -5,
     y: 5,
     z: 1,
     rotation: 0,
@@ -124,7 +124,7 @@ export const ORBI_MOTION_TRAIN_STARTER_BLOCKS: BlockInstance[] = [
   {
     instanceId: 'starter_wagon2_core',
     blockDefinitionId: 'block_1x2',
-    x: -3,
+    x: -4,
     y: 5,
     z: 2,
     rotation: 0,
