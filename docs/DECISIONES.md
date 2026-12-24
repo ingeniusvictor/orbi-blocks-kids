@@ -15,3 +15,7 @@
 | 11 | Conducir mueve los dibujos, nunca los datos | La creación no puede dañarse jugando | No aplica |
 | 12 | Conducción determinista, sin motor de física | Siempre responde, no vuelca y se puede probar | Se necesiten rampas o choques entre vehículos |
 | 13 | Vagones que siguen al enganche | El tren de ejemplo muestra el botón y debía rodar entero | No aplica |
+| 14 | Sin elección previa, el taller abre en Pequeño constructor | El juego nació para un niño de cuatro años; el completo está a un toque | Las familias prefieren empezar por el completo |
+| 15 | Los niveles ocultan, no bloquean | Nadie queda limitado por su edad, y la creación es siempre la misma | No aplica |
+| 16 | Un toque impreciso se corrige hasta 3 casillas | Rechazar sin explicar frustra a quien no lee | Pruebas con niños |
+| 17 | En Pequeño constructor no están los mundos ni «¡Terminé!» | Bandeja corta y mesa despejada; ambos siguen en el taller completo | Máximo los pide |

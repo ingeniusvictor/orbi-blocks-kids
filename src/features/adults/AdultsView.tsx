@@ -10,6 +10,7 @@ import { soundManager } from '../../shared/audio/SoundManager';
 import { clearAllProjects } from '../../shared/persistence/indexedDb';
 import { readStorage, writeStorage } from '../../shared/persistence/safeStorage';
 import { areDevToolsEnabled } from '../../shared/devTools';
+import { LITTLE_BUILDER_ENABLED, readBuilderLevel, writeBuilderLevel } from '../littleBuilder/builderLevel';
 import { BLOCKS } from '../../data/blockCatalog';
 
 interface AdultsViewProps {
@@ -21,6 +22,7 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
   const [musicEnabled, setMusicEnabled] = useState(soundManager.getMusicEnabled());
   const [reducedMotion, setReducedMotion] = useState(false);
   const [devTools, setDevTools] = useState(areDevToolsEnabled);
+  const [littleBuilder, setLittleBuilder] = useState(() => readBuilderLevel() === 'little');
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [showClearedToast, setShowClearedToast] = useState(false);
 
@@ -61,6 +63,11 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
     
     // Trigger custom window events to update global reduced-motion hooks instantly
     window.dispatchEvent(new Event('orbi_settings_changed'));
+  };
+
+  const handleToggleLittleBuilder = () => {
+    writeBuilderLevel(littleBuilder ? 'explorer' : 'little');
+    setLittleBuilder(readBuilderLevel() === 'little');
   };
 
   const handleToggleDevTools = () => {
@@ -162,6 +169,26 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
                   <span className="w-6 h-6 bg-white rounded-full shadow-md" />
                 </button>
               </div>
+
+              {LITTLE_BUILDER_ENABLED && (
+                <div className="flex items-center justify-between p-3.5 bg-amber-50 rounded-2xl border border-amber-100">
+                  <div className="flex flex-col">
+                    <span className="font-display font-bold text-base text-amber-950">Pequeño constructor</span>
+                    <span className="text-xs text-amber-800">El taller abre con ocho piezas y botones grandes. Apagado, abre con todas las piezas. En el taller también se cambia con un toque.</span>
+                  </div>
+                  <button
+                    onClick={handleToggleLittleBuilder}
+                    role="switch"
+                    aria-checked={littleBuilder}
+                    aria-label="Pequeño constructor"
+                    className={`shrink-0 w-14 h-8 rounded-full transition-colors flex items-center p-1 cursor-pointer ${
+                      littleBuilder ? 'bg-emerald-500 justify-end' : 'bg-gray-300 justify-start'
+                    }`}
+                  >
+                    <span className="w-6 h-6 bg-white rounded-full shadow-md" />
+                  </button>
+                </div>
+              )}
 
               {/* Advanced tools: hidden from children by default */}
               <div className="flex items-center justify-between p-3 bg-slate-50 rounded-2xl border border-slate-100">

@@ -18,7 +18,7 @@
 
 El juego no tiene cuatro modos. Es un solo constructor que crece.
 
-## Complejidad adaptable (PROPUESTA)
+## Complejidad adaptable
 
 No son modos ni restricciones por edad. Un adulto la ajusta y cualquiera puede cambiarla.
 
@@ -27,6 +27,10 @@ No son modos ni restricciones por edad. Un adulto la ajusta y cualquiera puede c
 | Pequeño constructor | 8 piezas grandes, 10 colores, girar, borrar y deshacer. Sin texto obligatorio ni ejes X/Y/Z |
 | Constructor explorador | Todas las familias, guías, vehículos y mecanismos simples |
 | Avanzado y familiar | Ejes, precisión, conjuntos y proyectos grandes |
+
+**VALIDADO** con pruebas y toques simulados en Chrome: Pequeño constructor y el cambio al taller completo. **PROPUESTA:** separar Explorador de Avanzado; hoy el taller completo reúne ambos. **HIPÓTESIS:** un niño de cuatro años coloca cinco piezas sin ayuda; falta verlo jugar.
+
+Las ocho piezas son bloque cuadrado, bloque largo, columna, rampa, ventana, copa de árbol, chasis y cabina. Alcanzan para una casa, un árbol, una torre y un auto que anda.
 
 ## Living Builds: ¡A rodar!
 

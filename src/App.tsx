@@ -8,6 +8,7 @@ import HomeView from './features/home/HomeView';
 import GalleryView from './features/gallery/GalleryView';
 import AdultsView from './features/adults/AdultsView';
 import WorkstationView from './features/builder/WorkstationView';
+import { readBuilderLevel } from './features/littleBuilder/builderLevel';
 import { soundManager } from './shared/audio/SoundManager';
 import { readStorage } from './shared/persistence/safeStorage';
 
@@ -87,6 +88,7 @@ export default function App() {
         <WorkstationView
           projectId={selectedProjectId}
           onBack={handleBackFromBuilder}
+          initialLevel={readBuilderLevel()}
         />
       )}
     </div>

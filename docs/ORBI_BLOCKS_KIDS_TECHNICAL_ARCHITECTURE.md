@@ -16,6 +16,7 @@ features/builder/engine           Reglas de construcción
   pieceMeshPrototype.ts           Geometría fusionada y compartida entre piezas iguales
 features/builder/worlds           Mundos, Block City y ambiente (worldAtmosphere.ts)
 features/livingBuilds             Construcciones vivas (interruptor en featureFlag.ts)
+features/littleBuilder            Nivel Pequeño constructor (interruptor en builderLevel.ts)
   vehicleAssembly.ts              Reconoce vehículos y trenes. Solo lee piezas
   driveSimulation.ts              Conducción determinista a 120 pasos por segundo
   vehicleRig.ts                   Mueve los dibujos y la cámara, y los devuelve a su sitio

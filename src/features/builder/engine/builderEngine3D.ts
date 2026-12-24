@@ -582,10 +582,11 @@ export function calculateSupportHeight(
     candidateZs.push(oz + oProfile.dimensions.h);
   }
 
-  candidateZs.sort((a, b) => a - b);
+  // Muchas piezas comparten altura: cada una se comprueba una sola vez
+  const distinctZs = [...new Set(candidateZs)].sort((a, b) => a - b);
 
   let bestZ = 0;
-  for (const z of candidateZs) {
+  for (const z of distinctZs) {
     if (isPlacementValid3D(targetId, targetDefId, x, y, z, rotation, blocks, rotationX, rotationY, gridWidth, gridDepth)) {
       if (isSupported3D(targetId, targetDefId, x, y, z, rotation, blocks, rotationX, rotationY)) {
         bestZ = z;
@@ -809,7 +810,8 @@ export function rotateBlock3D(
   blocks: BlockInstance[],
   gridWidth = 24,
   gridDepth = 16,
-  worldId?: string
+  worldId?: string,
+  stepAngle: 45 | 90 = 45
 ): BlockInstance | null {
   const z = block.z || 0;
   const def = getBlockDefinitionById(block.blockDefinitionId);
@@ -825,12 +827,12 @@ export function rotateBlock3D(
   const mustBeValid = isValidAt(block);
   const mustBeSupported = !block.parentPieceInstanceId && isSupportedAt(block);
 
-  for (let step = 1; step < 8; step++) {
+  for (let step = 1; step < 360 / stepAngle; step++) {
     const next: BlockInstance = {
       ...block,
-      rotation: axis === 'Z' ? stepRotationAngle(block.rotation, 1, 45 * step) : block.rotation,
-      rotationX: axis === 'X' ? stepRotationAngle(block.rotationX || 0, 1, 45 * step) : block.rotationX || 0,
-      rotationY: axis === 'Y' ? stepRotationAngle(block.rotationY || 0, 1, 45 * step) : block.rotationY || 0,
+      rotation: axis === 'Z' ? stepRotationAngle(block.rotation, 1, stepAngle * step) : block.rotation,
+      rotationX: axis === 'X' ? stepRotationAngle(block.rotationX || 0, 1, stepAngle * step) : block.rotationX || 0,
+      rotationY: axis === 'Y' ? stepRotationAngle(block.rotationY || 0, 1, stepAngle * step) : block.rotationY || 0,
       updatedAt: Date.now()
     };
     const size = getPlacementProfile(next.blockDefinitionId, next.rotation, next.rotationX, next.rotationY).dimensions;
@@ -851,6 +853,39 @@ export function rotateBlock3D(
     return next;
   }
   return null;
+}
+
+/**
+ * Gira un conjunto entero un cuarto de vuelta en torno a su centro, sin separar sus piezas.
+ * Cada pieza se guarda por la esquina de su caja, así que lo que gira es la caja, no la esquina.
+ */
+export function rotateAssemblyQuarterTurn(
+  assembly: BlockInstance[],
+  gridWidth: number,
+  gridDepth: number
+): BlockInstance[] {
+  if (assembly.length === 0) return [];
+  const boxes = assembly.map((block) => {
+    const { w, d } = getPlacementProfile(
+      block.blockDefinitionId, block.rotation || 0, block.rotationX || 0, block.rotationY || 0
+    ).dimensions;
+    return { block, w, d };
+  });
+  const minX = Math.min(...boxes.map(({ block }) => block.x));
+  const minY = Math.min(...boxes.map(({ block }) => block.y));
+  const width = Math.max(...boxes.map(({ block, w }) => block.x + w)) - minX;
+  const depth = Math.max(...boxes.map(({ block, d }) => block.y + d)) - minY;
+
+  // El conjunto girado mide depth x width; todas las piezas comparten el mismo desplazamiento
+  const newMinX = Math.max(0, Math.min(gridWidth - depth, minX + Math.trunc((width - depth) / 2)));
+  const newMinY = Math.max(0, Math.min(gridDepth - width, minY + Math.trunc((depth - width) / 2)));
+
+  return boxes.map(({ block, d }) => ({
+    ...block,
+    x: newMinX + depth - (block.y - minY + d),
+    y: newMinY + (block.x - minX),
+    rotation: stepRotationAngle(block.rotation || 0, 1, 90)
+  }));
 }
 
 /**

@@ -67,6 +67,7 @@ import {
   createBlockInstance3D,
   moveBlock3D,
   rotateBlock3D,
+  rotateAssemblyQuarterTurn,
   calculateSupportHeight,
   getRotated3DDimensions,
   getBlock3DDimensions,
@@ -85,6 +86,9 @@ import { DrivingSession } from '../livingBuilds/vehicleRig';
 import { createDriveWorld, MAX_SPEED } from '../livingBuilds/driveSimulation';
 import { findVehicles, pickVehicle } from '../livingBuilds/vehicleAssembly';
 import { LIVING_BUILDS_ENABLED } from '../livingBuilds/featureFlag';
+import { BuilderLevel, LITTLE_BUILDER_ENABLED, writeBuilderLevel } from '../littleBuilder/builderLevel';
+import { findFriendlySpot } from '../littleBuilder/friendlySpot';
+import { LittleActions, LittleColors, LittleTray } from '../littleBuilder/LittleBuilder';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 export function adjustColorBrightness(hex: string, percent: number): string {
@@ -159,6 +163,11 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
   const shiftX = 26 - (minX + maxX) / 2;
   const shiftY = 26 - (minY + maxY) / 2;
   
+  // Las piezas largas no caben en el recuadro habitual: se alejan para verse enteras
+  const extent = Math.max(maxX - minX, maxY - minY);
+  const frame = extent <= 52 ? 52 : extent + 6;
+  const viewBox = `${26 - frame / 2} ${26 - frame / 2} ${frame} ${frame}`;
+
   const p = (gx: number, gy: number, gz: number) => {
     const pt = project(gx, gy, gz);
     return `${(pt.x + shiftX).toFixed(1)},${(pt.y + shiftY).toFixed(1)}`;
@@ -210,7 +219,7 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
     });
 
     return (
-      <svg viewBox="0 0 52 52" className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox={viewBox} className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
         {/* Draw bridges first */}
         {bridges.map((b, idx) => (
           <g key={`bridge-${idx}`}>
@@ -267,7 +276,7 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
     const radiusX = isLarge ? 18 : 13;
     const radiusY = isLarge ? 13 : 9;
     return (
-      <svg viewBox="0 0 52 52" className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox={viewBox} className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
         <ellipse cx="26" cy="30" rx={radiusX} ry={radiusY} fill="#1E293B" stroke="#0F172A" strokeWidth="1.2" />
         <path d={`M ${26 - radiusX} 26 A ${radiusX} ${radiusY} 0 0 0 ${26 + radiusX} 26 L ${26 + radiusX} 32 A ${radiusX} ${radiusY} 0 0 1 ${26 - radiusX} 32 Z`} fill="#0F172A" />
         <ellipse cx="26" cy="26" rx={radiusX} ry={radiusY} fill="#334155" stroke="#1E293B" strokeWidth="1.2" />
@@ -284,7 +293,7 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
   // 2. FenceTemplate
   if (template === 'FenceTemplate') {
     return (
-      <svg viewBox="0 0 52 52" className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox={viewBox} className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path d={`M ${p(0, 0.5, 0.3)} L ${p(W, 0.5, 0.3)} L ${p(W, 0.5, 0.5)} L ${p(0, 0.5, 0.5)} Z`} fill={colorRight} stroke="#1E293B" strokeWidth="1" />
         <path d={`M ${p(0, 0.5, 0.7)} L ${p(W, 0.5, 0.7)} L ${p(W, 0.5, 0.9)} L ${p(0, 0.5, 0.9)} Z`} fill={colorTop} stroke="#1E293B" strokeWidth="1" />
         {Array.from({ length: W + 1 }).map((_, i) => {
@@ -305,7 +314,7 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
   // 3. OrganicCloudTemplate
   if (template === 'OrganicCloudTemplate') {
     return (
-      <svg viewBox="0 0 52 52" className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox={viewBox} className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path d={`M ${p(0.8, 0.8, 0)} L ${p(1.2, 0.8, 0)} L ${p(1.2, 1.2, 0)} L ${p(0.8, 1.2, 0)} Z`} fill="#78350F" />
         <path d={`M ${p(0.8, 0.8, 0)} L ${p(1.2, 0.8, 0)} L ${p(1.2, 0.8, 0.8)} L ${p(0.8, 0.8, 0.8)} Z`} fill="#92400E" />
         <path d={`M ${p(0.8, 1.2, 0)} L ${p(1.2, 1.2, 0)} L ${p(1.2, 1.2, 0.8)} L ${p(0.8, 1.2, 0.8)} Z`} fill="#78350F" />
@@ -321,7 +330,7 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
   if (template === 'StraightSlopeTemplate') {
     const lipH = 0.15;
     return (
-      <svg viewBox="0 0 52 52" className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox={viewBox} className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
         {/* Sloped Top Face */}
         <path d={`M ${p(0, 0, H)} L ${p(W, 0, H)} L ${p(W, D, lipH)} L ${p(0, D, lipH)} Z`} fill={colorTop} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
         {/* Front Lip */}
@@ -336,7 +345,7 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
   if (template === 'CornerSlopeTemplate') {
     const lipH = 0.15;
     return (
-      <svg viewBox="0 0 52 52" className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox={viewBox} className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
         {/* Slanted Top Face */}
         <path d={`M ${p(0, 0, H)} L ${p(W, 0, lipH)} L ${p(W, D, lipH)} L ${p(0, D, lipH)} Z`} fill={colorTop} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
         {/* Front Lip */}
@@ -352,7 +361,7 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
     const archLeftPath = `M ${p(0, D, H)} L ${p(W, D, H)} L ${p(W, D, 0)} L ${p(W - 0.25, D, 0)} Q ${p(W / 2, D, H * 0.75)} ${p(0.25, D, 0)} L ${p(0, D, 0)} Z`;
     const archRightPath = `M ${p(W, 0, H)} L ${p(W, D, H)} L ${p(W, D, 0)} L ${p(W, D - 0.25, 0)} Q ${p(W, D / 2, H * 0.75)} ${p(W, 0.25, 0)} L ${p(W, 0, 0)} Z`;
     return (
-      <svg viewBox="0 0 52 52" className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox={viewBox} className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
         {/* Top Face */}
         <path d={`M ${p(0, 0, H)} L ${p(W, 0, H)} L ${p(W, D, H)} L ${p(0, D, H)} Z`} fill={colorTop} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
         {/* Front-Left Face with arch cutout */}
@@ -380,7 +389,7 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
   // 7. WindowFrameTemplate / DoorFrameTemplate
   if (template === 'WindowFrameTemplate' || template === 'DoorFrameTemplate') {
     return (
-      <svg viewBox="0 0 52 52" className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox={viewBox} className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path d={`M ${p(0, 0, H)} L ${p(W, 0, H)} L ${p(W, D, H)} L ${p(0, D, H)} Z`} fill={colorTop} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
         <path d={`M ${p(0, D, H)} L ${p(W, D, H)} L ${p(W, D, 0)} L ${p(0, D, 0)} Z`} fill={colorLeft} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
         <path d={`M ${p(W, 0, H)} L ${p(W, D, H)} L ${p(W, D, 0)} L ${p(W, 0, 0)} Z`} fill={colorRight} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
@@ -398,7 +407,7 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
   // 8. HingeTemplate
   if (template === 'HingeTemplate') {
     return (
-      <svg viewBox="0 0 52 52" className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox={viewBox} className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path d={`M ${p(0, 0, 0.3)} L ${p(0.9, 0, 0.3)} L ${p(0.9, D, 0.3)} L ${p(0, D, 0.3)} Z`} fill={colorTop} stroke="#1E293B" strokeWidth="1.2" />
         <path d={`M ${p(1.1, 0, 0.5)} L ${p(2, 0, 0.5)} L ${p(2, D, 0.5)} L ${p(1.1, D, 0.5)} Z`} fill={colorTop} stroke="#1E293B" strokeWidth="1.2" />
         <ellipse cx="26" cy="26" rx="4" ry="10" fill="#475569" stroke="#1E293B" strokeWidth="1" />
@@ -409,7 +418,7 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
   // 9. TurntableTemplate
   if (template === 'TurntableTemplate') {
     return (
-      <svg viewBox="0 0 52 52" className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox={viewBox} className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path d={`M ${p(0, 0, 0.3)} L ${p(2, 0, 0.3)} L ${p(2, 2, 0.3)} L ${p(0, 2, 0.3)} Z`} fill={colorLeft} stroke="#1E293B" strokeWidth="1.2" />
         <ellipse cx="26" cy="22" rx="14" ry="8" fill={colorTop} stroke="#1E293B" strokeWidth="1.2" />
         <ellipse cx="26" cy="22" rx="10" ry="5.5" fill="#475569" stroke="#1E293B" strokeWidth="0.8" opacity="0.4" />
@@ -420,7 +429,7 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
   // 10. DumperTemplate / LoaderBucketTemplate
   if (template === 'DumperTemplate' || template === 'LoaderBucketTemplate') {
     return (
-      <svg viewBox="0 0 52 52" className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox={viewBox} className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path d={`M ${p(0, 0, 0.2)} L ${p(W, 0, 0.2)} L ${p(W, D, 0.2)} L ${p(0, D, 0.2)} Z`} fill={colorLeft} stroke="#1E293B" strokeWidth="1.2" />
         <path d="M 12 32 L 38 24 L 42 12 L 16 20 Z" fill={colorTop} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
         <path d="M 12 32 L 38 24 L 38 30 L 12 38 Z" fill={colorRight} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
@@ -431,7 +440,7 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
   // 11. PropellerTemplate
   if (template === 'PropellerTemplate') {
     return (
-      <svg viewBox="0 0 52 52" className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox={viewBox} className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
         <ellipse cx="26" cy="28" rx="6" ry="3.5" fill={colorLeft} stroke="#1E293B" strokeWidth="1" />
         <path d="M 26 26 L 10 14 L 14 10 L 26 24 Z" fill={colorTop} stroke="#1E293B" strokeWidth="1" />
         <path d="M 26 26 L 42 14 L 38 10 L 26 24 Z" fill={colorTop} stroke="#1E293B" strokeWidth="1" />
@@ -444,7 +453,7 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
   // 12. TreeTrunkTemplate
   if (template === 'TreeTrunkTemplate') {
     return (
-      <svg viewBox="0 0 52 52" className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox={viewBox} className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
         <rect x="18" y="18" width="16" height="24" rx="4" fill="#78350F" stroke="#1E293B" strokeWidth="1.2" />
         <ellipse cx="26" cy="18" rx="8" ry="4" fill="#B45309" stroke="#1E293B" strokeWidth="1.2" />
         <line x1="22" y1="22" x2="22" y2="38" stroke="#451A03" strokeWidth="1" />
@@ -456,7 +465,7 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
   // 13. TreeFoliageTemplate
   if (template === 'TreeFoliageTemplate') {
     return (
-      <svg viewBox="0 0 52 52" className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox={viewBox} className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
         <circle cx="26" cy="20" r="14" fill="#15803D" stroke="#1E293B" strokeWidth="1.2" />
         <circle cx="16" cy="28" r="10" fill="#16A34A" stroke="#1E293B" strokeWidth="1.2" />
         <circle cx="36" cy="28" r="10" fill="#16A34A" stroke="#1E293B" strokeWidth="1.2" />
@@ -468,7 +477,7 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
   // 14. EyeBlockTemplate
   if (template === 'EyeBlockTemplate') {
     return (
-      <svg viewBox="0 0 52 52" className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox={viewBox} className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path d={`M ${p(0, 0, H)} L ${p(W, 0, H)} L ${p(W, D, H)} L ${p(0, D, H)} Z`} fill={colorTop} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
         <path d={`M ${p(0, D, H)} L ${p(W, D, H)} L ${p(W, D, 0)} L ${p(0, D, 0)} Z`} fill={colorLeft} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
         <path d={`M ${p(W, 0, H)} L ${p(W, D, H)} L ${p(W, D, 0)} L ${p(W, 0, 0)} Z`} fill={colorRight} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
@@ -483,7 +492,7 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
   // 15. CockpitTemplate
   if (template === 'CockpitTemplate') {
     return (
-      <svg viewBox="0 0 52 52" className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox={viewBox} className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path d={`M ${p(0, 0, H)} L ${p(W, 0, H)} L ${p(W, D, H)} L ${p(0, D, H)} Z`} fill={colorTop} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
         <path d={`M ${p(0, D, H)} L ${p(W, D, H)} L ${p(W, D, 0)} L ${p(0, D, 0)} Z`} fill={colorLeft} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
         <path d={`M ${p(W, 0, H)} L ${p(W, D, H)} L ${p(W, D, 0)} L ${p(W, 0, 0)} Z`} fill={colorRight} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
@@ -495,7 +504,7 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
   // 16. WingTemplate / FuselageTemplate / TailFinTemplate / LandingGearTemplate / HelicopterRotorTemplate
   if (template === 'WingTemplate' || template === 'FuselageTemplate' || template === 'TailFinTemplate' || template === 'LandingGearTemplate' || template === 'HelicopterRotorTemplate') {
     return (
-      <svg viewBox="0 0 52 52" className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox={viewBox} className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path d={`M ${p(0, 0, H)} L ${p(W, 0, H)} L ${p(W, D, H)} L ${p(0, D, H)} Z`} fill={colorTop} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
         <path d={`M ${p(0, D, H)} L ${p(W, D, H)} L ${p(W, D, 0)} L ${p(0, D, 0)} Z`} fill={colorLeft} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
         <path d={`M ${p(W, 0, H)} L ${p(W, D, H)} L ${p(W, D, 0)} L ${p(W, 0, 0)} Z`} fill={colorRight} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
@@ -514,13 +523,23 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
 
   // 8. Default RectangularBlockTemplate / TallColumnTemplate / ThinPlateTemplate
   return (
-    <svg viewBox="0 0 52 52" className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <svg viewBox={viewBox} className="w-full h-full animate-fade-in" fill="none" xmlns="http://www.w3.org/2000/svg">
       {/* Top Face */}
       <path d={`M ${p(0, 0, H)} L ${p(W, 0, H)} L ${p(W, D, H)} L ${p(0, D, H)} Z`} fill={colorTop} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
       {/* Left Face */}
       <path d={`M ${p(0, D, H)} L ${p(W, D, H)} L ${p(W, D, 0)} L ${p(0, D, 0)} Z`} fill={colorLeft} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
       {/* Right Face */}
       <path d={`M ${p(W, 0, H)} L ${p(W, D, H)} L ${p(W, D, 0)} L ${p(W, 0, 0)} Z`} fill={colorRight} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
+      {/* Un chasis se reconoce por sus ruedas, no por el nombre */}
+      {blockId.includes('chassis') && [0.9, W - 0.9].map((gx) => {
+        const hub = pObj(gx, D, 0.1);
+        return (
+          <g key={`wheel-${gx}`}>
+            <ellipse cx={hub.x} cy={hub.y} rx="6.5" ry="7.5" fill="#1E293B" stroke="#0F172A" strokeWidth="1.2" />
+            <ellipse cx={hub.x} cy={hub.y} rx="2.6" ry="3" fill="#F8FAFC" />
+          </g>
+        );
+      })}
       {/* Studs */}
       {Array.from({ length: W }).map((_, cx) =>
         Array.from({ length: D }).map((__, cy) => {
@@ -540,6 +559,17 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
 interface WorkstationViewProps {
   projectId: string | null;
   onBack: () => void;
+  /** Con cuántas herramientas abre el taller; dentro se cambia con un toque. */
+  initialLevel?: BuilderLevel;
+}
+
+interface PreviewBlock {
+  blockDefinitionId: string;
+  colorId: string;
+  x: number;
+  y: number;
+  z: number;
+  rotation: number;
 }
 
 const processLegacyBlocks = (blocks: BlockInstance[]): BlockInstance[] => {
@@ -551,7 +581,12 @@ const processLegacyBlocks = (blocks: BlockInstance[]): BlockInstance[] => {
   });
 };
 
-export default function WorkstationView({ projectId, onBack }: WorkstationViewProps) {
+export default function WorkstationView({ projectId, onBack, initialLevel = 'explorer' }: WorkstationViewProps) {
+  const [level, setLevel] = useState<BuilderLevel>(initialLevel);
+  const isLittle = level === 'little';
+  // Color con el que salen las próximas piezas del nivel Pequeño constructor
+  const [littleColorId, setLittleColorId] = useState<string | null>(null);
+  const canvasAreaRef = useRef<HTMLElement>(null);
   // Database project
   const [project, setProject] = useState<BuildProject | null>(null);
   const [blocks, setBlocks] = useState<BlockInstance[]>([]);
@@ -562,14 +597,7 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
   const [surfaceNotification, setSurfaceNotification] = useState<string | null>(null);
 
   // Placement Mode State (Ghost/Preview block)
-  const [previewBlock, setPreviewBlock] = useState<{
-    blockDefinitionId: string;
-    colorId: string;
-    x: number;
-    y: number;
-    z: number;
-    rotation: number;
-  } | null>(null);
+  const [previewBlock, setPreviewBlock] = useState<PreviewBlock | null>(null);
 
   const [previewAssemblyBlocks, setPreviewAssemblyBlocks] = useState<BlockInstance[] | null>(null);
   const [previewAssemblyType, setPreviewAssemblyType] = useState<string | null>(null);
@@ -809,7 +837,8 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
   const vehicles = React.useMemo(() => (LIVING_BUILDS_ENABLED ? findVehicles(blocks) : []), [blocks]);
   const vehicleToDrive = pickVehicle(vehicles, selectedBlockId);
   const [driving, setDriving] = useState<DrivingSession | null>(null);
-  const hiddenWhileDriving = driving ? { display: 'none' } : undefined;
+  // El taller completo se oculta sin desmontarse: la escena 3D y lo que se construye no se reinician
+  const fullWorkshopStyle = driving || isLittle ? { display: 'none' } : undefined;
   const lastBumpRef = useRef(0);
 
   const handleStartDriving = () => {
@@ -1056,12 +1085,12 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
 
   // Auto-open mobile controls drawer when block is selected or placed in preview
   useEffect(() => {
-    if (previewBlock || selectedBlockId) {
+    if (!isLittle && (previewBlock || selectedBlockId)) {
       setMobileControlsOpen(true);
     } else {
       setMobileControlsOpen(false);
     }
-  }, [previewBlock, selectedBlockId]);
+  }, [isLittle, previewBlock, selectedBlockId]);
 
   // Load project from IndexedDB
   useEffect(() => {
@@ -1467,8 +1496,10 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
 
   // Confirm placement: add preview block to the permanent grid
   const handleConfirmPlacement = () => {
-    if (!previewBlock) return;
-    
+    if (previewBlock) placeBlock(previewBlock);
+  };
+
+  const placeBlock = (previewBlock: PreviewBlock) => {
     const cols = project?.columns ?? 24;
     const rws = project?.rows ?? 16;
     const rx = (previewBlock as any).rotationX || 0;
@@ -1600,7 +1631,25 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
   };
 
   // Dragging / raycast movement updating callback (for placed blocks)
+  // Un arrastre es un solo paso de deshacer, aunque la pieza cruce muchas celdas
+  const draggedBlockIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const endDrag = () => { draggedBlockIdRef.current = null; };
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+    return () => {
+      window.removeEventListener('pointerup', endDrag);
+      window.removeEventListener('pointercancel', endDrag);
+    };
+  }, []);
+
   const handleUpdateBlockFromCanvas = (updatedBlock: BlockInstance) => {
+    const before = blocks.find((b) => b.instanceId === updatedBlock.instanceId);
+    if (before && draggedBlockIdRef.current !== before.instanceId
+      && (before.x !== updatedBlock.x || before.y !== updatedBlock.y || (before.z || 0) !== (updatedBlock.z || 0))) {
+      draggedBlockIdRef.current = before.instanceId;
+      pushHistory(blocks);
+    }
     setBlocks((curr) => {
       let finalBlock = updatedBlock;
       const def = getBlockDefinitionById(updatedBlock.blockDefinitionId);
@@ -1623,80 +1672,12 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
         };
       }
 
-      const existing = curr.find((b) => b.instanceId === finalBlock.instanceId);
-      if (existing) {
-        const hasMoved = existing.x !== finalBlock.x || existing.y !== finalBlock.y || (existing.z || 0) !== (finalBlock.z || 0);
-        if (hasMoved) {
-          pushHistory(curr);
-        }
-      }
       return curr.map((b) => b.instanceId === finalBlock.instanceId ? finalBlock : b);
     });
   };
 
-  const rotateAssemblyBlocks = (assemblyBlocks: BlockInstance[]) => {
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-    assemblyBlocks.forEach((b) => {
-      minX = Math.min(minX, b.x);
-      maxX = Math.max(maxX, b.x);
-      minY = Math.min(minY, b.y);
-      maxY = Math.max(maxY, b.y);
-    });
-
-    const cx = (minX + maxX) / 2;
-    const cy = (minY + maxY) / 2;
-
-    const rotated = assemblyBlocks.map((b) => {
-      const lx = b.x - cx;
-      const ly = b.y - cy;
-      const rx = -ly;
-      const ry = lx;
-
-      const strategy = getPlacementStrategyForBlock(b.blockDefinitionId);
-      const anchorX = getFractionalAnchor(b.x);
-      const anchorY = getFractionalAnchor(b.y);
-      const nextX = quantizePlacementCoordinate(rx + cx, strategy, anchorX);
-      const nextY = quantizePlacementCoordinate(ry + cy, strategy, anchorY);
-      const nextRot = stepRotationAngle(b.rotation || 0, 1, 45);
-
-      return {
-        ...b,
-        x: nextX,
-        y: nextY,
-        rotation: nextRot
-      };
-    });
-
-    const cols = project?.columns ?? 24;
-    const rws = project?.rows ?? 16;
-
-    let rotatedMinX = Infinity;
-    let rotatedMinY = Infinity;
-    let rotatedMaxX = -Infinity;
-    let rotatedMaxY = -Infinity;
-    rotated.forEach((b) => {
-      rotatedMinX = Math.min(rotatedMinX, b.x);
-      rotatedMinY = Math.min(rotatedMinY, b.y);
-      rotatedMaxX = Math.max(rotatedMaxX, b.x);
-      rotatedMaxY = Math.max(rotatedMaxY, b.y);
-    });
-
-    let shiftX = 0;
-    let shiftY = 0;
-    if (rotatedMinX < 0) shiftX = -rotatedMinX;
-    if (rotatedMinY < 0) shiftY = -rotatedMinY;
-    if (rotatedMaxX >= cols) shiftX = cols - 1 - rotatedMaxX;
-    if (rotatedMaxY >= rws) shiftY = rws - 1 - rotatedMaxY;
-
-    return rotated.map((b) => ({
-      ...b,
-      x: Math.max(0, Math.min(cols - 1, b.x + shiftX)),
-      y: Math.max(0, Math.min(rws - 1, b.y + shiftY))
-    }));
-  };
+  const rotateAssemblyBlocks = (assemblyBlocks: BlockInstance[]) =>
+    rotateAssemblyQuarterTurn(assemblyBlocks, project?.columns ?? 24, project?.rows ?? 16);
 
   // D-Pad and directional controllers for both Placement mode & Edit mode
   const handleMoveBlockDirectional = (dx: number, dy: number, dz: number, manualZ = false) => {
@@ -1836,7 +1817,7 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
     );
   };
 
-  const handleRotateAxis = (axis: 'X' | 'Y' | 'Z') => {
+  const handleRotateAxis = (axis: 'X' | 'Y' | 'Z', stepAngle: 45 | 90 = 45) => {
     soundManager.playRotate();
     const cols = project?.columns ?? 24;
     const rws = project?.rows ?? 16;
@@ -1935,7 +1916,7 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
       return;
     }
 
-    const rotated = rotateBlock3D(target, axis, blocks, cols, rws, scenarioId);
+    const rotated = rotateBlock3D(target, axis, blocks, cols, rws, scenarioId, stepAngle);
     if (!rotated) {
       soundManager.playError();
       setSurfaceNotification('No hay espacio para girar esta pieza aquí. ¡Muévela un poquito!');
@@ -2115,6 +2096,77 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
     );
   };
 
+  // ——— Pequeño constructor ———
+  const changeLevel = (next: BuilderLevel) => {
+    soundManager.playPick();
+    setLevel(next);
+    writeBuilderLevel(next);
+    setPreviewBlock(null);
+    setPreviewAssemblyBlocks(null);
+    setPreviewAssemblyType(null);
+    setMobileCatalogOpen(false);
+    setMobileControlsOpen(false);
+    if (next === 'little') {
+      setIsDevModeActive(false);
+      if (activeCategory === 'learn') setActiveCategory('basics');
+    }
+  };
+
+  const littleSpot = (definitionId: string, rotation: number, x: number, y: number, reach: number) =>
+    findFriendlySpot({
+      definitionId, rotation, x, y, reach, blocks,
+      columns: project?.columns ?? 24, rows: project?.rows ?? 16, worldId: scenarioId
+    });
+
+  const handleLittlePick = (definitionId: string) => {
+    const def = getBlockDefinitionById(definitionId);
+    const cols = project?.columns ?? 24;
+    const rws = project?.rows ?? 16;
+    // Si la mesa está llena, la pieza queda igual en la mano para llevarla con el dedo
+    const spot = littleSpot(definitionId, 0, (cols - def.widthUnits) / 2, (rws - def.heightUnits) / 2, Math.max(cols, rws));
+    soundManager.playPick();
+    setSelectedBlockId(null);
+    setPreviewBlock({
+      blockDefinitionId: definitionId,
+      colorId: littleColorId ?? def.defaultColor,
+      rotation: 0,
+      ...(spot ?? { x: 0, y: 0, z: 0 })
+    });
+  };
+
+  const handleLittleDragOut = (definitionId: string, pointerId: number) => {
+    handleLittlePick(definitionId);
+    canvasAreaRef.current?.querySelector('canvas')?.setPointerCapture?.(pointerId);
+  };
+
+  const handleLittleTapPlace = (x: number, y: number) => {
+    if (!previewBlock) return;
+    const spot = littleSpot(previewBlock.blockDefinitionId, previewBlock.rotation, x, y, 3);
+    if (spot) placeBlock({ ...previewBlock, ...spot });
+    else soundManager.playError();
+  };
+
+  const handleLittleTurn = () => {
+    if (!previewBlock) {
+      handleRotateAxis('Z', 90);
+      return;
+    }
+    const rotation = stepRotationAngle(previewBlock.rotation, 1, 90);
+    const before = getPlacementProfile(previewBlock.blockDefinitionId, previewBlock.rotation, 0, 0).dimensions;
+    // Gira sobre su centro, no sobre una esquina
+    const x = previewBlock.x + (before.w - before.d) / 2;
+    const y = previewBlock.y + (before.d - before.w) / 2;
+    const spot = littleSpot(previewBlock.blockDefinitionId, rotation, x, y, 4);
+    soundManager.playRotate();
+    setPreviewBlock({ ...previewBlock, rotation, ...spot });
+  };
+
+  const handleLittleColor = (colorId: string) => {
+    setLittleColorId(colorId);
+    if (previewBlock || selectedBlockInstance?.colorId !== colorId) handleChangeColor(colorId);
+    else soundManager.playPick();
+  };
+
   const handleClearBoard = () => {
     soundManager.playDelete();
     pushHistory(blocks);
@@ -2248,7 +2300,7 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
     <div className="h-screen w-full bg-slate-100 flex flex-col justify-between overflow-hidden select-none relative">
       
       {/* HEADER BAR */}
-      <header style={hiddenWhileDriving} className={`bg-white/95 backdrop-blur border-b-2 border-gray-200 px-4 shadow-sm flex items-center justify-between z-10 flex-shrink-0 ${isShortScreen ? 'py-1.5' : 'py-3'}`}>
+      <header style={fullWorkshopStyle} className={`bg-white/95 backdrop-blur border-b-2 border-gray-200 px-4 shadow-sm flex items-center justify-between z-10 flex-shrink-0 ${isShortScreen ? 'py-1.5' : 'py-3'}`}>
         
         {/* Back and Title */}
         <div className="flex items-center gap-3">
@@ -2276,6 +2328,16 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
         <div className="flex items-center gap-1 sm:gap-2">
           {/* Save indicator */}
           <div className="hidden sm:block"><SaveIndicator state={saveState} /></div>
+
+          {LITTLE_BUILDER_ENABLED && (
+            <button
+              onClick={() => changeLevel('little')}
+              title="Pocas piezas y botones grandes"
+              className="hidden md:flex items-center gap-1.5 h-11 px-3.5 rounded-2xl bg-amber-100 hover:bg-amber-200 border-2 border-amber-300 text-amber-950 font-display font-black text-sm active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
+            >
+              <span aria-hidden>🧸</span> Pequeño constructor
+            </button>
+          )}
 
           <OrbiKidsIconButton
             icon={<Undo2 size={18} />}
@@ -2337,7 +2399,17 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
       </header>
 
       {/* THREE-ZONE WORKSTATION WORKSPACE */}
-      <div className="flex-1 min-h-0 w-full flex flex-row relative overflow-hidden bg-slate-200">
+      <div className={`flex-1 min-h-0 w-full flex ${isLittle ? 'portrait:flex-col' : ''} flex-row relative overflow-hidden bg-slate-200`}>
+        {isLittle && (
+          <LittleTray
+            hidden={!!driving}
+            activePieceId={previewBlock?.blockDefinitionId ?? null}
+            colorId={littleColorId}
+            onPick={handleLittlePick}
+            onDragOut={handleLittleDragOut}
+            renderPiece={(id, energyId) => <BlockIsometricThumbnail blockId={id} energyId={energyId ?? undefined} />}
+          />
+        )}
         
         {/* BACKDROPS FOR MOBILE DRAWERS */}
         {mobileCatalogOpen && (
@@ -2706,7 +2778,7 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
           </aside>
         ) : (
           <aside 
-            style={hiddenWhileDriving}
+            style={fullWorkshopStyle}
             className={`fixed md:static inset-y-0 left-0 z-30 flex flex-col w-64 border-r-2 border-slate-200/80 bg-amber-50 flex-shrink-0 transition-transform duration-300 ease-out md:translate-x-0 ${
               mobileCatalogOpen ? 'translate-x-0' : '-translate-x-full'
             } h-full overflow-hidden`}
@@ -3509,10 +3581,10 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
         )}
 
         {/* MIDDLE ZONE: HERO 3D CANVAS */}
-        <main className="flex-1 min-w-0 h-full relative flex flex-col p-2 md:p-3 bg-slate-200">
+        <main ref={canvasAreaRef} className={`flex-1 min-w-0 min-h-0 relative flex flex-col bg-slate-200 ${isLittle ? '' : 'h-full p-2 md:p-3'}`}>
           
           {/* FLOATING TRIGGERS FOR MOBILE DRAWERS */}
-          <div style={hiddenWhileDriving} className="absolute top-3 left-3 z-20 flex gap-2 md:hidden">
+          <div style={fullWorkshopStyle} className="absolute top-3 left-3 z-20 flex gap-2 md:hidden">
             <button
               onClick={() => {
                 soundManager.playPick();
@@ -3531,9 +3603,18 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
             >
               <span>🎨 Controles</span>
             </button>
+            {LITTLE_BUILDER_ENABLED && (
+              <button
+                onClick={() => changeLevel('little')}
+                aria-label="Pequeño constructor"
+                className="bg-white text-indigo-900 font-black text-[11px] px-3 py-2 rounded-2xl flex items-center gap-1.5 shadow-md active:scale-95 transition-transform"
+              >
+                <span>🧸 Pequeño</span>
+              </button>
+            )}
           </div>
 
-          <div className="w-full h-full rounded-2xl md:rounded-3xl overflow-hidden shadow-2xl border-4 border-gray-300 relative bg-slate-300 flex-1">
+          <div className={`w-full h-full min-h-0 overflow-hidden relative bg-slate-300 flex-1 ${isLittle ? '' : 'rounded-2xl md:rounded-3xl shadow-2xl border-4 border-gray-300'}`}>
             <BuilderCanvas3D
               blocks={isDevModeActive ? CALIBRATION_BLOCKS : blocks}
               selectedBlockId={isDevModeActive ? null : selectedBlockId}
@@ -3577,10 +3658,26 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
               }}
               previewAssemblyBlocks={previewAssemblyBlocks}
               driving={driving}
+              simple={isLittle}
+              onTapPlace={isLittle ? handleLittleTapPlace : undefined}
             />
 
             {driving ? (
               <DriveControls input={driving.input} onHorn={() => soundManager.playHorn()} onExit={handleStopDriving} />
+            ) : isLittle ? (
+              <LittleActions
+                placing={!!previewBlock}
+                hasTarget={!!previewBlock || !!selectedBlockInstance}
+                canUndo={!!previewBlock || historyPast.length > 0}
+                canDrive={!!vehicleToDrive}
+                onPlace={() => previewBlock && handleLittleTapPlace(previewBlock.x, previewBlock.y)}
+                onTurn={handleLittleTurn}
+                onDelete={previewBlock ? handleCancelPlacement : handleDeleteSelected}
+                onUndo={previewBlock ? handleCancelPlacement : handleUndo}
+                onDrive={handleStartDriving}
+                onExit={onBack}
+                onMorePieces={() => changeLevel('explorer')}
+              />
             ) : vehicleToDrive && !previewBlock && !previewAssemblyBlocks && !isDevModeActive && activeCategory !== 'learn' && (
               <button
                 type="button"
@@ -3594,7 +3691,7 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
             )}
 
             {/* Floating Stage Selector */}
-            <div style={hiddenWhileDriving} className="absolute top-16 left-3 right-3 md:top-3 md:left-auto z-20 flex flex-nowrap overflow-x-auto md:flex-wrap md:justify-end gap-1 bg-white/90 hover:bg-white/95 backdrop-blur-md p-1 rounded-2xl border border-gray-200/50 shadow-md transition-all">
+            <div style={fullWorkshopStyle} className="absolute top-16 left-3 right-3 md:top-3 md:left-auto z-20 flex flex-nowrap overflow-x-auto md:flex-wrap md:justify-end gap-1 bg-white/90 hover:bg-white/95 backdrop-blur-md p-1 rounded-2xl border border-gray-200/50 shadow-md transition-all">
               <span className="text-[10px] font-black text-amber-900 uppercase tracking-wide px-2 flex items-center gap-1">
                  Mundo:
               </span>
@@ -3684,9 +3781,17 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
           </div>
         </main>
 
+        {isLittle && (
+          <LittleColors
+            hidden={!!driving}
+            colorId={previewBlock?.colorId ?? selectedBlockInstance?.colorId ?? littleColorId}
+            onColor={handleLittleColor}
+          />
+        )}
+
         {/* RIGHT ZONE: EDITING PANEL / ENERGIES & D-PAD */}
         <aside 
-          style={hiddenWhileDriving}
+          style={fullWorkshopStyle}
           className={`fixed md:static inset-y-0 right-0 z-30 flex flex-col w-80 border-l-2 border-slate-200/80 bg-white flex-shrink-0 transition-transform duration-300 ease-out md:translate-x-0 ${
             mobileControlsOpen ? 'translate-x-0' : 'translate-x-full'
           } h-full overflow-hidden`}
@@ -3885,13 +3990,13 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
                   <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
                     <div className="flex flex-col text-left">
                       <span className="text-[10px] font-black text-blue-600 uppercase tracking-wide">Giro Plano</span>
-                      <span className="text-[8px] font-bold text-slate-400">Rotar todo el grupo en 45°</span>
+                      <span className="text-[8px] font-bold text-slate-400">Rotar todo el grupo un cuarto de vuelta</span>
                     </div>
                     <button
                       onClick={() => handleRotateAxis('Z')}
                       className="px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white font-black text-xs rounded-xl hover:scale-102 active:scale-95 transition-all shadow-xs cursor-pointer"
                     >
-                      Rotar 45° 🔄
+                      Rotar 90° 🔄
                     </button>
                   </div>
                 </div>
@@ -3996,13 +4101,13 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
                   <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
                     <div className="flex flex-col text-left">
                       <span className="text-[10px] font-black text-blue-600 uppercase tracking-wide">Giro Plano</span>
-                      <span className="text-[8px] font-bold text-slate-400">Rotar todo el grupo en 45°</span>
+                      <span className="text-[8px] font-bold text-slate-400">Rotar todo el grupo un cuarto de vuelta</span>
                     </div>
                     <button
                       onClick={() => handleRotateAxis('Z')}
                       className="px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white font-black text-xs rounded-xl hover:scale-102 active:scale-95 transition-all shadow-xs cursor-pointer"
                     >
-                      Rotar 45° 🔄
+                      Rotar 90° 🔄
                     </button>
                   </div>
                 </div>
@@ -4434,7 +4539,7 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
 
       {/* Floating Build Surface Adjustments Notification */}
       <AnimatePresence>
-        {surfaceNotification && (
+        {surfaceNotification && !isLittle && (
           <motion.div
             initial={{ opacity: 0, y: 50 }}
             animate={{ opacity: 1, y: 0 }}

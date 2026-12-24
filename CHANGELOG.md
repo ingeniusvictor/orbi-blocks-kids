@@ -1,5 +1,21 @@
 # Cambios
 
+## [Sin publicar] Pequeño constructor, 24-12-2026
+
+### Añadido
+- Nivel **Pequeño constructor**: ocho piezas, diez colores y botones grandes, sin ejes ni texto obligatorio.
+- Se toca una pieza y luego la mesa, o se arrastra desde la bandeja. Si el dedo no acierta, la pieza va al lugar válido más cercano.
+- Cámara cercana que encuadra todo lo construido.
+- **Más piezas** abre el taller completo y **Pequeño constructor** vuelve, con la misma creación. También se elige en la zona de adultos.
+
+### Cambiado
+- Quien nunca eligió nivel empieza en Pequeño constructor. El taller completo no perdió nada.
+
+### Corregido
+- Girar el tren o el avión de ejemplo ya no lo desarma: antes las piezas giraban 45° y sus posiciones 90°. Ahora todo gira 90°.
+- Arrastrar una pieza es un solo paso de deshacer, no uno por casilla.
+- Los dibujos de las piezas largas ya no salen cortados, y los chasis muestran sus ruedas.
+
 ## [Sin publicar] Construcciones vivas, 24-12-2026
 
 ### Añadido

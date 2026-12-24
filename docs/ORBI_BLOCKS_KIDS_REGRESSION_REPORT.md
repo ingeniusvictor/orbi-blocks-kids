@@ -35,3 +35,18 @@ No cambian de lugar al abrir ni al guardar. Las piezas que ya estaban superpuest
 ## Sin verificar
 
 Tableta o teléfono reales, Safari y Firefox, sonido escuchado por una persona, sesiones de más de unos minutos y uso por un niño.
+
+## Pequeño constructor
+
+**HECHO VERIFICADO** en Chrome con toques simulados, a 390x844, 844x390, 768x1024 y 1280x800:
+
+- Colocar tocando la mesa, con ✔ y arrastrando desde la bandeja; girar, borrar, deshacer, pellizcar y conducir. Cero errores de consola.
+- Todos los botones visibles miden 48 px o más y caben en la pantalla.
+- Cambiar de nivel conserva la creación.
+- 609 pruebas en verde: las 585 anteriores sin modificar y 24 nuevas.
+
+Con 600 piezas en Intel UHD y 1280x800, el nivel da 24 FPS y el taller completo 32: la mesa ocupa más pantalla. Es una sola medición por nivel.
+
+Evidencia: [móvil](evidencia/pequeno-constructor-movil.jpg), [ciudad](evidencia/pequeno-constructor-ciudad.jpg).
+
+**Sin verificar:** una tableta real y Máximo jugando.

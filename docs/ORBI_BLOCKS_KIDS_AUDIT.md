@@ -87,7 +87,7 @@ Evidencia: [mundos antes](evidencia/mundos-antes.jpg), [mundos después](evidenc
 | Alta | Las fuentes se piden a Google, mientras la zona de adultos afirma «Sin internet» |
 | Media | Si IndexedDB falla, la creación queda solo en memoria y la pantalla dice «Guardado» |
 | Media | No hay archivo LICENSE, aunque 64 archivos declaran Apache-2.0 |
-| Media | En móvil, al elegir pieza el panel de controles tapa la mesa |
+| Media | En móvil, al elegir pieza el panel de controles tapa la mesa. Resuelto en Pequeño constructor; sigue en el taller completo |
 | Media | Las guías de números y letras solapadas; el progreso cuenta cada bloque como 1x1 |
 | Baja | `@google/genai`, `express` y `dotenv` no se usan en `src` |
 | Baja | En `ruta-kinetrix` el camino sobresale de la mesa y parte de ella no tiene botones |

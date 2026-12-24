@@ -15,6 +15,7 @@ import { getColorById, getEnergyColorById } from '../../../data/colorCatalog';
 import { areDevToolsEnabled } from '../../../shared/devTools';
 import { getRenderCenterHeight } from '../engine/pieceTransform';
 import { DrivingSession, VehicleRig } from '../../livingBuilds/vehicleRig';
+import { getLittleCameraView, LittleFramingContext } from '../../littleBuilder/littleFraming';
 import { PiecePrototypeCache } from '../engine/pieceMeshPrototype';
 import { getBackgroundById } from '../../../data/backgrounds';
 import {
@@ -2955,6 +2956,16 @@ export function getWorldCameraPreset(
   };
 }
 
+/** Encuadre del nivel Pequeño constructor: de cerca, sin perder de vista lo construido. */
+function getLittleWorldPreset(context: LittleFramingContext): WorldCameraPreset {
+  const { position, target } = getLittleCameraView(context);
+  return {
+    ...getWorldCameraPreset(context.worldId, context),
+    position: { x: position.x, y: position.y, z: position.z },
+    target: { x: target.x, y: target.y, z: target.z }
+  };
+}
+
 export function fitCameraToBuildTable({
   columns,
   rows,
@@ -2963,7 +2974,8 @@ export function fitCameraToBuildTable({
   camera,
   controls,
   margin = 1.15,
-  worldId
+  worldId,
+  littleBlocks
 }: {
   columns: number;
   rows: number;
@@ -2974,9 +2986,13 @@ export function fitCameraToBuildTable({
   controls: any;
   margin?: number;
   worldId?: string;
+  /** Lo construido, si hay que encuadrar para el nivel Pequeño constructor. */
+  littleBlocks?: BlockInstance[];
 }) {
   if (!camera || !controls) return;
-  const preset = getWorldCameraPreset(worldId || 'mesa-classic', {
+  const preset = littleBlocks ? getLittleWorldPreset({
+    worldId: worldId || 'mesa-classic', viewportWidth, viewportHeight, fov: camera.fov, columns, rows, blocks: littleBlocks
+  }) : getWorldCameraPreset(worldId || 'mesa-classic', {
     viewportWidth,
     viewportHeight,
     fov: camera.fov,
@@ -3154,6 +3170,10 @@ interface BuilderCanvas3DProps {
   previewAssemblyBlocks?: BlockInstance[] | null;
   /** Mientras existe, la mesa no se edita: el vehículo rueda y la cámara lo sigue. */
   driving?: DrivingSession | null;
+  /** Pequeño constructor: sin consejos escritos ni ejes X/Y/Z. */
+  simple?: boolean;
+  /** Si existe, la pieza en la mano sigue al dedo y se coloca al soltarla. */
+  onTapPlace?: (x: number, y: number) => void;
 }
 
 export default function BuilderCanvas3D({
@@ -3188,9 +3208,12 @@ export default function BuilderCanvas3D({
   onSelectGhostInstance,
   onUpdateGhostInstance,
   previewAssemblyBlocks = null,
-  driving = null
+  driving = null,
+  simple = false,
+  onTapPlace
 }: BuilderCanvas3DProps) {
   const hiddenWhileDriving = driving ? { display: 'none' } : undefined;
+  const technicalOverlayStyle = driving || simple ? { display: 'none' } : undefined;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const geometryCacheRef = useRef<{ [key: string]: THREE.BufferGeometry }>({});
   const piecePrototypesRef = useRef(new PiecePrototypeCache());
@@ -3387,13 +3410,16 @@ export default function BuilderCanvas3D({
     const width = containerRef.current.clientWidth || 800;
     const height = containerRef.current.clientHeight || 600;
 
-    const preset = getWorldCameraPreset(worldId, {
+    const view = {
       viewportWidth: width,
       viewportHeight: height,
       fov: camera.fov,
       columns: activeScenario.gridWidth,
       rows: activeScenario.gridDepth
-    });
+    };
+    const preset = simpleRef.current
+      ? getLittleWorldPreset({ ...view, worldId, blocks: blocksRef.current })
+      : getWorldCameraPreset(worldId, view);
 
     if (cameraTransitionRef.current) {
       cameraTransitionRef.current.active = false;
@@ -3525,6 +3551,8 @@ export default function BuilderCanvas3D({
   const onSelectBlockRef = useRef(onSelectBlock);
   const onUpdatePreviewPositionRef = useRef(onUpdatePreviewPosition);
   const onConfirmPlacementRef = useRef(onConfirmPlacement);
+  const onTapPlaceRef = useRef(onTapPlace);
+  const simpleRef = useRef(simple);
 
   // Drag state for placed blocks
   const isDraggingRef = useRef<boolean>(false);
@@ -3563,7 +3591,9 @@ export default function BuilderCanvas3D({
     onSelectBlockRef.current = onSelectBlock;
     onUpdatePreviewPositionRef.current = onUpdatePreviewPosition;
     onConfirmPlacementRef.current = onConfirmPlacement;
-  }, [onUpdateBlock, onSelectBlock, onUpdatePreviewPosition, onConfirmPlacement]);
+    onTapPlaceRef.current = onTapPlace;
+    simpleRef.current = simple;
+  }, [onUpdateBlock, onSelectBlock, onUpdatePreviewPosition, onConfirmPlacement, onTapPlace, simple]);
 
   const handleRecenterCamera = React.useCallback(() => {
     if (vehicleRigRef.current) return;
@@ -3678,7 +3708,8 @@ export default function BuilderCanvas3D({
 
     // Check if project has changed
     const isNewProject = projectId !== lastLoadedProjectIdRef.current;
-    const hasValidSaved = isCameraStateValid(cameraPositionRef.current, cameraTargetRef.current);
+    // El nivel Pequeño constructor abre siempre viendo la construcción entera
+    const hasValidSaved = !simpleRef.current && isCameraStateValid(cameraPositionRef.current, cameraTargetRef.current);
 
     // Reset selected district id back to "all" on world or project change to avoid inherited state
     setSelectedDistrictId('all');
@@ -3774,7 +3805,8 @@ export default function BuilderCanvas3D({
           camera,
           controls,
           margin: 1.15,
-          worldId: activeScenarioRef.current.id
+          worldId: activeScenarioRef.current.id,
+          littleBlocks: simpleRef.current ? blocksRef.current : undefined
         });
       }
     };
@@ -4100,13 +4132,16 @@ export default function BuilderCanvas3D({
         isSavedRestored: true
       });
     } else {
-      const initialPreset = getWorldCameraPreset(activeScenarioRef.current.id, {
+      const initialView = {
         viewportWidth: containerRef.current.clientWidth || 800,
         viewportHeight: containerRef.current.clientHeight || 600,
         fov: camera.fov,
         columns: activeScenarioRef.current.gridWidth,
         rows: activeScenarioRef.current.gridDepth
-      });
+      };
+      const initialPreset = simpleRef.current
+        ? getLittleWorldPreset({ ...initialView, worldId: activeScenarioRef.current.id, blocks: blocksRef.current })
+        : getWorldCameraPreset(activeScenarioRef.current.id, initialView);
       camera.position.set(initialPreset.position.x, initialPreset.position.y, initialPreset.position.z);
       controls.target.set(initialPreset.target.x, initialPreset.target.y, initialPreset.target.z);
       controls.minDistance = initialPreset.minDistance || 3;
@@ -4345,9 +4380,34 @@ export default function BuilderCanvas3D({
     };
 
     // 8. Event Listeners for Raycasting, Click, and Drag
+    // Llevar la pieza con el dedo (onTapPlace): un segundo dedo la suelta y mueve la cámara
+    const pointersDown = new Set<number>();
+    let carryingPointer: number | null = null;
+    let cameraGesture = false;
+    const startCarrying = (pointerId: number) => {
+      carryingPointer = pointerId;
+      controls.enableRotate = false;
+    };
+    const stopCarrying = () => {
+      carryingPointer = null;
+      controls.enableRotate = true;
+    };
+
     const onPointerDown = (event: PointerEvent) => {
       if (vehicleRigRef.current) return;
       if (!containerRef.current) return;
+
+      pointersDown.add(event.pointerId);
+      if (onTapPlaceRef.current && previewBlockRef.current) {
+        if (pointersDown.size > 1) {
+          cameraGesture = true;
+          stopCarrying();
+          return;
+        }
+        // Fuera de la mesa el dedo mueve la cámara
+        if (event.button !== 0 || !getSnappedCoords(event)) return;
+        startCarrying(event.pointerId);
+      }
       
       // If Placement Mode is active, clicking snaps the preview block to that position
       if (previewBlockRef.current) {
@@ -4519,6 +4579,18 @@ export default function BuilderCanvas3D({
 
     const onPointerMove = (event: PointerEvent) => {
       if (vehicleRigRef.current) return;
+      if (onTapPlaceRef.current && previewBlockRef.current && !cameraGesture) {
+        // Una pieza sacada de la bandeja llega ya con el dedo apoyado, sin pointerdown aquí
+        if (carryingPointer === null && pointersDown.size === 0 && (event.buttons & 1)) startCarrying(event.pointerId);
+        if (carryingPointer === event.pointerId) {
+          const snapped = getSnappedCoords(event);
+          const current = previewBlockRef.current;
+          if (snapped && (snapped.x !== current.x || snapped.y !== current.y || snapped.z !== current.z)) {
+            onUpdatePreviewPositionRef.current(snapped.x, snapped.y, snapped.z);
+          }
+          return;
+        }
+      }
       if (draggedGhostIdRef.current && containerRef.current) {
         const rect = renderer.domElement.getBoundingClientRect();
         const mouseX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -4858,7 +4930,15 @@ export default function BuilderCanvas3D({
       }
     };
 
-    const onPointerUp = () => {
+    const onPointerUp = (event: PointerEvent) => {
+      pointersDown.delete(event.pointerId);
+      if (pointersDown.size === 0) cameraGesture = false;
+      if (carryingPointer === event.pointerId) {
+        stopCarrying();
+        const spot = event.type === 'pointerup' && previewBlockRef.current ? getSnappedCoords(event) : null;
+        if (spot) onTapPlaceRef.current?.(spot.x, spot.y);
+        return;
+      }
       if (draggedGhostIdRef.current) {
         isDraggingRef.current = false;
         controls.enabled = true; // Re-enable orbit controls
@@ -7482,7 +7562,7 @@ export default function BuilderCanvas3D({
       <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
       
       {/* Top Floating Overlay Instructions */}
-      <div style={hiddenWhileDriving} className="absolute bottom-3 left-3 bg-white/85 backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-black text-indigo-950 shadow-md border border-indigo-100 hidden xl:flex max-w-[calc(100%-210px)] items-center gap-2 pointer-events-none uppercase tracking-wide">
+      <div style={technicalOverlayStyle} className="absolute bottom-3 left-3 bg-white/85 backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-black text-indigo-950 shadow-md border border-indigo-100 hidden xl:flex max-w-[calc(100%-210px)] items-center gap-2 pointer-events-none uppercase tracking-wide">
         <span>📸 arrastra para girar mesa</span>
         <span className="text-gray-300">|</span>
         <span>🔍 pellizca para zoom</span>
@@ -8175,15 +8255,20 @@ export default function BuilderCanvas3D({
       <button
         onClick={handleRecenterCamera}
         style={hiddenWhileDriving}
-        className="absolute bottom-3 md:bottom-[165px] right-3 z-20 bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-black text-[11px] uppercase tracking-wider px-3.5 py-2.5 rounded-2xl shadow-xl flex items-center gap-1.5 border border-emerald-400/30 transition-all cursor-pointer select-none"
+        aria-label={simple ? 'Ver mi construcción' : undefined}
+        className={simple
+          ? 'absolute top-20 right-3 z-20 size-14 rounded-full bg-white/95 border-4 border-white shadow-xl text-2xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer select-none'
+          : 'absolute bottom-3 md:bottom-[165px] right-3 z-20 bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-black text-[11px] uppercase tracking-wider px-3.5 py-2.5 rounded-2xl shadow-xl flex items-center gap-1.5 border border-emerald-400/30 transition-all cursor-pointer select-none'}
         title={activeScenario.id === 'mesa-block-city' ? "Centrar Ciudad (Tecla Home o Doble Clic)" : "Centrar Mesa (Tecla Home o Doble Clic)"}
         id="btn-recenter-camera"
       >
-        <span>🎯 {activeScenario.id === 'mesa-block-city' ? "Centrar Ciudad" : "Centrar Mesa"}</span>
+        {simple
+          ? <span aria-hidden>🎯</span>
+          : <span>🎯 {activeScenario.id === 'mesa-block-city' ? "Centrar Ciudad" : "Centrar Mesa"}</span>}
       </button>
 
       {/* Educational XYZ Axis Compass Widget - Fully optimized with refs */}
-      <div style={hiddenWhileDriving} className="absolute bottom-3 right-3 bg-white/90 backdrop-blur-md px-4 py-3 rounded-2xl shadow-xl border border-indigo-50/50 hidden md:flex flex-col items-center pointer-events-none gap-1 select-none">
+      <div style={technicalOverlayStyle} className="absolute bottom-3 right-3 bg-white/90 backdrop-blur-md px-4 py-3 rounded-2xl shadow-xl border border-indigo-50/50 hidden md:flex flex-col items-center pointer-events-none gap-1 select-none">
         <span className="text-[10px] font-black text-indigo-900/60 uppercase tracking-wider">Ejes X/Y/Z</span>
         <svg width="90" height="90" className="overflow-visible">
           {/* Subtle circular grid guides */}
@@ -8296,7 +8381,7 @@ export default function BuilderCanvas3D({
       )}
 
       {/* 🧭 DISTRICT & CHUNKS CONTROLLER (BLOCK CITY ON-SCREEN DASHBOARD) */}
-      {activeScenario.id === 'mesa-block-city' && !driving && (
+      {activeScenario.id === 'mesa-block-city' && !driving && !simple && (
         <>
           {/* Main Toggle Button */}
           <button
