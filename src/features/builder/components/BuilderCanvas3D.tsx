@@ -12,6 +12,8 @@ import { getBlockDefinitionById } from '../../../data/blockCatalog';
 import { NUMBER_BLUEPRINTS, LETTER_BLUEPRINTS } from '../data/educationalCatalog';
 import { normalizeLearnGhostInstance, computeFinalGhostRotation, getCanonicalLearnGhostTransform } from '../engine/ghostOrientation';
 import { getColorById, getEnergyColorById } from '../../../data/colorCatalog';
+import { areDevToolsEnabled } from '../../../shared/devTools';
+import { getRenderCenterHeight } from '../engine/pieceTransform';
 import { getBackgroundById } from '../../../data/backgrounds';
 import {
   rotateCell3D,
@@ -3174,6 +3176,7 @@ export default function BuilderCanvas3D({
   const controlsRef = useRef<OrbitControls | null>(null);
 
   const [activeQualityPresetId, setActiveQualityPresetId] = React.useState<'QUALITY_LOW' | 'QUALITY_BALANCED' | 'QUALITY_HIGH'>(qualityPresetId);
+  const devToolsEnabled = areDevToolsEnabled();
   const [diagnosticsOpen, setDiagnosticsOpen] = React.useState(false);
   const [diagnostics, setDiagnostics] = React.useState({
     hideGrid: false,
@@ -4388,7 +4391,9 @@ export default function BuilderCanvas3D({
               rotationY: ry,
               mirrored: preview ? (preview as any).mirrored : false
             } as any,
-            nearbyPlacedPieces: blocksRef.current
+            nearbyPlacedPieces: blocksRef.current,
+            gridWidth: tableWidth,
+            gridDepth: tableDepth
           });
 
           if (solverRes.valid) {
@@ -6571,7 +6576,7 @@ export default function BuilderCanvas3D({
       const radsY = ((block.rotationY || 0) * Math.PI) / 180;
       const radsZ = (block.rotation * Math.PI) / 180;
       meshContainer.rotation.set(radsX, -radsZ, radsY);
-      meshContainer.position.set(0, rh / 2, 0);
+      meshContainer.position.set(0, getRenderCenterHeight(dims, block.z || 0, rh, block.rotation, block.rotationX || 0, block.rotationY || 0), 0);
 
       blockGroup.add(meshContainer);
 
@@ -6914,7 +6919,9 @@ export default function BuilderCanvas3D({
           rotationY: ry,
           mirrored: (previewBlock as any).mirrored
         } as any,
-        nearbyPlacedPieces: blocks
+        nearbyPlacedPieces: blocks,
+        gridWidth: tableWidth,
+        gridDepth: tableDepth
       });
 
       const connectorResultStr = solverRes.valid ? 'VALID' : 'INVALID';
@@ -7143,7 +7150,7 @@ export default function BuilderCanvas3D({
       const radsY = (((previewBlock as any).rotationY || 0) * Math.PI) / 180;
       const radsZ = (previewBlock.rotation * Math.PI) / 180;
       meshContainer.rotation.set(radsX, -radsZ, radsY);
-      meshContainer.position.set(0, rh / 2, 0);
+      meshContainer.position.set(0, getRenderCenterHeight(dims, previewBlock.z || 0, rh, previewBlock.rotation, rx, ry), 0);
 
       ghostGroup.add(meshContainer);
       scene.add(ghostGroup);
@@ -7293,7 +7300,7 @@ export default function BuilderCanvas3D({
         const radsY = ((ry * Math.PI) / 180);
         const radsZ = (pBlock.rotation * Math.PI) / 180;
         meshContainer.rotation.set(radsX, -radsZ, radsY);
-        meshContainer.position.set(0, rh / 2, 0);
+        meshContainer.position.set(0, getRenderCenterHeight(dims, pBlock.z || 0, rh, pBlock.rotation, rx, ry), 0);
 
         subGroup.add(meshContainer);
         ghostGroup.add(subGroup);
@@ -7387,7 +7394,7 @@ export default function BuilderCanvas3D({
       </div>
 
       {/* Learn Ghost Orientation Status Panel */}
-      {learnGhostInstances.length > 0 && (() => {
+      {devToolsEnabled && learnGhostInstances.length > 0 && (() => {
         const selGhost = learnGhostInstances.find(g => g.selected) || learnGhostInstances[0];
         const selNorm = selGhost ? normalizeLearnGhostInstance(selGhost) : null;
         const selRotInfo = selNorm ? computeFinalGhostRotation(selNorm.blueprintId, selNorm.userRotation) : null;
@@ -7440,7 +7447,7 @@ export default function BuilderCanvas3D({
       })()}
 
       {/* Real-time WebGL Performance Stats */}
-      {diagnostics.showStats && (
+      {devToolsEnabled && diagnostics.showStats && (
         <div className="absolute top-14 left-3 bg-slate-900/90 backdrop-blur-md text-white px-3 py-2 rounded-xl text-[10px] font-mono shadow-md border border-slate-700/50 flex flex-col gap-0.5 pointer-events-none z-10">
           <div className="text-[9px] font-black uppercase text-indigo-400 tracking-wider mb-0.5">Métricas WebGL</div>
           <div>Draw Calls: <span ref={statsCallsRef} className="text-emerald-400 font-bold">0</span></div>
@@ -7451,7 +7458,7 @@ export default function BuilderCanvas3D({
       )}
 
       {/* Diagnostics Toggle Button */}
-      <button
+      {devToolsEnabled && <button
         onClick={() => setDiagnosticsOpen(!diagnosticsOpen)}
         className="absolute bottom-3 left-3 z-20 bg-indigo-900 hover:bg-indigo-950 text-white font-bold text-[10px] uppercase tracking-wider px-3.5 py-2.5 rounded-2xl shadow-xl flex items-center gap-1.5 border border-indigo-700/30 active:scale-95 transition-all"
         id="btn-diagnostics-toggle"
@@ -7460,7 +7467,7 @@ export default function BuilderCanvas3D({
         <span className={`text-[8px] px-1.5 py-0.5 rounded-full ${diagnosticsOpen ? 'bg-amber-400 text-amber-950' : 'bg-indigo-800 text-indigo-200'}`}>
           {diagnosticsOpen ? 'Abierto' : 'Ajustar'}
         </span>
-      </button>
+      </button>}
 
       {/* Diagnostics & Quality Presets Slide-out Panel */}
       {diagnosticsOpen && (

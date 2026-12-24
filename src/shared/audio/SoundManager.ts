@@ -47,9 +47,10 @@ class SoundManager {
     freqStart: number,
     freqEnd: number,
     duration: number,
-    gainStart: number = 0.15
+    gainStart: number = 0.15,
+    channelEnabled: boolean = this.soundEnabled
   ) {
-    if (!this.ctx || !this.soundEnabled) return;
+    if (!this.ctx || !channelEnabled) return;
 
     // Resume context if suspended (browser security)
     if (this.ctx.state === 'suspended') {
@@ -163,7 +164,8 @@ class SoundManager {
       // Select a random frequency and duration
       const freq = pentatonic[Math.floor(Math.random() * pentatonic.length)];
       // Low volume, high duration
-      this.createOscillator('sine', freq, freq, 1.2, 0.03);
+      // La música tiene su propio interruptor, independiente de los efectos
+      this.createOscillator('sine', freq, freq, 1.2, 0.03, this.musicEnabled);
       
       // Schedule next note between 2 and 4 seconds
       const nextDelay = 2000 + Math.random() * 2000;

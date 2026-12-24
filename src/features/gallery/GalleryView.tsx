@@ -10,9 +10,7 @@ import { soundManager } from '../../shared/audio/SoundManager';
 import { getProjects, saveProject, deleteProject } from '../../shared/persistence/indexedDb';
 import { BuildProject, BlockInstance } from '../../types';
 import { getBackgroundById } from '../../data/backgrounds';
-import { getBlockDefinitionById } from '../../data/blockCatalog';
-import { getColorById } from '../../data/colorCatalog';
-import { getRotatedDimensions } from '../builder/engine/builderEngine';
+import { BuildThumbnail } from '../../components/BuildThumbnail';
 
 interface GalleryViewProps {
   onBack: () => void;
@@ -111,53 +109,9 @@ export default function GalleryView({ onBack, onOpenProject, onNewProject }: Gal
     return date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
   };
 
-  // Render a mini vector-based representation of the canvas blocks!
-  const renderMiniMap = (project: BuildProject) => {
-    const bgDef = getBackgroundById(project.backgroundId);
-    
-    return (
-      <svg
-        viewBox="0 0 16 12"
-        className="w-full aspect-[4/3] rounded-2xl border-2 border-gray-300 shadow-inner overflow-hidden"
-        style={{ backgroundColor: bgDef.bgColor }}
-      >
-        {/* Render grid lines in mini-map */}
-        <g stroke={bgDef.gridColor} strokeWidth="0.05" strokeOpacity="0.4">
-          {Array.from({ length: 16 }).map((_, i) => (
-            <line key={`mx-${i}`} x1={i} y1={0} x2={i} y2={12} />
-          ))}
-          {Array.from({ length: 12 }).map((_, i) => (
-            <line key={`my-${i}`} x1={0} y1={i} x2={16} y2={i} />
-          ))}
-        </g>
-
-        {/* Sort blocks by z-index to render correct overlapping */}
-        {[...project.blocks]
-          .sort((a, b) => a.zIndex - b.zIndex)
-          .map((block) => {
-            const def = getBlockDefinitionById(block.blockDefinitionId);
-            const color = getColorById(block.colorId);
-            const { w, h } = getRotatedDimensions(def.widthUnits, def.heightUnits, block.rotation);
-            
-            // Render nice simple blocks
-            return (
-              <rect
-                key={block.instanceId}
-                x={block.x + 0.05}
-                y={block.y + 0.05}
-                width={w - 0.1}
-                height={h - 0.1}
-                rx={0.2}
-                ry={0.2}
-                fill={color.hex}
-                stroke="#374151"
-                strokeWidth="0.1"
-              />
-            );
-          })}
-      </svg>
-    );
-  };
+  const renderMiniMap = (project: BuildProject) => (
+    <BuildThumbnail blocks={project.blocks} backgroundColor={getBackgroundById(project.backgroundId).bgColor} />
+  );
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-sky-50 to-pink-50 p-6 md:p-10 flex flex-col">

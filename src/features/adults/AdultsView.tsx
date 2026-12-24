@@ -8,6 +8,8 @@ import { Shield, Volume2, VolumeX, Eye, ArrowLeft, Trash2, Heart, Info, HelpCirc
 import { OrbiKidsButton, OrbiKidsIconButton, OrbiKidsCard } from '../../components/OrbiKidsComponents';
 import { soundManager } from '../../shared/audio/SoundManager';
 import { clearAllProjects } from '../../shared/persistence/indexedDb';
+import { readStorage, writeStorage } from '../../shared/persistence/safeStorage';
+import { areDevToolsEnabled } from '../../shared/devTools';
 import { BLOCKS } from '../../data/blockCatalog';
 
 interface AdultsViewProps {
@@ -18,12 +20,13 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
   const [soundEnabled, setSoundEnabled] = useState(soundManager.getSoundEnabled());
   const [musicEnabled, setMusicEnabled] = useState(soundManager.getMusicEnabled());
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [devTools, setDevTools] = useState(areDevToolsEnabled);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [showClearedToast, setShowClearedToast] = useState(false);
 
   // Load settings on mount
   useEffect(() => {
-    const settingsStr = localStorage.getItem('orbi_blocks_adult_settings');
+    const settingsStr = readStorage('orbi_blocks_adult_settings');
     if (settingsStr) {
       try {
         const settings = JSON.parse(settingsStr);
@@ -60,9 +63,14 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
     window.dispatchEvent(new Event('orbi_settings_changed'));
   };
 
+  const handleToggleDevTools = () => {
+    const nextVal = !devTools;
+    if (writeStorage('orbi_dev_tools', nextVal ? '1' : '0')) setDevTools(nextVal);
+  };
+
   const saveSettings = (s: boolean, m: boolean, rm: boolean) => {
     const settings = { soundEnabled: s, musicEnabled: m, reducedMotion: rm };
-    localStorage.setItem('orbi_blocks_adult_settings', JSON.stringify(settings));
+    writeStorage('orbi_blocks_adult_settings', JSON.stringify(settings));
   };
 
   const handleResetData = async () => {
@@ -154,6 +162,25 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
                   <span className="w-6 h-6 bg-white rounded-full shadow-md" />
                 </button>
               </div>
+
+              {/* Advanced tools: hidden from children by default */}
+              <div className="flex items-center justify-between p-3 bg-slate-50 rounded-2xl border border-slate-100">
+                <div className="flex flex-col">
+                  <span className="font-display font-bold text-base text-slate-900">Herramientas avanzadas</span>
+                  <span className="text-xs text-slate-600">Muestra la calidad gráfica, los diagnósticos y el calibrador en el taller.</span>
+                </div>
+                <button
+                  onClick={handleToggleDevTools}
+                  role="switch"
+                  aria-checked={devTools}
+                  aria-label="Herramientas avanzadas"
+                  className={`w-14 h-8 rounded-full transition-colors flex items-center p-1 cursor-pointer ${
+                    devTools ? 'bg-emerald-500 justify-end' : 'bg-gray-300 justify-start'
+                  }`}
+                >
+                  <span className="w-6 h-6 bg-white rounded-full shadow-md" />
+                </button>
+              </div>
             </div>
           </div>
 
@@ -171,7 +198,7 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
           </div>
 
           {/* ORBI MOTION INTEGRITY Diagnostic Module */}
-          <div className="bg-slate-900 text-slate-100 p-4 rounded-2xl border border-slate-800 font-mono text-xs">
+          {devTools && <div className="bg-slate-900 text-slate-100 p-4 rounded-2xl border border-slate-800 font-mono text-xs">
             <h2 className="font-display font-bold text-base text-amber-400 border-b border-slate-800 pb-2 mb-3 flex items-center justify-between">
               <span>⚙️ DIAGNÓSTICO DEV: ORBI MOTION INTEGRITY</span>
               <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
@@ -209,7 +236,7 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
                 </div>
               </div>
             </div>
-          </div>
+          </div>}
 
           {/* Reset Storage */}
           <div>

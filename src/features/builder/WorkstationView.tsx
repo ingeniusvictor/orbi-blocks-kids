@@ -56,7 +56,8 @@ import { ENERGY_COLORS } from '../../data/energyColorCatalog';
 import { BACKGROUNDS, getBackgroundById } from '../../data/backgrounds';
 import { BASEPLATE_SCENARIOS, getScenarioById } from './scenarios/baseplateScenarioRegistry';
 import { soundManager } from '../../shared/audio/SoundManager';
-import { saveProject, getProject } from '../../shared/persistence/indexedDb';
+import { saveProject, getProject, CURRENT_SCHEMA_VERSION } from '../../shared/persistence/indexedDb';
+import { areDevToolsEnabled } from '../../shared/devTools';
 import { OrbiConnectorSpec } from './specs/orbiConnectorSpec';
 import { CALIBRATION_BLOCKS, CALIBRATION_PREVIEW } from './specs/calibrationCases';
 import { Sliders, RefreshCw, Eye } from 'lucide-react';
@@ -64,6 +65,7 @@ import { BlockInstance, BuildProject, LearnGhostInstance, LearnGhostRotation, Ge
 import {
   createBlockInstance3D,
   moveBlock3D,
+  rotateBlock3D,
   calculateSupportHeight,
   getRotated3DDimensions,
   getBlock3DDimensions,
@@ -73,6 +75,7 @@ import {
   check3DCellOverlap
 } from './engine/builderEngine3D';
 import { rotateBlock } from './engine/builderEngine';
+import { isFreeYaw } from './engine/pieceTransform';
 import { normalizeRotationAngle, stepRotationAngle, snapToNearest45Angle } from './engine/rotationPolicy';
 import { validatePhysicalConnection, validatePhysicalAssemblyIntegrity, resolveConnectorDrivenPlacement, computeCanonicalPieceOrigin } from './engine/physicalValidator';
 import BuilderCanvas3D from './components/BuilderCanvas3D';
@@ -1109,7 +1112,7 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
         blocks: [],
         createdAt: timestamp,
         updatedAt: timestamp,
-        schemaVersion: 1,
+        schemaVersion: CURRENT_SCHEMA_VERSION,
         tableProfile: 'canonical-large',
         tableSizeVersion: 1,
         columns: 32,
@@ -1295,6 +1298,24 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
 
   // Auto-save debounced
   const saveTimeout = useRef<number | null>(null);
+  // Cambios que todavía esperan el guardado diferido
+  const pendingSave = useRef<BuildProject | null>(null);
+
+  // Al salir del taller o cerrar la pestaña se guarda de inmediato lo pendiente,
+  // para no perder la última pieza que puso el niño.
+  useEffect(() => {
+    const flushPendingSave = () => {
+      if (!pendingSave.current) return;
+      const pending = pendingSave.current;
+      pendingSave.current = null;
+      void saveProject(pending);
+    };
+    window.addEventListener('pagehide', flushPendingSave);
+    return () => {
+      window.removeEventListener('pagehide', flushPendingSave);
+      flushPendingSave();
+    };
+  }, []);
   useEffect(() => {
     if (!project) return;
 
@@ -1303,16 +1324,20 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
     }
 
     setSaveState('saving');
-    
+
+    const updatedProject: BuildProject = {
+      ...project,
+      title,
+      backgroundId,
+      scenarioId,
+      blocks,
+      updatedAt: Date.now(),
+    };
+    // Un taller nuevo y vacío no se fuerza a la galería al salir enseguida
+    pendingSave.current = projectId || blocks.length > 0 ? updatedProject : null;
+
     saveTimeout.current = window.setTimeout(async () => {
-      const updatedProject: BuildProject = {
-        ...project,
-        title,
-        backgroundId,
-        scenarioId,
-        blocks,
-        updatedAt: Date.now(),
-      };
+      pendingSave.current = null;
       await saveProject(updatedProject);
       setSaveState('saved');
       
@@ -1325,7 +1350,7 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
     return () => {
       if (saveTimeout.current) window.clearTimeout(saveTimeout.current);
     };
-  }, [blocks, backgroundId, scenarioId, title, project]);
+  }, [blocks, backgroundId, scenarioId, title, project, projectId]);
 
   // Enter Placement Mode when selecting a block from the catalog scroller
   const handleSpawnBlock = (definitionId: string) => {
@@ -1410,7 +1435,10 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
     let childConnectorId: string | undefined = undefined;
     let connectionType: string | undefined = undefined;
 
-    if (def && (def.placementStrategy === 'connector' || (window as any).connectorDrivenPlacementEnabled === 'true')) {
+    // Una pieza a 45° sobre otra gira en torno a un conector: se ajusta para que encaje de verdad
+    const pivotsOnStud = (previewBlock.z || 0) > 0 && isFreeYaw(previewBlock.rotation, rx, ry);
+
+    if (def && (def.placementStrategy === 'connector' || pivotsOnStud || (window as any).connectorDrivenPlacementEnabled === 'true')) {
       const solverRes = resolveConnectorDrivenPlacement({
         movingPieceDefinition: def,
         movingTransform: {
@@ -1422,7 +1450,10 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
           rotationY: ry,
           mirrored: (previewBlock as any).mirrored
         } as any,
-        nearbyPlacedPieces: blocks
+        nearbyPlacedPieces: blocks,
+        gridWidth: cols,
+        gridDepth: rws,
+        maxHorizontalSnap: pivotsOnStud ? 1 : undefined
       });
 
       if (solverRes.valid) {
@@ -1808,10 +1839,9 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
     const target = blocks.find((b) => b.instanceId === selectedBlockId);
     if (!target) return;
 
-    pushHistory(blocks);
-
     if (target.assemblyId) {
       if (axis !== 'Z') return;
+      pushHistory(blocks);
       const assemblyBlocks = blocks.filter((b) => b.assemblyId === target.assemblyId);
       const otherBlocks = blocks.filter((b) => b.assemblyId !== target.assemblyId);
 
@@ -1856,65 +1886,14 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
       return;
     }
 
-    setBlocks((curr) =>
-      curr.map((b) => {
-        if (b.instanceId !== selectedBlockId) return b;
-        
-        let rz = b.rotation;
-        let rx = b.rotationX || 0;
-        let ry = b.rotationY || 0;
-
-        if (axis === 'Z') {
-          rz = stepRotationAngle(rz, 1, 45);
-        } else if (axis === 'X') {
-          rx = stepRotationAngle(rx, 1, 45);
-        } else if (axis === 'Y') {
-          ry = stepRotationAngle(ry, 1, 45);
-        }
-
-        const nextZ = calculateSupportHeight(
-          b.instanceId,
-          b.blockDefinitionId,
-          b.x,
-          b.y,
-          rz,
-          curr,
-          rx,
-          ry,
-          cols,
-          rws
-        );
-
-        let finalX = b.x;
-        let finalY = b.y;
-        const def = getBlockDefinitionById(b.blockDefinitionId);
-        if (def && (def.placementStrategy === 'connector' || b.blockDefinitionId === 'HABITAT-03')) {
-          const canonical = computeCanonicalPieceOrigin({
-            blockDefinitionId: b.blockDefinitionId,
-            x: b.x,
-            y: b.y,
-            z: nextZ,
-            rotation: rz,
-            rotationX: rx,
-            rotationY: ry,
-            mirrored: b.mirrored
-          });
-          finalX = canonical.x;
-          finalY = canonical.y;
-        }
-
-        return {
-          ...b,
-          x: finalX,
-          y: finalY,
-          rotation: rz,
-          rotationX: rx,
-          rotationY: ry,
-          z: nextZ,
-          updatedAt: Date.now()
-        };
-      })
-    );
+    const rotated = rotateBlock3D(target, axis, blocks, cols, rws, scenarioId);
+    if (!rotated) {
+      soundManager.playError();
+      setSurfaceNotification('No hay espacio para girar esta pieza aquí. ¡Muévela un poquito!');
+      return;
+    }
+    pushHistory(blocks);
+    setBlocks((curr) => curr.map((b) => (b.instanceId === rotated.instanceId ? rotated : b)));
   };
 
   const handleDuplicateSelected = () => {
@@ -2278,7 +2257,7 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
         </div>
 
         {/* DEV Calibration Toggle Button */}
-        <button
+        {areDevToolsEnabled() && <button
           onClick={() => {
             soundManager.playPick();
             setIsDevModeActive(!isDevModeActive);
@@ -2292,7 +2271,7 @@ export default function WorkstationView({ projectId, onBack }: WorkstationViewPr
         >
           <Sliders size={14} />
           <span>{isDevModeActive ? 'Salir Calibrador DEV' : 'Calibrador DEV 🛠️'}</span>
-        </button>
+        </button>}
 
         {/* Finished button */}
         <OrbiKidsButton
