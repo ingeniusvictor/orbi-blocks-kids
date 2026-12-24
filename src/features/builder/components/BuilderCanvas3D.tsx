@@ -14,6 +14,7 @@ import { normalizeLearnGhostInstance, computeFinalGhostRotation, getCanonicalLea
 import { getColorById, getEnergyColorById } from '../../../data/colorCatalog';
 import { areDevToolsEnabled } from '../../../shared/devTools';
 import { getRenderCenterHeight } from '../engine/pieceTransform';
+import { PiecePrototypeCache } from '../engine/pieceMeshPrototype';
 import { getBackgroundById } from '../../../data/backgrounds';
 import {
   rotateCell3D,
@@ -44,6 +45,9 @@ import { CityChunkManager } from '../worlds/blockCity/CityChunkManager';
 import { quantizePlacementCoordinate, getFractionalAnchor } from '../engine/coordinatePolicy';
 
 export const OrbiConnectorSpec = CentralSpec;
+
+// Volumen que recibe toques y clics. No se dibuja, pero el raycaster sí lo detecta.
+const COLLISION_ONLY_MATERIAL = new THREE.MeshBasicMaterial({ visible: false });
 
 // Stable Y-Levels to prevent coplanar z-fighting
 export const BASE_SURFACE_LEVEL = 0.0;
@@ -3170,6 +3174,8 @@ export default function BuilderCanvas3D({
 }: BuilderCanvas3DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const geometryCacheRef = useRef<{ [key: string]: THREE.BufferGeometry }>({});
+  const piecePrototypesRef = useRef(new PiecePrototypeCache());
+  const pieceSpecRef = useRef<string | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
@@ -5087,6 +5093,7 @@ export default function BuilderCanvas3D({
     };
     animate();
 
+    const piecePrototypes = piecePrototypesRef.current;
     return () => {
       cancelAnimationFrame(animFrameId);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
@@ -5118,6 +5125,7 @@ export default function BuilderCanvas3D({
         if (g) (g as any).dispose();
       });
       geometryCacheRef.current = {};
+      piecePrototypes.clear();
     };
   }, [isDev, handleRecenterCamera]);
 
@@ -6319,25 +6327,15 @@ export default function BuilderCanvas3D({
       ? [new THREE.Plane(new THREE.Vector3(0, 0, -1), 0.15)]
       : [];
 
-    // Remove all old block groups
-    Object.keys(blockMeshesRef.current).forEach((id) => {
-      const group = blockMeshesRef.current[id];
-      scene.remove(group);
-      
-      group.traverse((child) => {
-        if (child instanceof THREE.Mesh) {
-          if (child.geometry) child.geometry.dispose();
-          if (child.material) {
-            if (Array.isArray(child.material)) {
-              child.material.forEach((m) => m.dispose());
-            } else {
-              child.material.dispose();
-            }
-          }
-        }
-      });
-    });
+    // Las piezas que no cambiaron conservan su dibujo: solo se rehace lo que es distinto
+    const previousGroups = blockMeshesRef.current;
     blockMeshesRef.current = {};
+    const pieceSpecKey = `${JSON.stringify(customSpec || CentralSpec)}_${orbiConnectorVisualSpec.revision}`;
+    const pieceSpecChanged = pieceSpecRef.current !== pieceSpecKey;
+    if (pieceSpecChanged) {
+      piecePrototypesRef.current.clear();
+      pieceSpecRef.current = pieceSpecKey;
+    }
 
     // Remove old ghost piece if it exists
     const oldGhost = scene.getObjectByName('ghost_preview');
@@ -6388,13 +6386,9 @@ export default function BuilderCanvas3D({
       const colorDef = getEnergyColorById(block.colorId);
       const { rw, rd, rh } = getRotated3DDimensions(dims.w, dims.d, dims.h, block.rotation, block.rotationX || 0, block.rotationY || 0);
 
-      const blockGroup = new THREE.Group();
-      blockGroup.userData = { instanceId: block.instanceId };
-
       const blockZ = block.z || 0;
       const explodedZ = showExplodedView ? blockZ * 1.5 : blockZ;
-
-      blockGroup.position.set(
+      const placeGroup = (group: THREE.Object3D) => group.position.set(
         block.x - tableWidth / 2 + rw / 2,
         explodedZ,
         block.y - tableDepth / 2 + rd / 2
@@ -6417,7 +6411,27 @@ export default function BuilderCanvas3D({
         }
       }
 
-      const material = new THREE.MeshStandardMaterial({
+      const visualKey = JSON.stringify([
+        block.blockDefinitionId, block.colorId, isSelected, !!block.mirrored, block.jointValues || null,
+        showCrossSection, showHighContrastDevMode
+      ]);
+      // Todo lo que cambia el dibujo de la pieza, salvo su posición horizontal
+      const drawingKey = JSON.stringify([
+        visualKey, block.rotation, block.rotationX || 0, block.rotationY || 0, blockZ, blockState, shadowsEnabled
+      ]);
+      const previousGroup = previousGroups[block.instanceId];
+      if (!pieceSpecChanged && previousGroup?.parent === scene && previousGroup.userData.drawingKey === drawingKey) {
+        placeGroup(previousGroup);
+        blockMeshesRef.current[block.instanceId] = previousGroup;
+        delete previousGroups[block.instanceId];
+        return;
+      }
+
+      const blockGroup = new THREE.Group();
+      blockGroup.userData = { instanceId: block.instanceId, drawingKey };
+      placeGroup(blockGroup);
+
+      const buildMaterial = () => new THREE.MeshStandardMaterial({
         color: blockColorHex,
         roughness: (colorDef as any).roughness ?? 0.25,
         emissive: isSelected ? 0x221100 : emissiveColorHex,
@@ -6503,21 +6517,16 @@ export default function BuilderCanvas3D({
 
       // A. Logical Collision Mesh (simplified & 100% transparent) - Skip if dormant to prevent selection
       if (blockState !== "DORMANT") {
-        const collisionMaterial = new THREE.MeshBasicMaterial({
-          transparent: true,
-          opacity: 0,
-          depthWrite: false
-        });
-        const collisionMesh = new THREE.Mesh(geometry, collisionMaterial);
+        const collisionMesh = new THREE.Mesh(geometry, COLLISION_ONLY_MATERIAL);
         collisionMesh.userData = { isCollision: true };
         meshContainer.add(collisionMesh);
       }
 
       // B. Physical Visual Render Mesh (detailed, hollow, rounded)
-      const visualMesh = createPhysicalVisualMesh(
+      const visualMesh = piecePrototypesRef.current.get(visualKey, () => createPhysicalVisualMesh(
         def,
         dims,
-        material,
+        buildMaterial(),
         blockColorHex,
         isSelected,
         emissiveColorHex,
@@ -6527,7 +6536,7 @@ export default function BuilderCanvas3D({
         showHighContrastDevMode,
         block.jointValues,
         block.mirrored
-      );
+      ));
 
       // Shadow Optimization: Disable shadow casting for VISIBLE/DORMANT blocks
       const shouldCastShadow = shadowsEnabled && (blockState === "ACTIVE");
@@ -6557,6 +6566,7 @@ export default function BuilderCanvas3D({
         });
         const outlineMesh = new THREE.Mesh(outlineGeom, outlineMat);
         outlineMesh.position.set(0, 0, 0);
+        outlineMesh.userData = { isOutline: true };
         meshContainer.add(outlineMesh);
       } else if (showHighContrastDevMode) {
         // Render orange bounding box wires for unselected blocks to trace them clearly in grey mode
@@ -6569,6 +6579,7 @@ export default function BuilderCanvas3D({
         });
         const outlineMesh = new THREE.Mesh(outlineGeom, outlineMat);
         outlineMesh.position.set(0, 0, 0);
+        outlineMesh.userData = { isOutline: true };
         meshContainer.add(outlineMesh);
       }
 
@@ -6587,6 +6598,21 @@ export default function BuilderCanvas3D({
         if (reg) {
           reg.set(block.instanceId, blockGroup);
         }
+      }
+    });
+
+    // Retirar los dibujos sustituidos o de piezas borradas. Geometrías y materiales son
+    // compartidos; solo el contorno de selección pertenece a cada pieza.
+    Object.entries(previousGroups).forEach(([instanceId, group]: [string, THREE.Group]) => {
+      group.removeFromParent();
+      group.traverse((child) => {
+        if (child instanceof THREE.Mesh && child.userData.isOutline) {
+          child.geometry.dispose();
+          (child.material as THREE.Material).dispose();
+        }
+      });
+      if (!blockMeshesRef.current[instanceId]) {
+        (window as any).__orbiBlockGroupRegistry?.delete(instanceId);
       }
     });
 
@@ -6905,120 +6931,123 @@ export default function BuilderCanvas3D({
         activeScenario.id
       );
 
-      // Real-time Connector Diagnostics Calculations
-      const legacyResultStr = isValid ? 'VALID' : 'INVALID';
+      // Diagnóstico de conectores: recorre todas las piezas, así que solo corre con el panel abierto
+      if (devToolsEnabled) {
+        const legacyResultStr = isValid ? 'VALID' : 'INVALID';
       
-      const solverRes = resolveConnectorDrivenPlacement({
-        movingPieceDefinition: def,
-        movingTransform: {
-          x: previewBlock.x,
-          y: previewBlock.y,
-          z: previewBlock.z || 0,
-          rotation: previewBlock.rotation,
-          rotationX: rx,
-          rotationY: ry,
-          mirrored: (previewBlock as any).mirrored
-        } as any,
-        nearbyPlacedPieces: blocks,
-        gridWidth: tableWidth,
-        gridDepth: tableDepth
-      });
+        const solverRes = resolveConnectorDrivenPlacement({
+          movingPieceDefinition: def,
+          movingTransform: {
+            x: previewBlock.x,
+            y: previewBlock.y,
+            z: previewBlock.z || 0,
+            rotation: previewBlock.rotation,
+            rotationX: rx,
+            rotationY: ry,
+            mirrored: (previewBlock as any).mirrored
+          } as any,
+          nearbyPlacedPieces: blocks,
+          gridWidth: tableWidth,
+          gridDepth: tableDepth
+        });
 
-      const connectorResultStr = solverRes.valid ? 'VALID' : 'INVALID';
-      const mismatchBool = legacyResultStr !== connectorResultStr;
+        const connectorResultStr = solverRes.valid ? 'VALID' : 'INVALID';
+        const mismatchBool = legacyResultStr !== connectorResultStr;
 
-      let selectedPairStr = 'None';
-      let connDistanceStr = 'N/A';
-      let orientMatchStr = 'N/A';
+        let selectedPairStr = 'None';
+        let connDistanceStr = 'N/A';
+        let orientMatchStr = 'N/A';
 
-      if (solverRes.parentConnectorId && solverRes.childConnectorId) {
-        selectedPairStr = `${solverRes.parentConnectorId} ↔ ${solverRes.childConnectorId}`;
-        connDistanceStr = '0.00 stud';
-        orientMatchStr = 'Yes';
-      } else {
-        const movingConnectors = getAllConnectorsForBlock(previewBlock.blockDefinitionId);
-        let minDistance = Infinity;
-        let bestPair = 'None';
-        let bestOrient = 'N/A';
-        const m_w = def.dimensions.width;
-        const m_d = def.dimensions.depth;
-        const m_h = def.dimensions.height;
-        const mirrored_m = (previewBlock as any).mirrored || false;
+        if (solverRes.parentConnectorId && solverRes.childConnectorId) {
+          selectedPairStr = `${solverRes.parentConnectorId} ↔ ${solverRes.childConnectorId}`;
+          connDistanceStr = '0.00 stud';
+          orientMatchStr = 'Yes';
+        } else {
+          const movingConnectors = getAllConnectorsForBlock(previewBlock.blockDefinitionId);
+          let minDistance = Infinity;
+          let bestPair = 'None';
+          let bestOrient = 'N/A';
+          const m_w = def.dimensions.width;
+          const m_d = def.dimensions.depth;
+          const m_h = def.dimensions.height;
+          const mirrored_m = (previewBlock as any).mirrored || false;
 
-        for (const mc of movingConnectors) {
-          const col = mirrored_m ? (m_w - 1 - mc.localGridPosition.column) : mc.localGridPosition.column;
-          const rCell = rotateCell3D(col, mc.localGridPosition.row, mc.localGridPosition.level, m_w, m_d, m_h, rx, ry, previewBlock.rotation);
-          let mFacing = rotateVector3D(mc.facing, rx, ry, previewBlock.rotation);
-          if (mirrored_m) mFacing[0] = -mFacing[0];
+          for (const mc of movingConnectors) {
+            const col = mirrored_m ? (m_w - 1 - mc.localGridPosition.column) : mc.localGridPosition.column;
+            const rCell = rotateCell3D(col, mc.localGridPosition.row, mc.localGridPosition.level, m_w, m_d, m_h, rx, ry, previewBlock.rotation);
+            let mFacing = rotateVector3D(mc.facing, rx, ry, previewBlock.rotation);
+            if (mirrored_m) mFacing[0] = -mFacing[0];
 
-          const mc_world = {
-            cx: previewBlock.x + rCell.x,
-            cy: previewBlock.y + rCell.y,
-            cz: (previewBlock.z || 0) + rCell.z,
-            worldFacing: mFacing
-          };
+            const mc_world = {
+              cx: previewBlock.x + rCell.x,
+              cy: previewBlock.y + rCell.y,
+              cz: (previewBlock.z || 0) + rCell.z,
+              worldFacing: mFacing
+            };
 
-          for (const p of blocks) {
-            const pMap = getOrbiConnectorMapForBlock(p.blockDefinitionId);
-            const pDef = getBlockDefinitionById(p.blockDefinitionId);
-            if (!pMap || !pDef) continue;
+            for (const p of blocks) {
+              const pMap = getOrbiConnectorMapForBlock(p.blockDefinitionId);
+              const pDef = getBlockDefinitionById(p.blockDefinitionId);
+              if (!pMap || !pDef) continue;
 
-            const pw = pDef.dimensions.width;
-            const pd = pDef.dimensions.depth;
-            const ph = pDef.dimensions.height;
+              const pw = pDef.dimensions.width;
+              const pd = pDef.dimensions.depth;
+              const ph = pDef.dimensions.height;
 
-            const pConnectors = [
-              ...pMap.topStuds,
-              ...pMap.bottomSockets,
-              ...(pMap.sideConnectors || []),
-              ...(pMap.axleMounts || []),
-              ...(pMap.hingeMounts || []),
-              ...(pMap.couplingPoints || [])
-            ];
+              const pConnectors = [
+                ...pMap.topStuds,
+                ...pMap.bottomSockets,
+                ...(pMap.sideConnectors || []),
+                ...(pMap.axleMounts || []),
+                ...(pMap.hingeMounts || []),
+                ...(pMap.couplingPoints || [])
+              ];
 
-            for (const pc of pConnectors) {
-              const pCol = p.mirrored ? (pw - 1 - pc.localGridPosition.column) : pc.localGridPosition.column;
-              const rotatedCell = rotateCell3D(pCol, pc.localGridPosition.row, pc.localGridPosition.level, pw, pd, ph, p.rotationX || 0, p.rotationY || 0, p.rotation || 0);
-              let pFacing = rotateVector3D(pc.facing, p.rotationX || 0, p.rotationY || 0, p.rotation || 0);
-              if (p.mirrored) pFacing[0] = -pFacing[0];
+              for (const pc of pConnectors) {
+                const pCol = p.mirrored ? (pw - 1 - pc.localGridPosition.column) : pc.localGridPosition.column;
+                const rotatedCell = rotateCell3D(pCol, pc.localGridPosition.row, pc.localGridPosition.level, pw, pd, ph, p.rotationX || 0, p.rotationY || 0, p.rotation || 0);
+                let pFacing = rotateVector3D(pc.facing, p.rotationX || 0, p.rotationY || 0, p.rotation || 0);
+                if (p.mirrored) pFacing[0] = -pFacing[0];
 
-              const dx = mc_world.cx - (p.x + rotatedCell.x);
-              const dy = mc_world.cy - (p.y + rotatedCell.y);
-              const dz = mc_world.cz - ((p.z || 0) + rotatedCell.z);
-              const d = Math.sqrt(dx*dx + dy*dy + dz*dz);
+                const dx = mc_world.cx - (p.x + rotatedCell.x);
+                const dy = mc_world.cy - (p.y + rotatedCell.y);
+                const dz = mc_world.cz - ((p.z || 0) + rotatedCell.z);
+                const d = Math.sqrt(dx*dx + dy*dy + dz*dz);
 
-              if (d < minDistance) {
-                minDistance = d;
-                bestPair = `${pc.id} ↔ ${mc.id}`;
-                const dot = mc_world.worldFacing[0] * pFacing[0] + mc_world.worldFacing[1] * pFacing[1] + mc_world.worldFacing[2] * pFacing[2];
-                bestOrient = dot < -0.9 ? 'Yes' : 'No';
+                if (d < minDistance) {
+                  minDistance = d;
+                  bestPair = `${pc.id} ↔ ${mc.id}`;
+                  const dot = mc_world.worldFacing[0] * pFacing[0] + mc_world.worldFacing[1] * pFacing[1] + mc_world.worldFacing[2] * pFacing[2];
+                  bestOrient = dot < -0.9 ? 'Yes' : 'No';
+                }
               }
             }
           }
+
+          if (minDistance < Infinity) {
+            connDistanceStr = `${minDistance.toFixed(2)} stud`;
+            selectedPairStr = bestPair;
+            orientMatchStr = bestOrient;
+          }
         }
 
-        if (minDistance < Infinity) {
-          connDistanceStr = `${minDistance.toFixed(2)} stud`;
-          selectedPairStr = bestPair;
-          orientMatchStr = bestOrient;
-        }
+        const tempAssembly: BlockInstance[] = [...blocks, { instanceId: (previewBlock as any).instanceId || 'preview-temp', ...previewBlock } as BlockInstance];
+        const integrityRes = validatePhysicalAssemblyIntegrity(tempAssembly);
+        const integrityStr = integrityRes.success ? 'SECURE' : `FAIL (${integrityRes.invalidBlocks.length} loose)`;
+
+        setTimeout(() => {
+          setDevPlacementInfo({
+            legacyPlacementResult: legacyResultStr,
+            connectorPlacementResult: connectorResultStr,
+            placementResultMismatch: mismatchBool,
+            selectedConnectorPair: selectedPairStr,
+            connectorDistance: connDistanceStr,
+            connectorOrientationMatch: orientMatchStr,
+            connectorDrivenPlacementIntegrity: integrityStr
+          });
+        }, 0);
       }
 
-      const tempAssembly: BlockInstance[] = [...blocks, { instanceId: (previewBlock as any).instanceId || 'preview-temp', ...previewBlock } as BlockInstance];
-      const integrityRes = validatePhysicalAssemblyIntegrity(tempAssembly);
-      const integrityStr = integrityRes.success ? 'SECURE' : `FAIL (${integrityRes.invalidBlocks.length} loose)`;
-
-      setTimeout(() => {
-        setDevPlacementInfo({
-          legacyPlacementResult: legacyResultStr,
-          connectorPlacementResult: connectorResultStr,
-          placementResultMismatch: mismatchBool,
-          selectedConnectorPair: selectedPairStr,
-          connectorDistance: connDistanceStr,
-          connectorOrientationMatch: orientMatchStr,
-          connectorDrivenPlacementIntegrity: integrityStr
-        });
-      }, 0);
       const statusColorHex = isValid ? 0x22c55e : 0xf43f5e; // green vs coral/rose
 
       const ghostGroup = new THREE.Group();

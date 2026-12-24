@@ -1117,32 +1117,22 @@ export function resolveConnectorDrivenPlacement({
       const horizontal = Math.hypot(dx, dy);
       if (horizontal > maxHorizontalSnap) continue;
 
-      const isValid = isPlacementValid3D(
-        '', movingDefId,
-        snapPos.x, snapPos.y, snapPos.z,
-        rz_m, nearbyPlacedPieces,
-        rx_m, ry_m,
-        gridWidth, gridDepth
-      );
-
-      if (isValid) {
-        candidates.push({
-          snappedTransform: {
-            x: snapPos.x,
-            y: snapPos.y,
-            z: snapPos.z,
-            rotation: rz_m,
-            rotationX: rx_m,
-            rotationY: ry_m
-          },
-          parentPieceInstanceId: 'board',
-          parentConnectorId: bc.id,
-          childConnectorId: mc.id,
-          distance: dist,
-          horizontal,
-          reason: "BOARD_CONNECTION"
-        });
-      }
+      candidates.push({
+        snappedTransform: {
+          x: snapPos.x,
+          y: snapPos.y,
+          z: snapPos.z,
+          rotation: rz_m,
+          rotationX: rx_m,
+          rotationY: ry_m
+        },
+        parentPieceInstanceId: 'board',
+        parentConnectorId: bc.id,
+        childConnectorId: mc.id,
+        distance: dist,
+        horizontal,
+        reason: "BOARD_CONNECTION"
+      });
     }
   }
 
@@ -1173,48 +1163,49 @@ export function resolveConnectorDrivenPlacement({
       const horizontal = Math.hypot(dx, dy);
       if (horizontal > maxHorizontalSnap) continue;
 
-      const isValid = isPlacementValid3D(
-        '', movingDefId,
-        snapPos.x, snapPos.y, snapPos.z,
-        rz_m, nearbyPlacedPieces,
-        rx_m, ry_m,
-        gridWidth, gridDepth
-      );
-
-      if (isValid) {
-        candidates.push({
-          snappedTransform: {
-            x: snapPos.x,
-            y: snapPos.y,
-            z: snapPos.z,
-            rotation: rz_m,
-            rotationX: rx_m,
-            rotationY: ry_m
-          },
-          parentPieceInstanceId: pcw.pieceInstanceId,
-          parentConnectorId: pcw.connector.id,
-          childConnectorId: mc.id,
-          distance: dist,
-          horizontal,
-          reason: "PIECE_CONNECTION"
-        });
-      }
+      candidates.push({
+        snappedTransform: {
+          x: snapPos.x,
+          y: snapPos.y,
+          z: snapPos.z,
+          rotation: rz_m,
+          rotationX: rx_m,
+          rotationY: ry_m
+        },
+        parentPieceInstanceId: pcw.pieceInstanceId,
+        parentConnectorId: pcw.connector.id,
+        childConnectorId: mc.id,
+        distance: dist,
+        horizontal,
+        reason: "PIECE_CONNECTION"
+      });
     }
   }
 
-  if (candidates.length > 0) {
-    // Un conector de otra pieza gana a la mesa solo si está prácticamente donde el niño
-    // apunta. Las piezas que no encajan en la mesa (ruedas) conservan el imán largo.
-    const nearestBoard = candidates.reduce(
-      (min, c) => (c.reason === "BOARD_CONNECTION" ? Math.min(min, c.horizontal) : min), Infinity
-    );
-    const isPreferred = (c: { reason: string; horizontal: number }) =>
-      c.reason === "PIECE_CONNECTION" && c.horizontal <= nearestBoard + 1;
-    candidates.sort((a, b) =>
-      Number(isPreferred(b)) - Number(isPreferred(a)) || a.distance - b.distance
-    );
-    const best = candidates[0];
+  // Comprobar si un encaje cabe es lo más costoso: se ordena primero y se valida en ese
+  // orden, deteniéndose en el primero que sirve. El resultado es el mismo que validarlos todos.
+  const fits = (c: { snappedTransform: PieceTransform }) => isPlacementValid3D(
+    '', movingDefId,
+    c.snappedTransform.x, c.snappedTransform.y, c.snappedTransform.z,
+    rz_m, nearbyPlacedPieces,
+    rx_m, ry_m,
+    gridWidth, gridDepth
+  );
 
+  // Un conector de otra pieza gana a la mesa solo si está prácticamente donde el niño
+  // apunta. Las piezas que no encajan en la mesa (ruedas) conservan el imán largo.
+  const nearestBoard = candidates
+    .filter(c => c.reason === "BOARD_CONNECTION")
+    .sort((a, b) => a.horizontal - b.horizontal)
+    .find(fits)?.horizontal ?? Infinity;
+  const isPreferred = (c: { reason: string; horizontal: number }) =>
+    c.reason === "PIECE_CONNECTION" && c.horizontal <= nearestBoard + 1;
+  candidates.sort((a, b) =>
+    Number(isPreferred(b)) - Number(isPreferred(a)) || a.distance - b.distance
+  );
+  const best = candidates.find(fits);
+
+  if (best) {
     if (best.distance < 8.0) {
       return {
         valid: true,

@@ -203,11 +203,29 @@ export function rotateCell(
 /**
  * Generates the full PlacementProfile for a block type under a given rotation.
  */
+const placementProfiles = new Map<string, PlacementProfile>();
+
+/** El perfil depende solo de la pieza y su giro: se calcula una vez y se comparte (no modificar). */
 export function getPlacementProfile(
   defId: string,
   rotation: number,
   rotationX = 0,
   rotationY = 0
+): PlacementProfile {
+  const key = `${defId}|${rotation}|${rotationX}|${rotationY}`;
+  let profile = placementProfiles.get(key);
+  if (!profile) {
+    profile = buildPlacementProfile(defId, rotation, rotationX, rotationY);
+    placementProfiles.set(key, profile);
+  }
+  return profile;
+}
+
+function buildPlacementProfile(
+  defId: string,
+  rotation: number,
+  rotationX: number,
+  rotationY: number
 ): PlacementProfile {
   const dims = getBlock3DDimensions(defId);
   const w = dims.w;
