@@ -224,4 +224,4 @@ Encontrado por el director al jugar en la web publicada: la copa quedaba corrida
 
 **Pruebas:** 812, todas pasan. 2 nuevas y ninguna anterior modificada.
 
-**Sin verificar:** una tableta real y la descarga con una conexión lenta. No está publicado en la web.
+**Sin verificar:** una tableta real y la descarga con una conexión lenta.
