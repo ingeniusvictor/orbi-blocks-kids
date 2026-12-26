@@ -56,3 +56,4 @@
 | 52 | Los héroes enseñan solo si el niño los toca: tres ventanas, sin preguntas ni premio | Aprender es una invitación, como las ideas de cada mundo | Pruebas con niños |
 | 53 | Con una pieza en la mano, tocar al héroe construye y no abre la ventana | Construir va primero | No aplica |
 | 54 | La voz de prueba es la del aparato y solo si funciona sin internet | Nada de lo que se dice sale del aparato. Suena distinto en cada uno | Se graben las voces |
+| 55 | El vuelo de llegada se ve una vez por mundo y sesión; después, el saludo corto | El director pidió mostrar lo grande que es cada mundo. Repetirlo siempre haría esperar | Pruebas con niños |

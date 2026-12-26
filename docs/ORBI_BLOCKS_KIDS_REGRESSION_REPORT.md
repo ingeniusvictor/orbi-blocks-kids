@@ -239,3 +239,13 @@ Encontrado por el director al jugar en la web publicada: la copa quedaba corrida
 **Pruebas:** 820, todas pasan. 8 nuevas y ninguna anterior modificada.
 
 **Sin verificar:** cómo suena la voz al oído, qué voz trae una tableta real y si un niño de 4 años lo entiende.
+
+## Llegar volando
+
+**HECHO VERIFICADO** en Chrome con la compilación de producción y cero errores de consola, a 1024x768 y 390x844: el vuelo muestra Block City y FOTON enteros, saluda el héroe y termina en la vista de construir. Dura 5,5 s; un toque lo salta y no coloca nada.
+
+**Fluidez** (Intel UHD, 1280x800, una medición): 60 fps en Block City y 56 en FOTON durante el vuelo.
+
+**Pruebas:** 831, todas pasan. 11 nuevas, una por mundo: el vuelo empieza viendo el mundo, no atraviesa edificios ni héroes y termina donde debe. Ninguna anterior modificada.
+
+**Sin verificar:** una tableta real. No está publicado en la web.

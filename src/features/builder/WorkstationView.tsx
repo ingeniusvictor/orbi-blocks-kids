@@ -890,6 +890,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   // El héroe cuenta su energía. Construir va primero: no se abre con una pieza en la mano
   const lesson = getLesson(portal?.id);
   const [talking, setTalking] = useState(false);
+  const [arriving, setArriving] = useState(false);
   useEffect(() => setTalking(false), [scenarioId]);
   const HeroIcon = portal ? WORLD_ICONS[portal.id] : null;
   const playing = driving || walking;
@@ -3755,7 +3756,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
             )}
           </div>
 
-          <div className={`w-full h-full min-h-0 overflow-hidden relative bg-slate-300 flex-1 ${isLittle ? '' : 'rounded-2xl md:rounded-3xl shadow-2xl border-4 border-gray-300'}`}>
+          <div className={`w-full h-full min-h-0 overflow-hidden relative bg-slate-300 flex-1 orbi-stage ${arriving ? 'orbi-arriving' : ''} ${isLittle ? '' : 'rounded-2xl md:rounded-3xl shadow-2xl border-4 border-gray-300'}`}>
             <BuilderCanvas3D
               blocks={isDevModeActive ? CALIBRATION_BLOCKS : blocks}
               selectedBlockId={isDevModeActive ? null : selectedBlockId}
@@ -3804,6 +3805,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
               onTapPlace={isLittle ? handleLittleTapPlace : undefined}
               onTouchHero={canTalk ? handleTalk : undefined}
               talking={talking}
+              onArriving={setArriving}
             />
 
             {canTalk && !talking && portal && HeroIcon && (

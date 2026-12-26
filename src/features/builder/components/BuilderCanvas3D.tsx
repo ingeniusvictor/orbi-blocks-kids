@@ -66,7 +66,7 @@ import { quantizePlacementCoordinate, getFractionalAnchor } from '../engine/coor
 import { fitOnTrunk } from '../engine/trunkFit';
 import { getHeart, isWholeWorld } from '../../wholeWorld/wholeWorld';
 import { createTouchGround, WholeFloor } from '../../wholeWorld/WholeFloor';
-import { ARRIVAL_MS, getArrivalView, getTalkView, WholeLandscape } from '../../wholeWorld/WholeLandscape';
+import { ARRIVAL_MS, CameraView, createFlight, FLIGHT_MS, getArrivalView, getTalkView, WholeLandscape } from '../../wholeWorld/WholeLandscape';
 import { getWorldFloor } from '../../wholeWorld/worldFloor';
 
 export const OrbiConnectorSpec = CentralSpec;
@@ -2945,6 +2945,8 @@ export function isCameraStateValid(
 // el plano lejano debe quedar siempre detrás de ella.
 const CAMERA_NEAR = 0.3;
 const CAMERA_FAR = 1000;
+/** Mundos a los que ya se llegó volando desde que se abrió el juego. */
+const WORLDS_SEEN = new Set<string>();
 
 export function getWorldCameraPreset(
   worldId: string,
@@ -3231,6 +3233,8 @@ interface BuilderCanvas3DProps {
   onTapPlace?: (x: number, y: number) => void;
   /** Se tocó al héroe del mundo sin tener una pieza en la mano. */
   onTouchHero?: () => void;
+  /** Avisa mientras se llega al mundo, para despejar la pantalla. */
+  onArriving?: (arriving: boolean) => void;
   /** El héroe está hablando: la cámara lo mira y después vuelve a donde estaba. */
   talking?: boolean;
 }
@@ -3272,6 +3276,7 @@ export default function BuilderCanvas3D({
   simple = false,
   onTapPlace,
   onTouchHero,
+  onArriving,
   talking = false
 }: BuilderCanvas3DProps) {
   const hiddenWhilePlaying = playing ? { display: 'none' } : undefined;
@@ -3291,6 +3296,7 @@ export default function BuilderCanvas3D({
     setIsArriving(false);
     if (touched) onTouchHero?.();
   };
+  useEffect(() => onArriving?.(isArriving), [isArriving, onArriving]);
   const onTouchHeroRef = useRef(onTouchHero);
   useEffect(() => { onTouchHeroRef.current = onTouchHero; }, [onTouchHero]);
   const isHeroUnder = ({ clientX, clientY }: { clientX: number; clientY: number }): boolean => {
@@ -3413,6 +3419,10 @@ export default function BuilderCanvas3D({
     duration: number;
     active: boolean;
     token: number;
+    /** Recorrido propio, de 0 a 1. Sin él se va en línea recta. */
+    flight?: (progress: number) => CameraView;
+    /** Cuadros que faltan para empezar: el primero de un mundo tarda y se comería el comienzo. */
+    waitFrames?: number;
   } | null>(null);
   const cameraTransitionTokenRef = useRef<number>(0);
 
@@ -3548,8 +3558,13 @@ export default function BuilderCanvas3D({
     // Al llegar a un mundo entero se ve primero a su héroe y de ahí se baja a construir
     const arriving = reason !== 'center-button' && isWholeWorld(worldId) && !calmRef.current && landscapeWantedRef.current;
     setIsArriving(arriving);
+    const firstVisit = arriving && !WORLDS_SEEN.has(worldId);
+    const flight = firstVisit ? createFlight(worldId, camera.aspect, {
+      position: new THREE.Vector3(preset.position.x, preset.position.y, preset.position.z),
+      target: new THREE.Vector3(preset.target.x, preset.target.y, preset.target.z)
+    }) : undefined;
     if (arriving) {
-      const { position, target } = getArrivalView(worldId, camera.aspect);
+      const { position, target } = flight?.(0) ?? getArrivalView(worldId, camera.aspect);
       camera.position.copy(position);
       controls.target.copy(target);
     }
@@ -3591,9 +3606,11 @@ export default function BuilderCanvas3D({
         startTarget,
         endTarget,
         startTime: Date.now(),
-        duration: arriving ? ARRIVAL_MS : preset.transitionDurationMs || 500,
+        duration: flight ? FLIGHT_MS : arriving ? ARRIVAL_MS : preset.transitionDurationMs || 500,
         active: true,
-        token
+        token,
+        flight,
+        waitFrames: arriving ? 3 : 0
       };
 
       controls.minDistance = preset.minDistance || 3;
@@ -5157,16 +5174,29 @@ export default function BuilderCanvas3D({
 
       if (!playRig && cameraTransitionRef.current && cameraTransitionRef.current.active) {
         const trans = cameraTransitionRef.current;
+        if (trans.waitFrames) {
+          trans.waitFrames--;
+          if (trans.startTime > 0) trans.startTime = Date.now();
+        }
         const elapsed = Date.now() - trans.startTime;
         const t = Math.min(1, elapsed / trans.duration);
         const ease = t * t * (3 - 2 * t);
         
-        camera.position.lerpVectors(trans.startPos, trans.endPos, ease);
-        controls.target.lerpVectors(trans.startTarget, trans.endTarget, ease);
-        controls.update();
+        if (trans.flight && t < 1) {
+          // El vuelo va más lejos de lo que se permite alejarse al construir
+          const view = trans.flight(t);
+          camera.position.copy(view.position);
+          controls.target.copy(view.target);
+          camera.lookAt(view.target);
+        } else {
+          camera.position.lerpVectors(trans.startPos, trans.endPos, ease);
+          controls.target.lerpVectors(trans.startTarget, trans.endTarget, ease);
+          controls.update();
+        }
 
         if (t >= 1) {
           trans.active = false;
+          if (trans.flight) WORLDS_SEEN.add(activeScenarioRef.current.id);
           setIsArriving(false);
           setCameraParityDiagnostics({
             cameraParity: "PASS",
@@ -5217,7 +5247,9 @@ export default function BuilderCanvas3D({
         renderer.shadowMap.needsUpdate = true;
         shadowsStaleRef.current = false;
       }
-      landscapeRef.current?.update(elapsed, camera, calmRef.current, controls.target);
+      landscapeRef.current?.update(
+        elapsed, camera, calmRef.current, controls.target, !!cameraTransitionRef.current?.active && !!cameraTransitionRef.current.flight
+      );
       camera.updateMatrixWorld();
       toyRoomRef.current?.follow(camera);
       renderer.render(scene, camera);
@@ -8526,7 +8558,7 @@ export default function BuilderCanvas3D({
       {/* Volver a encuadrar lo construido */}
       <button
         onClick={handleRecenterCamera}
-        style={hiddenWhilePlaying}
+        style={isArriving ? { display: 'none' } : hiddenWhilePlaying}
         aria-label={simple ? 'Ver mi construcción' : undefined}
         className={simple
           ? 'absolute top-20 right-3 z-20 size-14 rounded-full bg-white/95 border-4 border-white shadow-xl text-2xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer select-none'

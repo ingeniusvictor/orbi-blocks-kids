@@ -15,7 +15,7 @@ import { STEP_HEIGHT } from '../features/explorer/walkSimulation';
 import { getLittleFocusBox } from '../features/littleBuilder/littleFraming';
 import { PORTAL_WORLDS } from '../features/multiverse/worlds';
 import { moveToGround } from '../features/wholeWorld/moveToGround';
-import { findPlots, getArrivalView, getStage, WholeLandscape } from '../features/wholeWorld/WholeLandscape';
+import { createFlight, findPlots, getArrivalView, getStage, WholeLandscape } from '../features/wholeWorld/WholeLandscape';
 import { createTouchGround, WholeFloor } from '../features/wholeWorld/WholeFloor';
 import { getHeart, isWholeWorld, WORLD_COLUMNS, WORLD_ROWS } from '../features/wholeWorld/wholeWorld';
 import { getWorldFloor, isSmoothCell } from '../features/wholeWorld/worldFloor';
@@ -223,6 +223,34 @@ describe('Mirar un mundo tan grande', () => {
     const view = box([piece(2, 2), piece(90, 70)]);
     expect(view.containsPoint(new THREE.Vector3(91 - WORLD_COLUMNS / 2, 0, 71 - WORLD_ROWS / 2))).toBe(true);
     expect(view.max.x - view.min.x).toBeLessThan(30);
+  });
+
+  it.each(WORLDS)('%s: se llega volando, se ve el mundo entero y se termina donde se construye', id => {
+    const end = { position: new THREE.Vector3(1, 14, 13), target: new THREE.Vector3(1, 0, 2) };
+    for (const aspect of [0.72, 0.81, 1.6]) {
+      const flight = createFlight(id, aspect, end);
+      const camera = new THREE.PerspectiveCamera(45, aspect, 0.1, 1000);
+      const { position, target } = flight(0);
+      camera.position.copy(position);
+      camera.lookAt(target);
+      camera.updateMatrixWorld();
+      const inView = [-30, 0, 30].flatMap(x => [-28, 0, 28].map(z => new THREE.Vector3(x, 0, z).project(camera)))
+        .filter(p => Math.abs(p.x) < 1 && Math.abs(p.y) < 1).length;
+      expect(inView).toBeGreaterThanOrEqual(7);
+      expect(flight(1).position.distanceTo(end.position)).toBeLessThan(1e-6);
+      expect(flight(1).target.distanceTo(end.target)).toBeLessThan(1e-6);
+
+      const { hero } = getStage(id);
+      const body = new THREE.Box3(new THREE.Vector3(hero.x - 8, 0, hero.z - 4), new THREE.Vector3(hero.x + 8, 15, hero.z + 4));
+      const plots = findPlots(id).map(({ x, z }) => new THREE.Box3(new THREE.Vector3(x - 6.5, 0, z - 5), new THREE.Vector3(x + 6.5, 9, z + 5)));
+      let before = position;
+      for (let t = 0; t <= 1; t += 0.01) {
+        const now = flight(t).position;
+        expect([body, ...plots].some(box => box.containsPoint(now)), `${id} choca en ${t}`).toBe(false);
+        expect(now.distanceTo(before)).toBeLessThan(4);
+        before = now;
+      }
+    }
   });
 
   it('la sombra acompaña a quien mira', () => {

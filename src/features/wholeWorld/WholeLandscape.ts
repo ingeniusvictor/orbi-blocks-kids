@@ -36,7 +36,39 @@ export function getStage(worldId: string): { landmark: Spot; hero: Spot } {
   return { landmark: { x: -11, z }, hero: { x: 11, z } };
 }
 
+/** Volver a un mundo ya visto en esta sesión: solo el saludo del héroe. */
 export const ARRIVAL_MS = 2600;
+/** La primera vez se llega volando sobre todo el mundo. */
+export const FLIGHT_MS = 5500;
+
+export interface CameraView { position: THREE.Vector3; target: THREE.Vector3 }
+
+/**
+ * Vuelo de dron: desde muy alto se ve el mundo entero, se rodea bajando, se pasa frente al héroe
+ * y se termina justo en `end`, donde se construye. `progress` va de 0 a 1.
+ */
+export function createFlight(worldId: string, aspect: number, end: CameraView): (progress: number) => CameraView {
+  const { hero } = getStage(worldId);
+  // En vertical cabe menos a los lados: se mira desde más lejos
+  const away = THREE.MathUtils.clamp(1.25 / aspect, 1, 1.55);
+  const greeting = getArrivalView(worldId, aspect);
+  const path = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-46 * away, 44 * away, 58 * away), new THREE.Vector3(6, 36 * away, 60 * away),
+    new THREE.Vector3(40, 23, 28), new THREE.Vector3(hero.x + 7, 11, hero.z + 27), greeting.position.clone().setX(hero.x - 2), end.position.clone()
+  ], false, 'centripetal');
+  const gaze = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-4, 0, 2), new THREE.Vector3(0, 0, -2), new THREE.Vector3(2, 2, -8),
+    new THREE.Vector3(hero.x, 7, hero.z), new THREE.Vector3(hero.x - 1, 5.5, hero.z), end.target.clone()
+  ], false, 'centripetal');
+  return progress => {
+    const t = THREE.MathUtils.clamp(progress, 0, 1);
+    // Arranca suave y va frenando: sin tirones entre tramos, y con calma frente al héroe
+    const started = t < 0.15 ? t * t / 0.2775 : (t - 0.075) / 0.925;
+    const travelled = 1 - (1 - started) ** 1.5;
+    const along = path.getUtoTmapping(travelled, 0);
+    return { position: path.getPoint(along), target: gaze.getPoint(along) };
+  };
+}
 
 /** Desde dónde se ve al héroe entero al llegar. En vertical cabe menos a los lados: solo él. */
 export function getArrivalView(worldId: string, aspect: number): { position: THREE.Vector3; target: THREE.Vector3 } {
@@ -146,8 +178,8 @@ export class WholeLandscape {
     });
   }
 
-  /** `target`: lo que se está mirando. Solo se aparta lo que queda delante de eso. */
-  update(elapsed: number, camera: THREE.Camera, calm: boolean, target: THREE.Vector3): void {
+  /** `target`: lo que se está mirando. Solo se aparta lo que queda delante de eso, y nada mientras se llega volando. */
+  update(elapsed: number, camera: THREE.Camera, calm: boolean, target: THREE.Vector3, flying = false): void {
     if (!calm) this.seconds += elapsed;
     this.bricks.animate(this.seconds);
     this.hero.update(elapsed, this.seconds, calm);
@@ -161,7 +193,7 @@ export class WholeLandscape {
       const inWay = along > -plot.halfX && along < reach - plot.halfZ && aside < plot.halfX + 2 + along * 0.45;
       // Desde muy arriba se mira por encima de todo
       const over = y * (1 - along / reach) > TALLEST;
-      const wanted = plot.built || (inWay && !over) ? 0 : 1;
+      const wanted = plot.built || (inWay && !over && !flying) ? 0 : 1;
       plot.shown = calm || !this.settled ? wanted : THREE.MathUtils.damp(plot.shown, wanted, 7, elapsed);
       plot.group.visible = plot.shown > 0.02;
       plot.group.scale.setScalar(Math.max(0.001, plot.shown));

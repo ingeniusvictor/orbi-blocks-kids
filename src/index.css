@@ -88,3 +88,7 @@ html, body, #root {
 @media (prefers-reduced-motion: reduce) {
   .orbi-talk, .orbi-energy-flow, .orbi-sun-rays, .orbi-lamp-glow, .orbi-speaking { animation: none; }
 }
+
+/* Al llegar a un mundo solo se ve el mundo; los botones vuelven al terminar o con un toque */
+.orbi-stage > :not(:first-child) { transition: opacity 0.35s; }
+.orbi-arriving > :not(:first-child) { opacity: 0; pointer-events: none; }

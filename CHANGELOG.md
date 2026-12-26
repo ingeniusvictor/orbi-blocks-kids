@@ -1,6 +1,13 @@
 # Cambios
 
-Todo lo de abajo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 26-12-2026. `main` no lo incluye.
+La [web pública](https://orbi-blocks-kids.vercel.app) incluye desde el 26-12-2026 todo lo que no diga «sin publicar». `main` no incluye nada de esto.
+
+## Llegar volando, 26-12-2026 (sin publicar)
+
+### Cambiado
+- **La primera vez que se llega a un mundo, un vuelo de dron lo muestra entero**, baja rodeándolo, pasa frente a su héroe y termina donde se construye. Dura 5,5 segundos y un toque lo salta.
+- Al volver a ese mundo en la misma sesión se ve solo el saludo corto del héroe. Con movimiento reducido no hay vuelo.
+- Los botones se esconden mientras se llega.
 
 ## FOTON enseña su energía, 26-12-2026
 
