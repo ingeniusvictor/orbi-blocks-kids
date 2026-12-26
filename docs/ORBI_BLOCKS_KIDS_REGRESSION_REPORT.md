@@ -169,3 +169,13 @@ La chispa no cambia la fluidez, pero 600 piezas siguen siendo demasiadas para es
 - `main` no compila en Vercel: `eslint-plugin-react` no admite ESLint 10. Las ramas nuevas ya no lo usan.
 
 **Sin verificar:** tableta real, Safari y Firefox.
+
+## Árboles derechos
+
+Encontrado por el director al jugar en la web publicada: la copa quedaba corrida respecto a su columna.
+
+**HECHO VERIFICADO** en Chrome con toques, a 1024x768 y 390x844, sobre una mesa igual a la suya: la copa queda centrada al tocar y al arrastrar, admite otra copa encima, y se conserva al deshacer, guardar y volver a abrir. Cero errores de consola. [Captura](evidencia/arboles-centrados.jpg).
+
+**Pruebas:** 757, 20 nuevas y ninguna anterior modificada. La prueba lenta de siempre superó su límite de 5 s en la ejecución en paralelo; repetida sola, pasó.
+
+**Límites:** pegada al borde de la mesa, la copa no se centra, porque saldría de ella. La otra copa del catálogo completo (`NATURE-02`) se centra en un botón, así que sobre una base de 2x2 queda corrida; no se ha cambiado.

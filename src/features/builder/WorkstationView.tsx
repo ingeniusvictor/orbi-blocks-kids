@@ -45,6 +45,7 @@ import {
 } from '../../components/OrbiKidsComponents';
 import { BLOCKS, getBlockDefinitionById } from '../../data/blockCatalog';
 import { quantizePlacementCoordinate, getFractionalAnchor, getPlacementStrategyForBlock } from './engine/coordinatePolicy';
+import { fitOnTrunk, stepOnGrid } from './engine/trunkFit';
 import { getTubularConnections } from './utils/tubular';
 import { resolveBuildSurface, validateAllPlacedPiecesAgainstSurface } from './utils/buildSurface';
 import { resolveWorldProfile } from './worlds/energyWorlds/energyWorldRegistry';
@@ -1807,8 +1808,9 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
       const dims = getBlock3DDimensions(previewBlock.blockDefinitionId);
       const { rw, rd } = getRotated3DDimensions(dims.w, dims.d, dims.h, previewBlock.rotation, rx, ry);
 
-      let nextX = previewBlock.x + dx;
-      let nextY = previewBlock.y + dy;
+      const isMoving = dx !== 0 || dy !== 0;
+      let nextX = stepOnGrid(previewBlock.blockDefinitionId, previewBlock.x, dx, isMoving);
+      let nextY = stepOnGrid(previewBlock.blockDefinitionId, previewBlock.y, dy, isMoving);
       
       // Clamp to board limits
       nextX = Math.max(0, Math.min(nextX, cols - rw));
@@ -1821,11 +1823,13 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
         nextZ = calculateSupportHeight('', previewBlock.blockDefinitionId, nextX, nextY, previewBlock.rotation, blocks, rx, ry, cols, rws);
       }
 
+      const trunk = manualZ ? null : fitOnTrunk({
+        definitionId: previewBlock.blockDefinitionId, x: nextX, y: nextY, rotation: previewBlock.rotation, rotationX: rx, rotationY: ry,
+        blocks, columns: cols, rows: rws, worldId: scenarioId
+      });
       setPreviewBlock({
         ...previewBlock,
-        x: nextX,
-        y: nextY,
-        z: nextZ
+        ...(trunk ?? { x: nextX, y: nextY, z: nextZ })
       });
       return;
     }
@@ -2111,10 +2115,10 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     const { rw, rd } = getRotated3DDimensions(dims.w, dims.d, dims.h, target.rotation, rx, ry);
 
     // Shift duplication coordinate, clamp to board boundaries
-    let newX = target.x + 1;
-    let newY = target.y + 1;
-    if (newX + rw > cols) newX = target.x - 1;
-    if (newY + rd > rws) newY = target.y - 1;
+    let newX = stepOnGrid(target.blockDefinitionId, target.x, 1);
+    let newY = stepOnGrid(target.blockDefinitionId, target.y, 1);
+    if (newX + rw > cols) newX = stepOnGrid(target.blockDefinitionId, target.x, -1);
+    if (newY + rd > rws) newY = stepOnGrid(target.blockDefinitionId, target.y, -1);
 
     newX = Math.max(0, Math.min(newX, cols - rw));
     newY = Math.max(0, Math.min(newY, rws - rd));

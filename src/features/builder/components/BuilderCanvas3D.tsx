@@ -63,6 +63,7 @@ import { resolveWorldProfile } from '../worlds/energyWorlds/energyWorldRegistry'
 import { CITY_DISTRICTS, globalCellToChunk, globalGridToWorld, CityDistrictDefinition } from '../worlds/blockCity/blockCityRegistry';
 import { CityChunkManager } from '../worlds/blockCity/CityChunkManager';
 import { quantizePlacementCoordinate, getFractionalAnchor } from '../engine/coordinatePolicy';
+import { fitOnTrunk } from '../engine/trunkFit';
 
 export const OrbiConnectorSpec = CentralSpec;
 
@@ -4434,7 +4435,10 @@ export default function BuilderCanvas3D({
           }
         }
 
-        return { x: clampedGX, y: clampedGY, z: calculatedZ };
+        return fitOnTrunk({
+          definitionId: targetDefId, x: clampedGX, y: clampedGY, rotation: targetRotation, rotationX: rx, rotationY: ry,
+          blocks: blocksRef.current, columns: tableWidth, rows: tableDepth, worldId: activeScenarioRef.current.id
+        }) ?? { x: clampedGX, y: clampedGY, z: calculatedZ };
       }
       return null;
     };
@@ -4946,7 +4950,15 @@ export default function BuilderCanvas3D({
           activeScenarioRef.current.id
         );
 
-        if (!isValidDrag) {
+        const trunk = fitOnTrunk({
+          definitionId: blockObj.blockDefinitionId, instanceId: blockObj.instanceId, x: clampedGX, y: clampedGY,
+          rotation: blockObj.rotation, rotationX: rx, rotationY: ry,
+          blocks: blocksRef.current, columns: tableWidth, rows: tableDepth, worldId: activeScenarioRef.current.id
+        });
+
+        if (trunk) {
+          ({ x: targetGX, y: targetGY, z: targetZ } = trunk);
+        } else if (!isValidDrag) {
           targetGX = blockObj.x;
           targetGY = blockObj.y;
           targetZ = blockObj.z || 0;

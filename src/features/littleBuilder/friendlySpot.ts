@@ -8,6 +8,7 @@ import {
   calculateSupportHeight, getPlacementProfile, isPlacementValid3D, isSupported3D
 } from '../builder/engine/builderEngine3D';
 import { validatePhysicalConnection } from '../builder/engine/physicalValidator';
+import { fitOnTrunk } from '../builder/engine/trunkFit';
 
 export interface FriendlySpotRequest {
   definitionId: string;
@@ -54,6 +55,8 @@ export function findFriendlySpot(request: FriendlySpotRequest): { x: number; y: 
   cells.sort((a, b) => a.distance - b.distance);
 
   for (const { x, y } of cells) {
+    const trunk = fitOnTrunk({ definitionId, x, y, rotation, blocks, columns, rows, worldId });
+    if (trunk && connects({ ...request, x: trunk.x, y: trunk.y }, trunk.z)) return trunk;
     const z = calculateSupportHeight('', definitionId, x, y, rotation, blocks, 0, 0, columns, rows);
     if (isPlacementValid3D('', definitionId, x, y, z, rotation, blocks, 0, 0, columns, rows, worldId)
       && isSupported3D('', definitionId, x, y, z, rotation, blocks)

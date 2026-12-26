@@ -7,6 +7,7 @@
  */
 
 import { BlockInstance } from '../../types';
+import { fitOnTrunk } from '../builder/engine/trunkFit';
 import { getPlacementProfile } from '../builder/engine/builderEngine3D';
 import { findVehicles, getConnectedGroups } from '../livingBuilds/vehicleAssembly';
 
@@ -175,6 +176,12 @@ export const MISSIONS: readonly Mission[] = [
 ];
 
 export const getMission = (id: string | undefined): Mission | undefined => MISSIONS.find(mission => mission.id === id);
+
+/** El dibujo de la idea, con las copas centradas en su tronco como quedan al ponerlas en el taller. */
+export const getMissionPicture = ({ example }: Mission): BlockInstance[] => example.reduce<BlockInstance[]>((placed, block) => [
+  ...placed,
+  { ...block, ...fitOnTrunk({ definitionId: block.blockDefinitionId, x: block.x, y: block.y, rotation: block.rotation, blocks: placed, columns: 32, rows: 24 }) }
+], []);
 
 export const getMissionProgress = (mission: Mission, blocks: BlockInstance[]): number =>
   blocks.length === 0 ? 0 : Math.min(mission.goal, mission.count(blocks));

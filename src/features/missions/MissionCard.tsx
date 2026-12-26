@@ -5,14 +5,14 @@
  * La idea del mundo: un dibujo y un punto por cada paso. Se entiende sin leer y no tapa la mesa.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Star, X } from 'lucide-react';
 import { BuildThumbnail } from '../../components/BuildThumbnail';
 import { Party } from '../../components/Party';
 import { soundManager } from '../../shared/audio/SoundManager';
 import { BlockInstance } from '../../types';
 import { lightWorld } from './missionProgress';
-import { getMissionProgress, Mission } from './missions';
+import { getMissionPicture, getMissionProgress, Mission } from './missions';
 
 interface MissionCardProps {
   mission: Mission;
@@ -23,6 +23,7 @@ interface MissionCardProps {
 export function MissionCard({ mission, blocks, className = '' }: MissionCardProps) {
   const [open, setOpen] = useState(false);
   const [party, setParty] = useState(false);
+  const picture = useMemo(() => getMissionPicture(mission), [mission]);
   const progress = getMissionProgress(mission, blocks);
   const done = progress >= mission.goal;
   const before = useRef({ pieces: blocks.length, done });
@@ -56,13 +57,13 @@ export function MissionCard({ mission, blocks, className = '' }: MissionCardProp
         onClick={() => { soundManager.playPick(); setOpen(!open); }}
         className={`${className} z-20 w-24 p-1.5 rounded-2xl border-4 shadow-xl flex flex-col gap-1 cursor-pointer active:scale-95 transition-transform ${done ? 'bg-amber-100 border-amber-400' : 'bg-white border-white'}`}
       >
-        <BuildThumbnail blocks={mission.example} backgroundColor="#eaf6ff" />
+        <BuildThumbnail blocks={picture} backgroundColor="#eaf6ff" />
         {done ? <Star size={18} fill="#FFC21A" className="self-center text-amber-600" aria-hidden /> : dots}
       </button>
 
       {open && (
         <div role="dialog" aria-label={mission.title} className="absolute top-3 inset-x-0 z-30 mx-auto w-72 max-w-[calc(100%-1.5rem)] p-3 rounded-3xl bg-white border-4 border-amber-300 shadow-2xl flex flex-col gap-2">
-          <BuildThumbnail blocks={mission.example} backgroundColor="#eaf6ff" />
+          <BuildThumbnail blocks={picture} backgroundColor="#eaf6ff" />
           <p className="text-center font-display font-black text-lg leading-tight text-indigo-950">{mission.title}</p>
           {dots}
           <button

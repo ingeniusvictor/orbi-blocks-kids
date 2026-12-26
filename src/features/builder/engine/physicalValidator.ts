@@ -6,6 +6,7 @@
 import { BlockInstance, OrbiConnectorMap, OrbiConnectorPoint } from '../../../types';
 import { getBlockDefinitionById } from '../../../data/blockCatalog';
 import { rotateCell3D, getBlock3DDimensions, getRotated3DDimensions, isPlacementValid3D, getPlacementProfile } from './builderEngine3D';
+import { CANOPY_ID } from './trunkFit';
 
 export interface ConnectionValidationResult {
   success: boolean;
@@ -380,6 +381,12 @@ export function getOrbiConnectorMapForBlock(blockDefId: string): OrbiConnectorMa
         bottomSockets.push(createCustomPoint(`socket_${x}_${y}`, 'socket', x, y, 0));
         topStuds.push(createCustomPoint(`stud_${x}_${y}`, 'stud', x, y, dims.h));
       }
+    }
+    if (blockDefId === CANOPY_ID) {
+      // En el medio encaja un tronco de 1x1, y arriba lo que se ponga sobre el árbol
+      const middle = { column: 0.5, row: 0.5 };
+      bottomSockets.push({ ...bottomSockets[0], id: 'socket_center', localGridPosition: { ...middle, level: 0 }, localOffset: [1, 1, 0] });
+      topStuds.push({ ...topStuds[0], id: 'stud_center', localGridPosition: { ...middle, level: dims.h }, localOffset: [1, 1, dims.h] });
     }
   }
 

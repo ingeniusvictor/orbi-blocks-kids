@@ -44,3 +44,4 @@
 | 40 | Antes de esconderla, el juego recorre el camino con el movimiento real de ENERGY | Calcular los pasos fallaba en el 8 % de las creaciones caóticas; una chispa inalcanzable sería injusta | No aplica |
 | 41 | Sin contador ni «faltan 3»; cada paseo la vuelve a esconder | Ninguna energía es escasa y nada debe empujar a completar | Nunca |
 | 42 | La mesa de siempre y Block City no tienen chispa | Cada energía vive en su mundo | El director lo cambia |
+| 43 | La copa del árbol se corre media casilla cuando se apoya en un solo tronco de 1x1 | En la cuadrícula sus centros nunca coinciden y el árbol se ve torcido. Las demás piezas no cambian | Se añade otra pieza que deba centrarse |

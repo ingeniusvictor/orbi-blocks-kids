@@ -1,5 +1,12 @@
 # Cambios
 
+## [Sin publicar] Árboles derechos, 25-12-2026
+
+### Corregido
+- **La copa del árbol se centra en su tronco.** Quedaba corrida media casilla, porque mide 2x2 y la columna 1x1. Vale al tocar, al arrastrar y con las flechas.
+- Sobre la mesa, una base ancha o dos columnas, la copa sigue en la cuadrícula. También si al centrarse chocara con otra pieza o saliera de la mesa.
+- Los árboles ya guardados se abren donde estaban. Se centran al volver a poner la copa.
+
 ## [Sin publicar] Chispas escondidas, 25-12-2026
 
 ### Añadido

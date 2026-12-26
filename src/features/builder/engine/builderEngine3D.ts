@@ -9,6 +9,7 @@ import { isBlockCityCellActiveViaChunk } from '../worlds/blockCity/blockCityRegi
 import { isEnergyWorld, isEnergyWorldCellActive } from '../worlds/energyWorlds/energyWorldRegistry';
 import { isHydroPilotCellActive } from '../worlds/energyWorlds/hydroPilotWorld';
 import { PieceTransform, resolveConnectorDrivenPlacement, computeCanonicalPieceOrigin } from './physicalValidator';
+import { fitOnTrunk, isCenteredCanopy, isOnTrunk, stepOnGrid } from './trunkFit';
 import { stepRotationAngle } from './rotationPolicy';
 import {
   convexPolygonsOverlap,
@@ -477,6 +478,7 @@ export function isSupported3D(
   rotationY = 0
 ): boolean {
   if (z === 0) return true; // Ground level is always supported
+  if (isOnTrunk(targetDefId, x, y, z, blocks, targetId)) return true;
 
   const profile = getPlacementProfile(targetDefId, rotation, rotationX, rotationY);
 
@@ -541,6 +543,8 @@ export function isSupported3D(
       const absZ = oz + c.z;
       allTopAttachCells.add(`${absX},${absY},${absZ}`);
     });
+    // Una copa centrada en su tronco sostiene lo de arriba en la misma casilla que el tronco
+    if (isCenteredCanopy(block)) allTopAttachCells.add(`${block.x + 0.5},${block.y + 0.5},${oz + oProfile.dimensions.h}`);
   }
 
   for (const cell of absSupportCells) {
@@ -688,8 +692,9 @@ export function moveBlock3D(
   const rd = profile.boundingExtents.max.y;
 
   // New candidate horizontal coordinates
-  let nx = Math.max(0, Math.min(block.x + dx, gridWidth - rw));
-  let ny = Math.max(0, Math.min(block.y + dy, gridDepth - rd));
+  const isMoving = dx !== 0 || dy !== 0;
+  let nx = Math.max(0, Math.min(stepOnGrid(block.blockDefinitionId, block.x, dx, isMoving), gridWidth - rw));
+  let ny = Math.max(0, Math.min(stepOnGrid(block.blockDefinitionId, block.y, dy, isMoving), gridDepth - rd));
 
   // Check if candidate position is valid under active cell mask
   if (worldId) {
@@ -780,6 +785,11 @@ export function moveBlock3D(
   }
 
   if (!manualVerticalOverride) {
+    const trunk = fitOnTrunk({
+      definitionId: block.blockDefinitionId, instanceId: block.instanceId, x: nx, y: ny, rotation: rz, rotationX: rx, rotationY: ry,
+      blocks, columns: gridWidth, rows: gridDepth, worldId
+    });
+    if (trunk) return { ...block, ...trunk, updatedAt: Date.now() };
     // Auto stack on top of whatever is underneath the new horizontal spot
     nz = calculateSupportHeight(block.instanceId, block.blockDefinitionId, nx, ny, rz, blocks, rx, ry, gridWidth, gridDepth);
   }
