@@ -1,5 +1,14 @@
 # Cambios
 
+## [Sin publicar] Cabina y puerta, 25-12-2026
+
+### Corregido
+- **La cabina se ve como una cabina:** cuerpo de 2x2, dos pisos, ventanas a los cuatro lados y techo con conectores. Antes se dibujaba como una puerta delgada. También cambia su dibujo en la bandeja.
+- **La «Puerta Arquitectónica 2x1x3» se apoya en la mesa** y ocupa sus tres pisos. Antes estaba registrada con uno y se dibujaba hundida.
+
+### Creaciones guardadas
+- Ninguna pieza se mueve ni se pierde. Una puerta antigua crece en su sitio si tiene espacio libre. Si ya había algo encima, conserva su medida anterior y la creación se ve como antes.
+
 ## [Sin publicar] Pasear con ENERGY, 25-12-2026
 
 ### Añadido

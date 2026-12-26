@@ -1020,12 +1020,12 @@ export const MOTION_BLOCKS: BlockDefinition[] = [
     allowedRotations: [0, 90, 180, 270],
     rendererKey: 'motion-06-train-cab-2x2',
     defaultColor: 'magne',
-    geometryTemplate: 'DoorFrameTemplate',
+    geometryTemplate: 'CabTemplate',
     dimensions: { width: 2, depth: 2, height: 2 },
     allowedRotationSteps: { x: [0], y: [0], z: [0, 90, 180, 270] },
-    placementProfileKey: 'door',
+    placementProfileKey: 'standard',
     connectionProfileKey: 'orbi_frame_connection',
-    thumbnailRendererKey: 'isometric_door',
+    thumbnailRendererKey: 'isometric_cab',
     defaultEnergyId: 'magne',
     complexityLevel: 2,
     tags: ['cabina', 'conductor', 'tren', 'ventana'],
@@ -1267,8 +1267,18 @@ BLOCKS.forEach(block => {
   }
 });
 
+/**
+ * Piezas que solo existen en creaciones antiguas: no aparecen en la bandeja.
+ * La puerta estuvo registrada con un piso de alto, aunque siempre se dibujó de tres. Donde ya
+ * había algo apoyado encima, conserva esa medida para que la creación no cambie.
+ */
+export const SHORT_DOOR_ID = 'HABITAT-01-H1';
+const RETIRED_BLOCKS: BlockDefinition[] = BLOCKS.filter(b => b.id === 'HABITAT-01').map(door => ({
+  ...door, id: SHORT_DOOR_ID, dimensions: { ...door.dimensions, height: 1 }
+}));
+
 export function getBlockDefinitionById(id: string): BlockDefinition {
-  return BLOCKS.find(b => b.id === id) || BLOCKS[0];
+  return BLOCKS.find(b => b.id === id) || RETIRED_BLOCKS.find(b => b.id === id) || BLOCKS[0];
 }
 
 // ==========================================
@@ -1317,6 +1327,7 @@ export class GeometryTemplateRegistryClass {
       { key: 'ArchTemplate', name: 'Arco de Puente', description: 'Pieza con apertura arqueada inferior para soporte o túneles.', hasStuds: true, requiresExtrusion: true },
       { key: 'WindowFrameTemplate', name: 'Marco de Ventana', description: 'Marco vertical con alféizar y cristal transparente integrado.', hasStuds: true, requiresExtrusion: true },
       { key: 'DoorFrameTemplate', name: 'Marco de Puerta', description: 'Marco de puerta con dintel, umbral y hoja empotrada.', hasStuds: true, requiresExtrusion: true },
+      { key: 'CabTemplate', name: 'Cabina', description: 'Cabina con ventanas a los cuatro lados y techo con conectores.', hasStuds: true, requiresExtrusion: true },
       { key: 'HingeTemplate', name: 'Bisagra Articulada', description: 'Mecanismo de bisagra pivotante para rotación angular de hojas.', hasStuds: true, requiresExtrusion: false },
       { key: 'TurntableTemplate', name: 'Plataforma Giratoria', description: 'Base con plato giratorio 360 grados.', hasStuds: true, requiresExtrusion: false },
       { key: 'DumperTemplate', name: 'Tolva Basculante', description: 'Caja basculante de camión de volteo con eje de inclinación.', hasStuds: false, requiresExtrusion: false },
@@ -1481,6 +1492,7 @@ export class ThumbnailRendererRegistryClass {
       { key: 'isometric_arch', name: 'Isometric Arch SVG', renderType: 'svg' },
       { key: 'isometric_window', name: 'Isometric Window SVG', renderType: 'svg' },
       { key: 'isometric_door', name: 'Isometric Door SVG', renderType: 'svg' },
+      { key: 'isometric_cab', name: 'Isometric Cab SVG', renderType: 'svg' },
       { key: 'isometric_hinge', name: 'Isometric Hinge SVG', renderType: 'svg' },
       { key: 'isometric_turntable', name: 'Isometric Turntable SVG', renderType: 'svg' },
       { key: 'isometric_tipper', name: 'Isometric Tipper SVG', renderType: 'svg' },

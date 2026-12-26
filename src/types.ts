@@ -31,6 +31,7 @@ export type GeometryTemplateKey =
   | 'ArchTemplate'
   | 'WindowFrameTemplate'
   | 'DoorFrameTemplate'
+  | 'CabTemplate'
   | 'FenceTemplate'
   | 'WheelTemplate'
   | 'AxleTemplate'

@@ -5,8 +5,8 @@
 
 import { BuildProject, BlockInstance } from '../../types';
 import { migrateColorId } from '../../data/energyColorCatalog';
-import { getBlockDefinitionById } from '../../data/blockCatalog';
-import { calculateSupportHeight, getPlacementProfile } from '../../features/builder/engine/builderEngine3D';
+import { getBlockDefinitionById, SHORT_DOOR_ID } from '../../data/blockCatalog';
+import { calculateSupportHeight, check3DCellOverlap, getPlacementProfile } from '../../features/builder/engine/builderEngine3D';
 import { resolveBuildSurface, worldToGrid } from '../../features/builder/utils/buildSurface';
 
 const DB_NAME = 'OrbiBlocksKidsDB';
@@ -93,8 +93,26 @@ function getNewHeight(block: BlockInstance): number {
   return profile.dimensions.h;
 }
 
-export function migrateProject(project: BuildProject): BuildProject {
-  if (!project) return project;
+/**
+ * La puerta `HABITAT-01` pasó de uno a tres pisos. Con sitio libre crece donde está; si otra
+ * pieza ocupa ese espacio, se queda con la medida antigua y la creación se ve igual que antes.
+ * No depende de `schemaVersion`: el taller no deja poner nada dentro de una puerta nueva.
+ */
+function keepShortDoors(project: BuildProject): BuildProject {
+  const profileOf = (b: BlockInstance) =>
+    getPlacementProfile(b.blockDefinitionId, b.rotation, b.rotationX || 0, b.rotationY || 0);
+  const isCrowded = (door: BlockInstance) => project.blocks.some(other =>
+    other.instanceId !== door.instanceId
+    && check3DCellOverlap(profileOf(door), door.x, door.y, door.z || 0, profileOf(other), other.x, other.y, other.z || 0)
+  );
+  const crowded = new Set(project.blocks.filter(b => b.blockDefinitionId === 'HABITAT-01' && isCrowded(b)));
+  if (crowded.size === 0) return project;
+  return { ...project, blocks: project.blocks.map(b => (crowded.has(b) ? { ...b, blockDefinitionId: SHORT_DOOR_ID } : b)) };
+}
+
+export function migrateProject(original: BuildProject): BuildProject {
+  if (!original) return original;
+  const project = keepShortDoors(original);
   let migrated = false;
 
   let tableProfile = project.tableProfile;

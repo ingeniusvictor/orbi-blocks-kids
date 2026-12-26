@@ -1517,24 +1517,41 @@ export function createPhysicalVisualMesh(
 
     // 5. Train Cab (motion-06-train-cab-2x2)
     else if (def.id === 'motion-06-train-cab-2x2') {
-      const cabShape = createRoundedRectPath(w, d, 0.2);
-      const innerCut = createRoundedRectPath(w - 0.32, d - 0.32, 0.15);
-      cabShape.holes.push(innerCut);
-
-      const cabGeom = new THREE.ExtrudeGeometry(cabShape, {
-        depth: h - 0.04,
-        bevelEnabled: true,
-        bevelThickness: 0.02,
-        bevelSize: 0.02,
-        bevelSegments: 2,
-        curveSegments: 12
-      });
-      cabGeom.rotateX(-Math.PI / 2);
-      cabGeom.center();
-      const cabMesh = new THREE.Mesh(cabGeom, material);
-      cabMesh.castShadow = true;
-      cabMesh.receiveShadow = true;
-      bodyGroup.add(cabMesh);
+      const slab = (height: number, bottom: number) => {
+        const geometry = new THREE.ExtrudeGeometry(createRoundedRectPath(w - 0.04, d - 0.04, 0.2), {
+          depth: height - 0.04, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 12
+        });
+        geometry.rotateX(-Math.PI / 2);
+        geometry.center();
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.y = -h / 2 + bottom + height / 2;
+        return mesh;
+      };
+      const part = (size: [number, number, number], at: [number, number, number], look: THREE.Material = material) => {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), look);
+        mesh.position.set(...at);
+        return mesh;
+      };
+      // Carrocería abajo, techo arriba y ventanas a los cuatro lados: se ve igual desde cualquier frente
+      const sill = 0.85;
+      const windowHeight = 0.85;
+      const middle = -h / 2 + sill + windowHeight / 2;
+      bodyGroup.add(slab(sill, 0), slab(h - sill - windowHeight, sill + windowHeight));
+      const glass = new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.4, roughness: 0.1, metalness: 0.8 });
+      const metal = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3, metalness: 0.4 });
+      for (const side of [-1, 1]) {
+        for (const end of [-1, 1]) {
+          bodyGroup.add(part([0.26, windowHeight + 0.04, 0.26], [side * (w / 2 - 0.15), middle, end * (d / 2 - 0.15)]));
+        }
+        bodyGroup.add(
+          part([0.05, windowHeight, d - 0.56], [side * (w / 2 - 0.12), middle, 0], glass),
+          part([w - 0.56, windowHeight, 0.05], [0, middle, side * (d / 2 - 0.12)], glass),
+          // Puerta a cada lado, con su manilla
+          part([1.1, 0.56, 0.04], [0, -h / 2 + 0.46, side * (d / 2 - 0.005)]),
+          part([0.26, 0.08, 0.05], [0.3, -h / 2 + 0.6, side * (d / 2 + 0.03)], metal)
+        );
+      }
+      bodyGroup.traverse(object => { object.castShadow = object.receiveShadow = true; });
 
       for (let sx = 0; sx < w; sx++) {
         for (let sz = 0; sz < d; sz++) {

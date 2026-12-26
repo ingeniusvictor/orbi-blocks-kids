@@ -119,6 +119,20 @@ El cálculo del personaje no aparece entre lo más costoso: el límite es la gr�
 
 **Pruebas:** 695, 23 nuevas y ninguna anterior modificada. En la ejecución completa, con batería y en paralelo, dos pruebas lentas anteriores superaron su límite de 5 s; repetidas solas, pasaron. Cero avisos en `npm audit`.
 
-**Defectos anteriores encontrados, sin corregir:** la «Puerta Arquitectónica 2x1x3» (`HABITAT-01`) mide 3 pisos, pero está registrada con 1 y se dibuja hundida en la mesa. La cabina del auto (`motion-06`) se dibuja como una puerta. Corregirlas cambia piezas de creaciones guardadas y necesita una migración.
+**Defectos anteriores encontrados** (corregidos después, ver «Cabina y puerta»): la «Puerta Arquitectónica 2x1x3» (`HABITAT-01`) mide 3 pisos, pero está registrada con 1 y se dibuja hundida en la mesa. La cabina del auto (`motion-06`) se dibuja como una puerta. Corregirlas cambia piezas de creaciones guardadas y necesita una migración.
 
 **Sin verificar:** una tableta real, Safari, Firefox, cómo suenan los pasos y que Máximo lo maneje sin ayuda.
+
+## Cabina y puerta
+
+**HECHO VERIFICADO** en Chrome, a 1024x640, 1024x768 y 1280x800, sin errores de consola:
+
+- El auto armado con toques en KINETRIX lleva su cabina con ventanas, completa la misión y se conduce. El tren también se ve entero. [Antes y después](evidencia/cabina-y-puerta.jpg).
+- La puerta `HABITAT-01` queda sobre la mesa, encaja bajo un techo puesto a tres pisos y ENERGY la cruza.
+- Al abrir un proyecto con dos puertas antiguas, la que tenía sitio creció y la que tenía una pieza encima conservó su medida. Todas las posiciones quedaron iguales.
+
+**Causa:** la cabina usaba la plantilla de la puerta, y su dibujo propio existía pero nunca se alcanzaba. La puerta declaraba una altura «custom» que el catálogo convertía en un piso.
+
+**Pruebas:** 706, 11 nuevas y ninguna anterior modificada. Cero avisos en `npm audit`.
+
+**Límites conocidos:** el cuerpo de los chasis se dibuja más bajo que su piso, así que queda una rendija bajo cualquier pieza que se les pone encima. Una puerta antigua que conserva su medida sigue viéndose hundida; se arregla borrándola y poniendo una nueva.

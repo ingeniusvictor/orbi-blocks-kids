@@ -38,3 +38,5 @@
 | 34 | ENERGY no puede caerse de la mesa ni perder | Es un paseo, no una prueba de habilidad | Nunca |
 | 35 | Apartar las piezas que lo tapan en vez de meter la cámara en la casa | Dentro de un cuarto pequeño la cámara quedaba dentro de las paredes | Pruebas con niños |
 | 36 | ENERGY lleva una sombra propia y simple | Rehacer la sombra de toda la creación en cada cuadro es lo más caro de dibujar | Mejore el sistema de sombras |
+| 37 | La puerta antigua con algo encima conserva su medida (`HABITAT-01-H1`, fuera de la bandeja) | Subir lo apoyado podía chocar con otras piezas; nada de lo guardado debe moverse | No aplica |
+| 38 | La cabina es igual por los cuatro lados | El niño no tiene que saber cuál es el frente para que su auto se vea bien | Pruebas con niños |

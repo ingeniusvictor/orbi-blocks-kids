@@ -615,7 +615,8 @@ export const UNIVERSAL_SUGGESTED_PACKS: OrbiSuggestedPack[] = [
 export function convertUniversalPieceToBlockDef(def: OrbiUniversalPieceDefinition): BlockDefinition {
   const width = def.footprint.columns;
   const depth = def.footprint.rows;
-  const hVal = def.heightProfile === 'half' ? 0.5 : def.heightProfile === 'double' ? 2 : 1;
+  // La puerta es la única con altura propia: se dibuja de tres pisos
+  const hVal = def.id === 'HABITAT-01' ? 3 : def.heightProfile === 'half' ? 0.5 : def.heightProfile === 'double' ? 2 : 1;
 
   let defaultColor = 'termo';
   if (def.family === 'mechanisms') defaultColor = 'kinetrix';

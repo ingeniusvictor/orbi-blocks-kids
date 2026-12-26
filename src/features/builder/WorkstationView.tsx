@@ -539,6 +539,12 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
       <path d={`M ${p(0, D, H)} L ${p(W, D, H)} L ${p(W, D, 0)} L ${p(0, D, 0)} Z`} fill={colorLeft} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
       {/* Right Face */}
       <path d={`M ${p(W, 0, H)} L ${p(W, D, H)} L ${p(W, D, 0)} L ${p(W, 0, 0)} Z`} fill={colorRight} stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />
+      {template === 'CabTemplate' && [
+        [[0.3, D], [W - 0.3, D]],
+        [[W, D - 0.3], [W, 0.3]]
+      ].map(([[ax, ay], [bx, by]]) => (
+        <path key={`${ax}-${ay}`} d={`M ${p(ax, ay, 1.7)} L ${p(bx, by, 1.7)} L ${p(bx, by, 0.85)} L ${p(ax, ay, 0.85)} Z`} fill="#E0F2FE" stroke="#1E293B" strokeWidth="1" strokeLinejoin="round" />
+      ))}
       {/* Un chasis se reconoce por sus ruedas, no por el nombre */}
       {blockId.includes('chassis') && [0.9, W - 0.9].map((gx) => {
         const hub = pObj(gx, D, 0.1);
