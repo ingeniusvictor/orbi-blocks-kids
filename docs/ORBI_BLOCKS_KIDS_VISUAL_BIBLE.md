@@ -40,3 +40,11 @@ Plástico brillante y mate, translúcido, caucho, cristal, agua, vegetal y energ
 ## Formas
 
 Radio de borde constante, conectores siempre visibles, ninguna arista viva, y partes móviles más oscuras que su soporte.
+
+## Mundos y multiverso (VALIDADO en el código)
+
+- Entre mundos hay espacio violeta con estrellas quietas. Dentro de cada mundo manda su cielo.
+- Todo el paisaje se arma con formas de maxi bloque y colores planos. Nada parpadea.
+- Cada mundo se reconoce por una silueta: sol, represa, molinos, volcán, imán, átomo, engranaje, tanques, portal, arcoíris o ciudad.
+- El paisaje se aclara con la distancia para que la mesa y las piezas sean siempre lo más vivo.
+- [Portada y multiverso](evidencia/multiverso.jpg). [Luz antes y después](evidencia/mundos-luz-antes-despues.jpg).

@@ -52,7 +52,7 @@ export function getLittleCameraView(context: LittleFramingContext) {
 
   const camera = new THREE.PerspectiveCamera(fov, viewportWidth / viewportHeight, 0.3, 1000);
   // En vertical se mira más desde arriba: aprovecha el alto y el dedo acierta mejor
-  const elevation = viewportWidth < viewportHeight ? 0.95 : 0.72;
+  const elevation = viewportWidth < viewportHeight ? 0.9 : 0.6;
   const direction = new THREE.Vector3(0, Math.sin(elevation), Math.cos(elevation));
   const target = new THREE.Vector3((box.min.x + box.max.x) / 2, 0, (box.min.z + box.max.z) / 2);
   let distance = 40;

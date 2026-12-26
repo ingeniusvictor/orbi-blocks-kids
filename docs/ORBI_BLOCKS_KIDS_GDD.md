@@ -18,6 +18,26 @@
 
 El juego no tiene cuatro modos. Es un solo constructor que crece.
 
+## El multiverso (VALIDADO en el código)
+
+Desde la portada se viaja a once mundos. ENERGY, el protagonista dorado de ORBI Energy Swarm, está en el centro. Dentro de cada mundo se hace lo mismo de siempre, construir libremente, y hay además una idea opcional:
+
+| Mundo | Idea | Se reconoce cuando |
+|---|---|---|
+| FOTON | Una torre hasta el sol | Llega a 5 pisos |
+| HYDRO | Un puente | Una pieza apoya en sus dos puntas con aire debajo |
+| AERO | Una escalera a las nubes | Hay escalones de 1, 2 y 3 pisos |
+| TERMO | Un volcán | Mide 3 pisos y arriba tiene el color TERMO |
+| MAGNE | Dos torres iguales | Miden lo mismo, 3 pisos o más |
+| ATON | Un átomo grande | Seis piezas unidas |
+| KINETRIX | Un auto que ande | Se puede conducir y tiene algo encima de las ruedas |
+| H2NOVA | Una casa | Tiene ventana y techo inclinado encima |
+| QUANTUM | Un portal | Se pasa por debajo, a 2 pisos de alto |
+| GAIA | Tres árboles | Hay tres copas |
+| Block City | Tres edificios | Hay tres construcciones de 2 pisos o más |
+
+Todas se logran con las ocho piezas del Pequeño constructor y de más de una manera. Encender el núcleo no abre ni regala nada.
+
 ## Complejidad adaptable
 
 No son modos ni restricciones por edad. Un adulto la ajusta y cualquiera puede cambiarla.

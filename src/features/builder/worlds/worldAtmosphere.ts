@@ -13,6 +13,15 @@ export const MAX_FOG_ON_TABLE = 0.12;
 export const WORLD_LIGHT_TINT = 0.25;
 export const MIN_AMBIENT_INTENSITY = 0.65;
 export const MIN_MAIN_LIGHT_INTENSITY = 0.85;
+/**
+ * Los mundos se diseñaron con la escala antigua de three.js, donde una luz de 1 mostraba el color
+ * entero. Hoy muestra un tercio, y todo se veía apagado: el amarillo FOTON salía ocre.
+ */
+export const AMBIENT_GAIN = 2;
+export const SUN_GAIN = 2.4;
+export const FILL_GAIN = 2;
+/** Luz propia de cada pieza: apenas un resto, para que las sombras le den volumen sin apagarla. */
+export const PIECE_GLOW = 0.15;
 
 /** Densidad de niebla (exponencial cuadrática) que respeta `MAX_FOG_ON_TABLE`. */
 export function getReadableFogDensity(designed: number, cameraDistance: number, columns: number, rows: number): number {

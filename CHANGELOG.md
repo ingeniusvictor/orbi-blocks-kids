@@ -1,5 +1,20 @@
 # Cambios
 
+## [Sin publicar] Multiverso, 25-12-2026
+
+### Añadido
+- **Multiverso ORBI:** ENERGY en el centro y once islas de maxi bloques, una por energía más Block City. Se gira con el dedo o las flechas y se viaja con un botón. Todos los mundos están abiertos desde el principio.
+- **Paisaje alrededor de la mesa** en todos los mundos: cielo, suelo y un lugar propio (volcán, represa, molinos, arcoíris…). Se aparta solo cuando quedaría entre la cámara y la mesa.
+- **Una idea para construir en cada mundo**, con dibujo y un punto por paso. Sin reloj, fallos ni premios que cobrar. Al lograrla se enciende el núcleo de ese mundo en el mapa.
+- Portada nueva, icono del juego y archivos para publicar una versión web en Vercel.
+
+### Cambiado
+- Los mundos y las piezas reciben la luz completa. Antes se veían apagados y el amarillo FOTON salía ocre.
+- En Pequeño constructor, la cámara mira un poco más al frente para que se vea el mundo.
+
+### Corregido
+- En Pequeño constructor, tocar una pieza pone la nueva justo encima. Antes, cada toque la corría una casilla hacia la cámara y una torre terminaba en escalera. En el borde todavía se puede correr a propósito.
+
 ## [Sin publicar] Tacto y sonido, 24-12-2026
 
 ### Añadido

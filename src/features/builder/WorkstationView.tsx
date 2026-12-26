@@ -89,6 +89,9 @@ import { createDriveWorld, MAX_SPEED } from '../livingBuilds/driveSimulation';
 import { findVehicles, pickVehicle } from '../livingBuilds/vehicleAssembly';
 import { LIVING_BUILDS_ENABLED } from '../livingBuilds/featureFlag';
 import { BuilderLevel, LITTLE_BUILDER_ENABLED, writeBuilderLevel } from '../littleBuilder/builderLevel';
+import { MissionCard } from '../missions/MissionCard';
+import { getMission } from '../missions/missions';
+import { getPortalByWorldId, MULTIVERSE_ENABLED } from '../multiverse/worlds';
 import { findFriendlySpot } from '../littleBuilder/friendlySpot';
 import { LittleActions, LittleColors, LittleTray } from '../littleBuilder/LittleBuilder';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -558,11 +561,28 @@ export function BlockIsometricThumbnail({ blockId, energyId }: { blockId: string
   );
 }
 
+/** Fondo con el que se guarda y se muestra en la galería cada mundo. */
+const WORLD_BACKGROUNDS: Record<string, string> = {
+  'mesa-hydro-world': 'cielo',
+  'mesa-aero': 'cielo',
+  'mesa-termo': 'espacio_abstracto',
+  'mesa-magne': 'espacio_abstracto',
+  'mesa-aton': 'prado',
+  'mesa-kinetrix-world': 'espacio_abstracto',
+  'mesa-h2nova': 'cielo',
+  'mesa-quantum-world': 'espacio_abstracto',
+  'mesa-gaia': 'prado',
+  'mesa-block-city': 'prado'
+};
+const getWorldBackgroundId = (worldId: string): string => WORLD_BACKGROUNDS[worldId] ?? 'mesa_clara';
+
 interface WorkstationViewProps {
   projectId: string | null;
   onBack: () => void;
   /** Con cuántas herramientas abre el taller; dentro se cambia con un toque. */
   initialLevel?: BuilderLevel;
+  /** Mundo en el que empieza una creación nueva. */
+  initialWorldId?: string | null;
 }
 
 interface PreviewBlock {
@@ -583,7 +603,7 @@ const processLegacyBlocks = (blocks: BlockInstance[]): BlockInstance[] => {
   });
 };
 
-export default function WorkstationView({ projectId, onBack, initialLevel = 'explorer' }: WorkstationViewProps) {
+export default function WorkstationView({ projectId, onBack, initialLevel = 'explorer', initialWorldId = null }: WorkstationViewProps) {
   const [level, setLevel] = useState<BuilderLevel>(initialLevel);
   const isLittle = level === 'little';
   // Color con el que salen las próximas piezas del nivel Pequeño constructor
@@ -593,8 +613,8 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   const [project, setProject] = useState<BuildProject | null>(null);
   const [blocks, setBlocks] = useState<BlockInstance[]>([]);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
-  const [backgroundId, setBackgroundId] = useState('mesa_clara');
-  const [scenarioId, setScenarioId] = useState('mesa-classic');
+  const [backgroundId, setBackgroundId] = useState(() => getWorldBackgroundId(initialWorldId ?? 'mesa-classic'));
+  const [scenarioId, setScenarioId] = useState(initialWorldId ?? 'mesa-classic');
   const [title, setTitle] = useState('Mi Creación Divertida');
   const [surfaceNotification, setSurfaceNotification] = useState<string | null>(null);
 
@@ -1187,29 +1207,31 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
 
       // Create new blank project
       const timestamp = Date.now();
+      const newWorldId = initialWorldId ?? 'mesa-classic';
+      const newWorld = resolveWorldProfile(newWorldId);
       const newProj: BuildProject = {
         projectId: `project_${Math.random().toString(36).substring(2, 11)}_${timestamp}`,
         title: 'Mi Creación Divertida',
-        backgroundId: 'mesa_clara',
-        scenarioId: 'mesa-classic',
+        backgroundId: getWorldBackgroundId(newWorldId),
+        scenarioId: newWorldId,
         blocks: [],
         createdAt: timestamp,
         updatedAt: timestamp,
         schemaVersion: CURRENT_SCHEMA_VERSION,
         tableProfile: 'canonical-large',
         tableSizeVersion: 1,
-        columns: 32,
-        rows: 24,
+        columns: newWorld.logicalColumns,
+        rows: newWorld.logicalRows,
       };
       setProject(newProj);
       setBlocks([]);
-      setBackgroundId('mesa_clara');
-      setScenarioId('mesa-classic');
+      setBackgroundId(newProj.backgroundId);
+      setScenarioId(newWorldId);
       setTitle('Mi Creación Divertida');
     };
 
     initProject();
-  }, [projectId]);
+  }, [projectId, initialWorldId]);
 
   useEffect(() => {
     if (surfaceNotification) {
@@ -2231,6 +2253,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   };
 
   const selectedBlockInstance = blocks.find((b) => b.instanceId === selectedBlockId);
+  const mission = MULTIVERSE_ENABLED ? getMission(getPortalByWorldId(scenarioId)?.id) : undefined;
 
   const renderEnergySelector = (selectedId: string, onSelect: (id: string) => void, layout: 'horizontal' | 'grid' = 'horizontal') => {
     const isGrid = layout === 'grid';
@@ -3687,6 +3710,16 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
               onTapPlace={isLittle ? handleLittleTapPlace : undefined}
             />
 
+            {mission && !driving && !isDevModeActive && activeCategory !== 'learn' && (
+              <React.Fragment key={mission.id}>
+                <MissionCard
+                  mission={mission}
+                  blocks={blocks}
+                  className={isLittle ? 'absolute top-20 mt-2 left-3' : 'absolute bottom-20 left-3'}
+                />
+              </React.Fragment>
+            )}
+
             {driving ? (
               <DriveControls input={driving.input} onHorn={() => soundManager.playHorn()} onExit={handleStopDriving} />
             ) : isLittle ? (
@@ -3767,22 +3800,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                         cameraPosition: undefined,
                         cameraTarget: undefined
                       } : null);
-                      const bgMap: Record<string, string> = {
-                        'mesa-classic': 'mesa_clara',
-                        'mesa-fisica-orbi': 'mesa_clara',
-                        'mesa-foton': 'mesa_clara',
-                        'mesa-hydro-world': 'cielo',
-                        'mesa-aero': 'cielo',
-                        'mesa-termo': 'espacio_abstracto',
-                        'mesa-magne': 'espacio_abstracto',
-                        'mesa-aton': 'prado',
-                        'mesa-kinetrix-world': 'espacio_abstracto',
-                        'mesa-h2nova': 'cielo',
-                        'mesa-quantum-world': 'espacio_abstracto',
-                        'mesa-gaia': 'prado',
-                        'mesa-block-city': 'prado'
-                      };
-                      setBackgroundId(bgMap[sc.id] || 'mesa_clara');
+                      setBackgroundId(getWorldBackgroundId(sc.id));
                     }}
                     className={`shrink-0 whitespace-nowrap rounded-xl font-display font-black text-xs px-3 py-2 border transition-all cursor-pointer select-none ${
                       scenarioId === sc.id

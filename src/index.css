@@ -45,3 +45,21 @@ html, body, #root {
 ::-webkit-scrollbar-thumb:hover {
   background: #F59E0B; /* amber-500 */
 }
+
+/* Núcleo encendido: la estrella aparece una vez y se queda quieta */
+.orbi-core-lit {
+  animation: orbi-core-lit 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+@keyframes orbi-core-lit {
+  from { transform: scale(0.2) rotate(-40deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbi-core-lit { animation: none; }
+}
+
+.orbi-arrival {
+  animation: orbi-arrival 0.9s 0.15s ease-out both;
+}
+@keyframes orbi-arrival {
+  to { opacity: 0; }
+}

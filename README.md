@@ -7,7 +7,8 @@ Un constructor 3D de maxi bloques para jugar en familia, inspirado en las creaci
 ## Qué incluye hoy
 
 - 86 piezas en 11 familias: básicas, tubulares, redondeadas, formas, vehículos, aviación, mecanismos, hábitat, naturaleza, criaturas y especiales.
-- 13 mundos, con las diez energías ORBI y Block City.
+- 13 mundos con paisaje propio, entre ellos las diez energías ORBI y Block City.
+- **Multiverso:** un mapa 3D para viajar entre once mundos, con una idea para construir en cada uno.
 - Encaje por conectores, apilado y giros de 45°.
 - **Pequeño constructor:** ocho piezas y botones grandes para empezar; el taller completo está a un toque.
 - **¡A rodar!:** los autos y trenes construidos se conducen por la mesa, sin modificar la creación.
@@ -25,6 +26,8 @@ npm run dev
 Se abre en `http://localhost:5173`. En Windows también sirve `iniciar-juego.bat`.
 
 **En una tableta o teléfono** de la misma red wifi: `npm run tableta` y abre la dirección «Network» que aparece. Entrega el juego compilado a cualquier equipo de esa red, así que úsalo en casa. Las creaciones se guardan en cada dispositivo.
+
+**Versión web en Vercel:** el repositorio ya trae `vercel.json`. En vercel.com, *Add New → Project*, se importa este repositorio y se pulsa *Deploy*, sin cambiar nada. La dirección principal muestra la rama `main`, que todavía tiene la versión anterior; para que muestre otra, se elige en *Settings → Environments → Production → Branch Tracking*. Desde entonces, cada rama que se sube recibe además su propia dirección de prueba. No necesita claves ni variables. Mantén apagadas *Analytics* y la barra de Vercel: el juego bloquea cualquier conexión externa. Pide a los buscadores que no lo muestren (`noindex`) mientras sea una versión de prueba.
 
 | Comando | Para qué |
 |---|---|

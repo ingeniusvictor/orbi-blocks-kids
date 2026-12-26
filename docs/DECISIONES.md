@@ -26,3 +26,10 @@
 | 22 | La caída mueve solo el dibujo, no los datos | Guardar, deshacer o conducir a mitad de la caída no puede dejar una pieza mal puesta | No aplica |
 | 23 | El reflejo solo brilla y su luz acompaña a la cámara | Si iluminara o estuviera fija, las tapas se verían casi blancas y se perdería el color de la energía | Se cambie el motor de materiales |
 | 24 | Los mundos y la mesa no reciben reflejos | Las piezas son lo que debe destacar, y así cuesta menos | Se rehaga el arte de los mundos |
+| 25 | El multiverso es un mapa para elegir mundo, no otro juego | Une ORBI Blocks Kids con el resto del universo ORBI y mantiene un solo constructor | Se apruebe un modo aparte |
+| 26 | Todos los mundos abiertos desde el primer día | Ninguna energía es escasa y nada se bloquea | Nunca |
+| 27 | Misiones reconocidas por las piezas, sin reloj ni puntos | El director pidió modalidades entretenidas; así son invitaciones y no exigencias | Pruebas con niños |
+| 28 | ENERGY es el protagonista dorado y FOTON una energía aparte | Es el canon escrito en ORBI Energy Swarm | El director lo cambia |
+| 29 | El paisaje no toca la mesa, no recibe toques ni da sombra | Construir va primero, y así no cuesta fluidez | No aplica |
+| 30 | Multiplicar la luz de los mundos por unas dos veces | Se diseñaron con la escala antigua de three.js y se veían a menos de la mitad de su brillo | Se rehaga la iluminación |
+| 31 | Tocar una pieza la usa de base; el borde permite correrla | Cada toque desviaba la torre una casilla | Pruebas con niños |

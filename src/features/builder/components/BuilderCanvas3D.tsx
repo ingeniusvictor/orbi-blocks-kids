@@ -16,6 +16,7 @@ import { areDevToolsEnabled } from '../../../shared/devTools';
 import { getRenderCenterHeight } from '../engine/pieceTransform';
 import { DrivingSession, VehicleRig } from '../../livingBuilds/vehicleRig';
 import { getLittleCameraView, LittleFramingContext } from '../../littleBuilder/littleFraming';
+import { alignOverPiece } from '../../littleBuilder/stackMagnet';
 import { PiecePrototypeCache } from '../engine/pieceMeshPrototype';
 import { getLevelDelays, Landing, SnapMotion } from '../engine/snapMotion';
 import { fitSunToTable } from '../engine/tableSun';
@@ -43,12 +44,19 @@ import {
   rotateVector3D,
   computeCanonicalPieceOrigin
 } from '../engine/physicalValidator';
+import { getSceneryId, WorldLandscape } from '../../multiverse/WorldLandscape';
+import { MULTIVERSE_ENABLED } from '../../multiverse/worlds';
+import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { resolveBuildSurface, ResolvedBuildSurface } from '../utils/buildSurface';
 import {
   getReadableFogDensity,
   softenLightColor,
+  AMBIENT_GAIN,
+  FILL_GAIN,
   MIN_AMBIENT_INTENSITY,
-  MIN_MAIN_LIGHT_INTENSITY
+  MIN_MAIN_LIGHT_INTENSITY,
+  PIECE_GLOW,
+  SUN_GAIN
 } from '../worlds/worldAtmosphere';
 import { resolveWorldProfile } from '../worlds/energyWorlds/energyWorldRegistry';
 import { CITY_DISTRICTS, globalCellToChunk, globalGridToWorld, CityDistrictDefinition } from '../worlds/blockCity/blockCityRegistry';
@@ -3223,6 +3231,10 @@ export default function BuilderCanvas3D({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const geometryCacheRef = useRef<{ [key: string]: THREE.BufferGeometry }>({});
   const piecePrototypesRef = useRef(new PiecePrototypeCache());
+  const landscapeRef = useRef<WorldLandscape | null>(null);
+  const isReducedMotion = useReducedMotion();
+  const calmRef = useRef(isReducedMotion);
+  useEffect(() => { calmRef.current = isReducedMotion; }, [isReducedMotion]);
   const toyRoomRef = useRef<ToyRoom | null>(null);
   const snapMotionRef = useRef<SnapMotion | null>(null);
   // La sombra es lo más caro de dibujar: se rehace solo cuando algo pudo moverse.
@@ -4306,10 +4318,12 @@ export default function BuilderCanvas3D({
       const targets: THREE.Object3D[] = [tableMesh];
       
       // Add all currently placed blocks
-      Object.values(blockMeshesRef.current).forEach((grp: any) => {
+      const ownerOf = new Map<THREE.Object3D, string>();
+      Object.entries(blockMeshesRef.current).forEach(([instanceId, grp]: [string, any]) => {
         grp.traverse((child: THREE.Object3D) => {
           if (child instanceof THREE.Mesh && child !== dragPlane && child.userData.isCollision) {
             targets.push(child);
+            ownerOf.set(child, instanceId);
           }
         });
       });
@@ -4336,8 +4350,18 @@ export default function BuilderCanvas3D({
         const targetDef = getBlockDefinitionById(targetDefId);
         const strategy = targetDef?.placementStrategy || 'grid';
 
-        const gx = quantizePlacementCoordinate(gridXFloat, strategy, 0);
-        const gy = quantizePlacementCoordinate(gridYFloat, strategy, 0);
+        let gx = quantizePlacementCoordinate(gridXFloat, strategy, 0);
+        let gy = quantizePlacementCoordinate(gridYFloat, strategy, 0);
+
+        const touched = simpleRef.current && blocksRef.current.find(b => b.instanceId === ownerOf.get(hits[0].object));
+        if (touched) {
+          const size = getPlacementProfile(touched.blockDefinitionId, touched.rotation, touched.rotationX || 0, touched.rotationY || 0).dimensions;
+          ({ x: gx, y: gy } = alignOverPiece(
+            { x: gx, y: gy, w: rw, d: rd },
+            { x: touched.x, y: touched.y, w: size.w, d: size.d },
+            { x: hitPoint.x + tableWidth / 2, y: hitPoint.z + tableDepth / 2, onTop: hitPoint.y > (touched.z || 0) + size.h - 0.05 }
+          ));
+        }
 
         const clampedGX = Math.max(0, Math.min(gx, tableWidth - rw));
         const clampedGY = Math.max(0, Math.min(gy, tableDepth - rd));
@@ -5051,6 +5075,7 @@ export default function BuilderCanvas3D({
         renderer.shadowMap.needsUpdate = true;
         shadowsStaleRef.current = false;
       }
+      landscapeRef.current?.update(elapsed, camera, calmRef.current);
       camera.updateMatrixWorld();
       toyRoomRef.current?.follow(camera);
       renderer.render(scene, camera);
@@ -5152,6 +5177,8 @@ export default function BuilderCanvas3D({
       dragPlaneMat.dispose();
       toyRoomRef.current?.dispose();
       toyRoomRef.current = null;
+      landscapeRef.current?.dispose();
+      landscapeRef.current = null;
       renderer.dispose();
 
       // Dispose of cached materials on unmount
@@ -5182,11 +5209,11 @@ export default function BuilderCanvas3D({
     const plateColor = hexToHexNum(activeScenario.palette.base);
     const borderColor = hexToHexNum(activeScenario.palette.border);
     const ambientColor = softenLightColor(scSettings.ambientColor);
-    const ambientIntensity = Math.max(scSettings.ambientIntensity, MIN_AMBIENT_INTENSITY);
+    const ambientIntensity = Math.max(scSettings.ambientIntensity, MIN_AMBIENT_INTENSITY) * AMBIENT_GAIN;
     const dirColor = softenLightColor(scSettings.dirColor);
-    const dirIntensity = Math.max(scSettings.dirIntensity, MIN_MAIN_LIGHT_INTENSITY);
+    const dirIntensity = Math.max(scSettings.dirIntensity, MIN_MAIN_LIGHT_INTENSITY) * SUN_GAIN;
     const fillColor = softenLightColor(scSettings.fillColor);
-    const fillIntensity = scSettings.fillIntensity;
+    const fillIntensity = scSettings.fillIntensity * FILL_GAIN;
 
     const tableWidth = activeScenario.gridWidth;
     const tableDepth = activeScenario.gridDepth;
@@ -5246,9 +5273,24 @@ export default function BuilderCanvas3D({
       fillL.intensity = fillIntensity;
     }
 
+    // Paisaje alrededor de la mesa. Trae su propio cielo y sus estrellas
+    const landscapeWanted = MULTIVERSE_ENABLED && activeQualityPresetId !== 'QUALITY_LOW';
+    const sceneryId = getSceneryId(activeScenario.id);
+    if (landscapeRef.current && (!landscapeWanted || landscapeRef.current.sceneryId !== sceneryId)) {
+      landscapeRef.current.dispose();
+      landscapeRef.current = null;
+    }
+    if (landscapeWanted) {
+      landscapeRef.current ??= new WorldLandscape(sceneryId, tableWidth, tableDepth);
+      scene.add(landscapeRef.current.group);
+      const horizon = new THREE.Color(landscapeRef.current.horizon);
+      scene.background = horizon;
+      scene.fog.color.copy(horizon);
+    }
+
     // Add starry particles for space!
     let stars = scene.getObjectByName('stars_particles');
-    if (scSettings.starsEnabled) {
+    if (scSettings.starsEnabled && !landscapeWanted) {
       if (!stars) {
         const starCount = 300;
         const starGeom = new THREE.BufferGeometry();
@@ -6584,7 +6626,7 @@ export default function BuilderCanvas3D({
         color: blockColorHex,
         roughness: (colorDef as any).roughness ?? 0.25,
         emissive: isSelected ? 0x221100 : emissiveColorHex,
-        emissiveIntensity: isSelected ? 0.5 : (colorDef.emissiveColor ? 0.35 : 0),
+        emissiveIntensity: isSelected ? 0.5 : (colorDef.emissiveColor ? PIECE_GLOW : 0),
         clippingPlanes: clippingPlanes,
       });
 

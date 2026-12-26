@@ -8,16 +8,22 @@ import HomeView from './features/home/HomeView';
 import GalleryView from './features/gallery/GalleryView';
 import AdultsView from './features/adults/AdultsView';
 import WorkstationView from './features/builder/WorkstationView';
+import MultiverseView from './features/multiverse/MultiverseView';
+import { getPortalByWorldId } from './features/multiverse/worlds';
+import { useReducedMotion } from './hooks/useReducedMotion';
 import { readBuilderLevel } from './features/littleBuilder/builderLevel';
 import { soundManager } from './shared/audio/SoundManager';
 import { readStorage } from './shared/persistence/safeStorage';
 
-type ViewState = 'home' | 'gallery' | 'adults' | 'builder';
+type ViewState = 'home' | 'gallery' | 'adults' | 'multiverse' | 'builder';
 
 export default function App() {
   const [view, setView] = useState<ViewState>('home');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
-  const [navigationOrigin, setNavigationOrigin] = useState<'home' | 'gallery'>('home');
+  const [navigationOrigin, setNavigationOrigin] = useState<'home' | 'gallery' | 'multiverse'>('home');
+  // Mundo elegido en el multiverso; `null` abre la mesa de siempre
+  const [worldId, setWorldId] = useState<string | null>(null);
+  const isReducedMotion = useReducedMotion();
 
   // Load parent audio/music settings on launch
   useEffect(() => {
@@ -43,11 +49,20 @@ export default function App() {
   // Simple transition helpers
   const handleStartNewProject = () => {
     setSelectedProjectId(null);
+    setWorldId(null);
     setNavigationOrigin(view === 'gallery' ? 'gallery' : 'home');
     setView('builder');
   };
 
+  const handleTravel = (destination: string) => {
+    setSelectedProjectId(null);
+    setWorldId(destination);
+    setNavigationOrigin('multiverse');
+    setView('builder');
+  };
+
   const handleOpenExistingProject = (projectId: string) => {
+    setWorldId(null);
     setSelectedProjectId(projectId);
     setNavigationOrigin('gallery');
     setView('builder');
@@ -55,11 +70,7 @@ export default function App() {
 
   const handleBackFromBuilder = () => {
     soundManager.playPick();
-    if (navigationOrigin === 'gallery') {
-      setView('gallery');
-    } else {
-      setView('home');
-    }
+    setView(navigationOrigin);
   };
 
   return (
@@ -69,6 +80,10 @@ export default function App() {
           onStartConstruction={handleStartNewProject}
           onGoToGallery={() => setView('gallery')}
           onGoToAdults={() => setView('adults')}
+          onGoToMultiverse={() => {
+            setWorldId(null);
+            setView('multiverse');
+          }}
         />
       )}
 
@@ -84,11 +99,25 @@ export default function App() {
         <AdultsView onBack={() => setView('home')} />
       )}
 
+      {view === 'multiverse' && (
+        <MultiverseView startWorldId={worldId} onTravel={handleTravel} onBack={() => setView('home')} />
+      )}
+
       {view === 'builder' && (
         <WorkstationView
           projectId={selectedProjectId}
           onBack={handleBackFromBuilder}
           initialLevel={readBuilderLevel()}
+          initialWorldId={worldId}
+        />
+      )}
+
+      {/* Llegada: el color del portal se aparta y deja ver el mundo */}
+      {view === 'builder' && worldId && !isReducedMotion && (
+        <div
+          aria-hidden="true"
+          className="orbi-arrival fixed inset-0 z-50 pointer-events-none"
+          style={{ backgroundColor: getPortalByWorldId(worldId)?.hex }}
         />
       )}
     </div>

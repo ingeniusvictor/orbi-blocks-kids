@@ -4,17 +4,28 @@
  */
 
 import { useState, useRef, useEffect } from 'react';
-import { Play, FolderOpen, Shield, Sparkles, Circle, Triangle, Square, Star, HelpCircle } from 'lucide-react';
-import { motion } from 'motion/react';
+import { Play, FolderOpen, Rocket, Shield } from 'lucide-react';
 import { OrbiKidsButton, OrbiKidsIconButton, OrbiKidsModal } from '../../components/OrbiKidsComponents';
 import { soundManager } from '../../shared/audio/SoundManager';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { readLitWorlds } from '../missions/missionProgress';
+import { MultiverseBackdrop } from '../multiverse/MultiverseBackdrop';
+import { MULTIVERSE_ENABLED } from '../multiverse/worlds';
 
 interface HomeViewProps {
   onStartConstruction: () => void;
   onGoToGallery: () => void;
   onGoToAdults: () => void;
+  /** Sin él, la portada no ofrece el multiverso. */
+  onGoToMultiverse?: () => void;
 }
+
+const LOGO = [
+  { letter: 'O', hex: '#FF315A', edge: '#B3123A' },
+  { letter: 'R', hex: '#FFB800', edge: '#B87700' },
+  { letter: 'B', hex: '#168BFF', edge: '#0A55A8' },
+  { letter: 'I', hex: '#22C55E', edge: '#117A3A' }
+];
 
 type GateStep = 'none' | 'hold' | 'shape_test' | 'success';
 
@@ -22,8 +33,10 @@ export default function HomeView({
   onStartConstruction,
   onGoToGallery,
   onGoToAdults,
+  onGoToMultiverse,
 }: HomeViewProps) {
   const isReducedMotion = useReducedMotion();
+  const [lit] = useState(readLitWorlds);
   
   // Parent Gate States
   const [gateStep, setGateStep] = useState<GateStep>('none');
@@ -124,52 +137,15 @@ export default function HomeView({
   }, []);
 
   return (
-    <div className="min-h-screen w-full relative overflow-hidden bg-gradient-to-b from-sky-100 via-amber-50 to-emerald-100 flex flex-col justify-between p-6 md:p-10 select-none">
-      
-      {/* Decorative Floating Toy Bricks in background */}
-      {!isReducedMotion && (
-        <div className="absolute inset-0 pointer-events-none overflow-hidden">
-          <motion.div
-            animate={{ y: [0, -12, 0], rotate: [5, 12, 5] }}
-            transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
-            className="absolute top-12 left-10 text-6xl opacity-35"
-          >
-            🧱
-          </motion.div>
-          <motion.div
-            animate={{ y: [0, 15, 0], rotate: [-8, -2, -8] }}
-            transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
-            className="absolute top-24 right-16 text-5xl opacity-35"
-          >
-            🎨
-          </motion.div>
-          <motion.div
-            animate={{ y: [0, -10, 0], rotate: [0, -10, 0] }}
-            transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
-            className="absolute bottom-20 left-20 text-6xl opacity-35"
-          >
-            🚁
-          </motion.div>
-          <motion.div
-            animate={{ y: [0, 18, 0], rotate: [12, -2, 12] }}
-            transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
-            className="absolute bottom-16 right-24 text-7xl opacity-30"
-          >
-            🏰
-          </motion.div>
-        </div>
-      )}
+    <div className={`min-h-full h-full w-full relative overflow-hidden flex flex-col justify-between p-4 md:p-8 select-none ${
+      MULTIVERSE_ENABLED ? 'bg-gradient-to-b from-[#0b1046] to-[#8a5cf0]' : 'bg-gradient-to-b from-sky-300 to-emerald-200'
+    }`}>
+      {MULTIVERSE_ENABLED && <MultiverseBackdrop calm={isReducedMotion} lit={lit} />}
 
-      {/* Top Banner with adults portal link */}
-      <header className="w-full flex justify-between items-center max-w-5xl mx-auto">
-        <div className="flex items-center gap-1.5 bg-white/70 backdrop-blur-md px-4 py-2.5 rounded-full border border-white shadow-sm">
-          <span className="text-xl">🌟</span>
-          <span className="font-display font-black text-xs md:text-sm text-sky-800 tracking-wider uppercase">
-            ORBI Ecosystem
-          </span>
-        </div>
-        
-        {/* Protected Parent Portal button */}
+      <header className="relative w-full flex justify-between items-start max-w-6xl mx-auto">
+        <span className="font-display font-black text-xs md:text-sm text-white/90 tracking-[0.2em] uppercase pt-4 pl-2">
+          ORBI Ecosystem
+        </span>
         <OrbiKidsIconButton
           icon={<Shield size={22} />}
           color="blanco"
@@ -179,57 +155,61 @@ export default function HomeView({
         />
       </header>
 
-      {/* Centerpiece Hero */}
-      <main className="flex-1 flex flex-col items-center justify-center text-center max-w-2xl mx-auto gap-8 my-8">
-        
-        {/* Logotipo */}
-        <div className="flex flex-col items-center gap-2">
-          {/* Visual logo stack */}
-          <div className="flex gap-2 mb-2 animate-bounce">
-            <span className="w-12 h-12 bg-rose-400 rounded-2xl border-t-2 border-x-2 border-b-6 border-rose-500 shadow-md flex items-center justify-center text-2xl font-black text-white">O</span>
-            <span className="w-12 h-12 bg-amber-400 rounded-2xl border-t-2 border-x-2 border-b-6 border-amber-500 shadow-md flex items-center justify-center text-2xl font-black text-white">R</span>
-            <span className="w-12 h-12 bg-sky-400 rounded-2xl border-t-2 border-x-2 border-b-6 border-sky-500 shadow-md flex items-center justify-center text-2xl font-black text-white">B</span>
-            <span className="w-12 h-12 bg-emerald-400 rounded-2xl border-t-2 border-x-2 border-b-6 border-emerald-500 shadow-md flex items-center justify-center text-2xl font-black text-white">I</span>
+      <main className="relative flex-1 min-h-0 flex flex-col items-center justify-between text-center w-full max-w-5xl mx-auto">
+        <div className="flex flex-col items-center gap-2 [@media(max-height:480px)]:gap-1">
+          <div className="flex gap-1.5 md:gap-2" role="img" aria-label="ORBI">
+            {LOGO.map(({ letter, hex, edge }) => (
+              <span
+                key={letter}
+                aria-hidden="true"
+                style={{ backgroundColor: hex, boxShadow: `inset 0 3px 0 rgb(255 255 255 / 0.55), 0 7px 0 ${edge}, 0 12px 18px rgb(8 10 40 / 0.45)` }}
+                className="size-14 md:size-20 [@media(max-height:480px)]:size-11 rounded-2xl md:rounded-3xl [@media(max-height:480px)]:rounded-xl flex items-center justify-center font-display font-black text-4xl md:text-6xl [@media(max-height:480px)]:text-3xl text-white [text-shadow:0_2px_0_rgb(15_23_42_/_0.35)]"
+              >
+                {letter}
+              </span>
+            ))}
           </div>
-
-          <h1 className="font-display font-black text-5xl md:text-7xl text-indigo-950 tracking-tight leading-none uppercase drop-shadow-sm select-none">
+          <h1 className="font-display font-black text-4xl md:text-6xl [@media(max-height:480px)]:text-3xl text-white tracking-tight leading-none uppercase mt-4 [@media(max-height:480px)]:mt-2 [text-shadow:0_4px_0_#4527a0,0_8px_22px_rgb(8_10_40_/_0.6)]">
             BLOCKS KIDS
           </h1>
-          <p className="font-display font-extrabold text-lg md:text-xl text-indigo-900/80 tracking-wide mt-2">
-            “Imagina. Construye. Juega.”
-          </p>
         </div>
 
-        {/* Major Action Launchers */}
-        <div className="flex flex-col sm:flex-row items-center gap-4 w-full px-6">
+        <div className="flex flex-col items-center gap-3 w-full max-w-md landscape:max-w-none landscape:flex-row landscape:justify-center [&_button]:whitespace-nowrap landscape:[&_button]:w-auto">
           <OrbiKidsButton
             color="verde_hoja"
             size="xl"
             onClick={handleBuildClick}
-            className="w-full sm:w-auto flex-1 py-6 shadow-xl"
+            className="w-full md:w-auto py-5 shadow-xl"
           >
-            <Play size={28} fill="currentColor" />
+            <Play size={30} fill="currentColor" />
             <span>¡A CONSTRUIR!</span>
           </OrbiKidsButton>
+
+          {MULTIVERSE_ENABLED && onGoToMultiverse && (
+            <button
+              type="button"
+              onClick={() => { soundManager.playPick(); onGoToMultiverse(); }}
+              className="w-full md:w-auto px-8 py-5 rounded-3xl bg-violet-600 hover:bg-violet-500 border-t-2 border-x-2 border-b-6 border-violet-900 text-white font-display font-black text-xl md:text-2xl shadow-xl flex items-center justify-center gap-3 cursor-pointer active:translate-y-1 transition-transform"
+            >
+              <Rocket size={30} aria-hidden />
+              <span>MULTIVERSO</span>
+            </button>
+          )}
 
           <OrbiKidsButton
             color="amarillo"
             size="lg"
             onClick={handleGalleryClick}
-            className="w-full sm:w-auto py-5 shadow-lg flex items-center justify-center gap-2"
+            className="w-full md:w-auto py-5 shadow-lg flex items-center justify-center gap-2"
           >
-            <FolderOpen size={22} />
+            <FolderOpen size={24} />
             <span>Mis Creaciones</span>
           </OrbiKidsButton>
         </div>
       </main>
 
-      {/* Footer message */}
-      <footer className="w-full text-center max-w-md mx-auto">
-        <p className="font-display font-extrabold text-sm text-indigo-900/60 flex items-center justify-center gap-1">
-          <Sparkles size={16} className="text-amber-500 fill-amber-400" />
-          <span>Todos los niños deberían poder construir aquello que imaginan.</span>
-        </p>
+      <footer className="relative w-full text-center pt-3 [@media(max-height:480px)]:hidden">
+        <p className="font-display font-bold text-sm text-white/85">“Imagina. Construye. Juega.”</p>
       </footer>
 
       {/* ADULT LOCK GATES (Verified parental modal) */}

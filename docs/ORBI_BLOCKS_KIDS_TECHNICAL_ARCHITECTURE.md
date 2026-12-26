@@ -29,6 +29,14 @@ shared/persistence                IndexedDB y almacenamiento seguro
 shared/audio/SoundManager         Sonido sintetizado
 ```
 
+### Multiverso y misiones
+
+- `features/multiverse/brickKit.ts` dibuja paisajes con instancias: un paisaje son cientos de bloques en pocas llamadas de dibujo.
+- `landmarks.ts` tiene un lugar por energía. Lo usan el mapa (`MultiverseScene.ts`) y el taller (`WorldLandscape.ts`), así que la isla y el mundo siempre coinciden.
+- `MULTIVERSE_ENABLED` en `worlds.ts` apaga el mapa, los paisajes y las misiones. La calidad «Bajo» no dibuja el paisaje.
+- `features/missions/missions.ts` solo lee las piezas. El dibujo de cada idea es una construcción real que las pruebas arman pieza por pieza.
+- Lo logrado se guarda en `localStorage`, en `orbi_blocks_lit_worlds`. El formato de las creaciones no cambia.
+
 ## Contratos que no deben romperse
 
 1. **Coordenadas:** `x` columna, `y` fondo, `z` altura. El origen es la esquina de la caja de la pieza.

@@ -78,3 +78,23 @@ Evidencia: [móvil](evidencia/pequeno-constructor-movil.jpg), [ciudad](evidencia
 - Conducir, arrastrar y girar la cámara conservan sombra y color. 635 pruebas en verde, 15 nuevas y ninguna anterior modificada.
 
 **Sin verificar:** cómo suena para una persona, su volumen en una tableta y la prueba a ciegas de la hoja de ruta.
+
+## Multiverso
+
+**HECHO VERIFICADO** en Chrome, con la gráfica Intel UHD a 1280x800. Los dos valores de cada fila se midieron seguidos, en la misma sesión:
+
+| Escena | Antes | Ahora |
+|---|---|---|
+| Mesa clásica, 600 piezas, explorador | 25,5 FPS | 26,4 FPS |
+| GAIA, 50 piezas | 60 FPS | 60 FPS |
+| TERMO, 50 piezas | 60 FPS | 60 FPS |
+| Portada y multiverso | No existían | 60 FPS, también a 800x1280 |
+
+El equipo estaba más cargado que en la medición anterior (39 FPS con 600 piezas), así que solo vale comparar las columnas entre sí.
+
+- Se viajó a los once mundos. En la versión compilada, a 390x844 y con toques, se completó la misión de FOTON: cinco toques en el mismo punto dieron una torre recta y el núcleo quedó encendido en el mapa.
+- En KINETRIX se armó un auto con toques, se completó la misión y se condujo.
+- Probado a 390x844, 844x390, 820x1180, 1024x768 y 1280x800, y con «reducir movimiento». Sin errores de consola y sin conexiones externas.
+- 672 pruebas en verde, 37 nuevas y ninguna anterior modificada. Cero avisos en `npm audit`.
+
+**Sin verificar:** Vercel (los archivos están listos, pero no se ha publicado), una tableta real, Safari, Firefox y que Máximo entienda los dibujos sin ayuda.
