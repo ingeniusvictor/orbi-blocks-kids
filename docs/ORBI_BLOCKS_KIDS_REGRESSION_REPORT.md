@@ -225,3 +225,5 @@ Encontrado por el director al jugar en la web publicada: la copa quedaba corrida
 **Pruebas:** 812, todas pasan. 2 nuevas y ninguna anterior modificada.
 
 **Sin verificar:** una tableta real y la descarga con una conexión lenta.
+
+**Publicado en la web el 26-12-2026** (`feature/hidden-sparks`, `8e4dfa7`), con el visto bueno del director a que los modelos sean descargables. **HECHO VERIFICADO** sobre la dirección pública: el archivo principal y los ocho modelos son idénticos a los probados, y los ocho aparecen en su mundo sin errores de consola.
