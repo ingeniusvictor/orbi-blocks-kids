@@ -19,7 +19,7 @@ Todo se hace en vercel.com, con la cuenta del propietario. No hay que escribir c
 ## Después
 
 - Cada cambio que se suba a la rama elegida se publica solo. Las otras ramas reciben una dirección de prueba privada.
-- Si algo sale mal: *Deployments*, abrir el anterior que funcionaba y volver a él (*Instant Rollback*).
+- Si algo sale mal, *Instant Rollback* vuelve a la versión anterior; el plan gratuito solo retrocede una. Desde ese momento los cambios nuevos ya no se publican solos: hay que ir a *Deployments* y elegir *Promote* en el que se quiera mostrar.
 
 ## Antes de compartirla
 
