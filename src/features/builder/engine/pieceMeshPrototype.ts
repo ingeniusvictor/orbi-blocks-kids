@@ -7,7 +7,7 @@
  *
  * Aquí se fusionan las mallas fijas que comparten material, una sola vez por tipo de pieza,
  * y cada pieza colocada reutiliza esa geometría. El resultado dibujado es el mismo: mismos
- * vértices, normales y materiales. Las partes móviles (ruedas) quedan separadas.
+ * vértices, normales y materiales. Las partes móviles (ruedas y hojas de puerta) quedan separadas.
  */
 
 import * as THREE from 'three';
@@ -16,7 +16,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 const MERGED_ATTRIBUTES = ['position', 'normal', 'uv'];
 
 function isMovingPart(object: THREE.Object3D): boolean {
-  return Boolean(object.userData?.isMotionWheel);
+  return Boolean(object.userData?.isMotionWheel || object.userData?.isDoorLeaf);
 }
 
 function canMerge(object: THREE.Object3D): object is THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
@@ -91,7 +91,7 @@ export function instantiatePrototype(source: THREE.Object3D): THREE.Object3D {
   copy.position.copy(source.position);
   copy.rotation.copy(source.rotation);
   copy.scale.copy(source.scale);
-  if (isMovingPart(source)) copy.userData = { isMotionWheel: true };
+  if (isMovingPart(source)) copy.userData = { ...source.userData };
   source.children.forEach(child => copy.add(instantiatePrototype(child)));
   return copy;
 }

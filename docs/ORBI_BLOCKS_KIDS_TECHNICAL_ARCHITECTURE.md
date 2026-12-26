@@ -29,6 +29,14 @@ shared/persistence                IndexedDB y almacenamiento seguro
 shared/audio/SoundManager         Sonido sintetizado
 ```
 
+### Pasear con ENERGY (`features/explorer`, interruptor en `featureFlag.ts`)
+
+- `walkWorld.ts` lee los triángulos dibujados y los guarda como tramos sólidos en columnas de un cuarto de casilla. Cada forma se lee una sola vez.
+- `walkSimulation.ts` mueve a ENERGY a 120 pasos por segundo, sin motor de física y sin Three.js.
+- `walkRig.ts` lleva la cámara, las puertas y las piezas que tapan. Al salir devuelve todo. `energyFigure.ts` anima al personaje.
+- El taller recibe `playing`, que es conducir o pasear. Solo uno a la vez.
+- Una pieza con partes que se mueven debe marcarlas para que `pieceMeshPrototype.ts` no las fusione: `isMotionWheel` o `isDoorLeaf`.
+
 ### Multiverso y misiones
 
 - `features/multiverse/brickKit.ts` dibuja paisajes con instancias: un paisaje son cientos de bloques en pocas llamadas de dibujo.

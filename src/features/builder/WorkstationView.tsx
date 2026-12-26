@@ -84,6 +84,10 @@ import BuilderCanvas3D from './components/BuilderCanvas3D';
 import { StorageNotice } from '../../components/StorageNotice';
 import DriveControls from '../livingBuilds/DriveControls';
 import { DrivingSession } from '../livingBuilds/vehicleRig';
+import EnergyFace from '../explorer/EnergyFace';
+import { EXPLORER_ENABLED } from '../explorer/featureFlag';
+import WalkControls from '../explorer/WalkControls';
+import { createWalkInput, WalkSession } from '../explorer/walkRig';
 import { Landing } from './engine/snapMotion';
 import { createDriveWorld, MAX_SPEED } from '../livingBuilds/driveSimulation';
 import { findVehicles, pickVehicle } from '../livingBuilds/vehicleAssembly';
@@ -861,9 +865,13 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   const vehicles = React.useMemo(() => (LIVING_BUILDS_ENABLED ? findVehicles(blocks) : []), [blocks]);
   const vehicleToDrive = pickVehicle(vehicles, selectedBlockId);
   const [driving, setDriving] = useState<DrivingSession | null>(null);
+  // Pasear con ENERGY por lo construido, también sin modificarlo
+  const [walking, setWalking] = useState<WalkSession | null>(null);
+  const canWalk = EXPLORER_ENABLED && blocks.length > 0;
+  const playing = driving || walking;
   const [landing, setLanding] = useState<Landing | null>(null);
   // El taller completo se oculta sin desmontarse: la escena 3D y lo que se construye no se reinician
-  const fullWorkshopStyle = driving || isLittle ? { display: 'none' } : undefined;
+  const fullWorkshopStyle = playing || isLittle ? { display: 'none' } : undefined;
   const lastBumpRef = useRef(0);
 
   const handleStartDriving = () => {
@@ -890,6 +898,32 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
         }
       }
     });
+  };
+
+  const handleStartWalking = () => {
+    const surface = resolveBuildSurface({ worldId: scenarioId });
+    setSelectedBlockId(null);
+    setMobileCatalogOpen(false);
+    setMobileControlsOpen(false);
+    soundManager.playJump();
+    setWalking({
+      kind: 'walk',
+      blocks,
+      cells: getTableFootprint(scenarioId, surface.columns, surface.rows).activeCellMask,
+      input: { current: createWalkInput() },
+      reducedMotion,
+      onEvent: event => {
+        if (event === 'step') soundManager.playStep();
+        else if (event === 'land') soundManager.playLand();
+        else if (event === 'door') soundManager.playDoor();
+        else soundManager.playJump();
+      }
+    });
+  };
+
+  const handleStopWalking = () => {
+    soundManager.playSnap();
+    setWalking(null);
   };
 
   const handleStopDriving = () => {
@@ -2449,7 +2483,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
       <div className={`flex-1 min-h-0 w-full flex ${isLittle ? 'portrait:flex-col' : ''} flex-row relative overflow-hidden bg-slate-200`}>
         {isLittle && (
           <LittleTray
-            hidden={!!driving}
+            hidden={!!playing}
             activePieceId={previewBlock?.blockDefinitionId ?? null}
             colorId={littleColorId}
             onPick={handleLittlePick}
@@ -3704,13 +3738,13 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                 });
               }}
               previewAssemblyBlocks={previewAssemblyBlocks}
-              driving={driving}
+              playing={playing}
               landing={landing}
               simple={isLittle}
               onTapPlace={isLittle ? handleLittleTapPlace : undefined}
             />
 
-            {mission && !driving && !isDevModeActive && activeCategory !== 'learn' && (
+            {mission && !playing && !isDevModeActive && activeCategory !== 'learn' && (
               <React.Fragment key={mission.id}>
                 <MissionCard
                   mission={mission}
@@ -3722,6 +3756,8 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
 
             {driving ? (
               <DriveControls input={driving.input} onHorn={() => soundManager.playHorn()} onExit={handleStopDriving} />
+            ) : walking ? (
+              <WalkControls input={walking.input} onExit={handleStopWalking} />
             ) : isLittle ? (
               <LittleActions
                 placing={!!previewBlock}
@@ -3733,22 +3769,37 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                 onDelete={previewBlock ? handleCancelPlacement : handleDeleteSelected}
                 onUndo={previewBlock ? handleCancelPlacement : handleUndo}
                 onDrive={handleStartDriving}
+                onWalk={canWalk ? handleStartWalking : undefined}
                 onExit={onBack}
                 onMorePieces={() => changeLevel('explorer')}
               />
-            ) : vehicleToDrive && !previewBlock && !previewAssemblyBlocks && !isDevModeActive && activeCategory !== 'learn' && (
-              <button
-                type="button"
-                onClick={handleStartDriving}
-                aria-label="Conducir mi vehículo"
-                className="absolute bottom-16 md:bottom-20 left-1/2 -translate-x-1/2 z-20 h-16 pl-5 pr-6 rounded-full bg-emerald-500 hover:bg-emerald-600 border-4 border-white shadow-2xl text-white font-display font-black text-xl flex items-center gap-2 whitespace-nowrap active:scale-95 transition-transform"
-              >
-                <Play size={30} fill="currentColor" aria-hidden />
-                <span>¡A rodar!</span>
-              </button>
+            ) : (vehicleToDrive || canWalk) && !previewBlock && !previewAssemblyBlocks && !isDevModeActive && activeCategory !== 'learn' && (
+              <div className="absolute bottom-16 md:bottom-20 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3">
+                {canWalk && (
+                  <button
+                    type="button"
+                    onClick={handleStartWalking}
+                    aria-label="Pasear con ENERGY"
+                    className="size-16 rounded-full bg-violet-600 hover:bg-violet-700 border-4 border-white shadow-2xl flex items-center justify-center active:scale-95 transition-transform"
+                  >
+                    <EnergyFace size={46} />
+                  </button>
+                )}
+                {vehicleToDrive && (
+                  <button
+                    type="button"
+                    onClick={handleStartDriving}
+                    aria-label="Conducir mi vehículo"
+                    className="h-16 pl-5 pr-6 rounded-full bg-emerald-500 hover:bg-emerald-600 border-4 border-white shadow-2xl text-white font-display font-black text-xl flex items-center gap-2 whitespace-nowrap active:scale-95 transition-transform"
+                  >
+                    <Play size={30} fill="currentColor" aria-hidden />
+                    <span>¡A rodar!</span>
+                  </button>
+                )}
+              </div>
             )}
 
-            {saveFailed && !driving && (
+            {saveFailed && !playing && (
               <StorageNotice
                 onRetry={handleRetrySave}
                 className={isLittle ? 'absolute top-20 left-3 z-20' : 'absolute bottom-3 left-3 z-20'}
@@ -3833,7 +3884,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
 
         {isLittle && (
           <LittleColors
-            hidden={!!driving}
+            hidden={!!playing}
             colorId={previewBlock?.colorId ?? selectedBlockInstance?.colorId ?? littleColorId}
             onColor={handleLittleColor}
           />

@@ -262,6 +262,28 @@ class SoundManager {
     this.createOscillator('triangle', 494, 494, 0.3, 0.09);
   }
 
+  /** Paso de ENERGY: apenas un toque de plástico, porque se repite mucho. */
+  playStep() {
+    this.init();
+    const pitch = 420 * this.vary();
+    this.createOscillator('sine', pitch, pitch * 0.7, 0.05, 0.035);
+  }
+
+  playJump() {
+    this.init();
+    this.createOscillator('sine', 280, 620, 0.2, 0.1);
+  }
+
+  playLand() {
+    this.init();
+    this.createOscillator('sine', 240, 130, 0.1, 0.08);
+  }
+
+  playDoor() {
+    this.init();
+    this.createOscillator('triangle', 330, 440, 0.16, 0.06);
+  }
+
   startMotor() {
     this.init();
     this.stopMotor();

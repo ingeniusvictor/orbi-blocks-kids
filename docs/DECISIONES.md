@@ -33,3 +33,8 @@
 | 29 | El paisaje no toca la mesa, no recibe toques ni da sombra | Construir va primero, y así no cuesta fluidez | No aplica |
 | 30 | Multiplicar la luz de los mundos por unas dos veces | Se diseñaron con la escala antigua de three.js y se veían a menos de la mitad de su brillo | Se rehaga la iluminación |
 | 31 | Tocar una pieza la usa de base; el borde permite correrla | Cada toque desviaba la torre una casilla | Pruebas con niños |
+| 32 | ENERGY pisa el dibujo de las piezas, no sus casillas | Así una rampa se sube y una puerta se cruza, como el niño espera al verlas | No aplica |
+| 33 | Un piso se sube solo; mantener el salto hace flotar | Con cuatro años, saltar justo a tiempo frustra; flotando se llega a todo lo construido | Pruebas con niños |
+| 34 | ENERGY no puede caerse de la mesa ni perder | Es un paseo, no una prueba de habilidad | Nunca |
+| 35 | Apartar las piezas que lo tapan en vez de meter la cámara en la casa | Dentro de un cuarto pequeño la cámara quedaba dentro de las paredes | Pruebas con niños |
+| 36 | ENERGY lleva una sombra propia y simple | Rehacer la sombra de toda la creación en cada cuadro es lo más caro de dibujar | Mejore el sistema de sombras |

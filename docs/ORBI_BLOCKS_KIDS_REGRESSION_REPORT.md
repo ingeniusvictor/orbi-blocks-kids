@@ -98,3 +98,27 @@ El equipo estaba más cargado que en la medición anterior (39 FPS con 600 pieza
 - 672 pruebas en verde, 37 nuevas y ninguna anterior modificada. Cero avisos en `npm audit`.
 
 **Sin verificar:** Vercel (los archivos están listos, pero no se ha publicado), una tableta real, Safari, Firefox y que Máximo entienda los dibujos sin ayuda.
+
+## Pasear con ENERGY
+
+**HECHO VERIFICADO** en Chrome, con teclado y con toques simulados, a 390x844, 844x390, 1024x768 y 1280x800:
+
+- ENERGY subió una escalera de cuatro pisos sin saltar, flotó hasta un techo, abrió una puerta, entró en la casa y salió. [Capturas](evidencia/paseo-con-energy.jpg).
+- Al volver, la creación guardada tenía las mismas piezas y nada quedó oculto. Sin errores de consola.
+- Conducir sigue funcionando igual.
+- Empezar el paseo con 600 piezas tarda entre 0,25 y 0,4 s.
+
+**Fluidez, sin conclusión absoluta.** El equipo funcionaba con batería y rendía menos de la mitad que en las mediciones anteriores. En la gráfica Intel, a 1280x800, dentro de la misma sesión:
+
+| Piezas | Construyendo | Paseo quieto | Caminando | Flotando |
+|---|---|---|---|---|
+| 600 | 12 FPS | 16 a 18 FPS | 15 FPS | 9 FPS |
+| 60 | 30 a 34 FPS | 24 FPS | 40 FPS, caminando y flotando a la vez | |
+
+El cálculo del personaje no aparece entre lo más costoso: el límite es la gráfica. Hay que repetir la medición con el equipo enchufado.
+
+**Pruebas:** 695, 23 nuevas y ninguna anterior modificada. En la ejecución completa, con batería y en paralelo, dos pruebas lentas anteriores superaron su límite de 5 s; repetidas solas, pasaron. Cero avisos en `npm audit`.
+
+**Defectos anteriores encontrados, sin corregir:** la «Puerta Arquitectónica 2x1x3» (`HABITAT-01`) mide 3 pisos, pero está registrada con 1 y se dibuja hundida en la mesa. La cabina del auto (`motion-06`) se dibuja como una puerta. Corregirlas cambia piezas de creaciones guardadas y necesita una migración.
+
+**Sin verificar:** una tableta real, Safari, Firefox, cómo suenan los pasos y que Máximo lo maneje sin ayuda.

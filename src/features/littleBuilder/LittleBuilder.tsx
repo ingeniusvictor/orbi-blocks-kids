@@ -11,6 +11,7 @@ import {
   Atom, Check, Droplet, Flame, Heart, House, Infinity as InfinityIcon, LayoutGrid, Magnet, Play,
   RotateCw, Sparkles, Sun, Trash2, Undo2, Wind, Zap
 } from 'lucide-react';
+import EnergyFace from '../explorer/EnergyFace';
 import { ENERGY_COLORS } from '../../data/energyColorCatalog';
 import { LITTLE_PIECES } from './builderLevel';
 
@@ -119,6 +120,8 @@ interface LittleActionsProps {
   onDelete: () => void;
   onUndo: () => void;
   onDrive: () => void;
+  /** Falta cuando no hay nada construido que visitar. */
+  onWalk?: () => void;
   onExit: () => void;
   onMorePieces: () => void;
 }
@@ -140,7 +143,7 @@ export function LittleActions(props: LittleActionsProps) {
       </button>
 
       {/* Los botones no cambian de sitio: así se aprenden con la mano, sin leer */}
-      <div className="absolute bottom-3 inset-x-0 z-20 flex items-end justify-center gap-2.5 pointer-events-none [&>button]:pointer-events-auto">
+      <div className="absolute bottom-3 inset-x-0 z-20 flex items-end justify-center gap-2.5 max-[400px]:gap-1 pointer-events-none [&>button]:pointer-events-auto [&>button]:shrink-0 max-[355px]:[&>button]:!size-14">
         <button type="button" aria-label="Deshacer" disabled={!props.canUndo} onClick={props.onUndo} className={`${ROUND} bg-amber-400 text-amber-950`}>
           <Undo2 size={32} aria-hidden />
         </button>
@@ -150,6 +153,11 @@ export function LittleActions(props: LittleActionsProps) {
         <button type="button" aria-label="Borrar" disabled={!props.hasTarget} onClick={props.onDelete} className={`${ROUND} bg-rose-500 text-white`}>
           <Trash2 size={30} aria-hidden />
         </button>
+        {props.onWalk && !props.placing && (
+          <button type="button" aria-label="Pasear con ENERGY" onClick={props.onWalk} className={`${ROUND} bg-violet-600`}>
+            <EnergyFace size={46} />
+          </button>
+        )}
         {props.canDrive && !props.placing ? (
           <button type="button" aria-label="Conducir mi vehículo" onClick={props.onDrive} className={`${ROUND} !size-20 bg-emerald-500 text-white`}>
             <Play size={40} fill="currentColor" aria-hidden />

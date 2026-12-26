@@ -11,10 +11,11 @@ Un constructor 3D de maxi bloques para jugar en familia, inspirado en las creaci
 - **Multiverso:** un mapa 3D para viajar entre once mundos, con una idea para construir en cada uno.
 - Encaje por conectores, apilado y giros de 45°.
 - **Pequeño constructor:** ocho piezas y botones grandes para empezar; el taller completo está a un toque.
+- **Pasear con ENERGY:** el robot de ORBI camina, salta y flota por la creación, sube escaleras y entra por las puertas.
 - **¡A rodar!:** los autos y trenes construidos se conducen por la mesa, sin modificar la creación.
 - Tren y avión de ejemplo, guías para números y letras, galería con miniaturas y zona de adultos.
 
-**Todavía no incluye** aviones que vuelen, mecanismos, personajes ni sonido grabado. Ver la [hoja de ruta](docs/ORBI_BLOCKS_KIDS_PREMIUM_ROADMAP.md).
+**Todavía no incluye** aviones que vuelen, mecanismos, otros personajes ni sonido grabado. Ver la [hoja de ruta](docs/ORBI_BLOCKS_KIDS_PREMIUM_ROADMAP.md).
 
 ## Empezar
 

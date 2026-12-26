@@ -16,7 +16,7 @@ El automóvil conducible (F3) pasa **antes** que el pulido gráfico completo (F2
 | 🟡 | **Multiverso y misiones** | Mapa 3D de once mundos, paisajes, una idea por mundo y versión web | Construido y VALIDADO con toques simulados. **Falta** probarlo con Máximo, aprobar el arte y publicarlo en Vercel |
 | 5 | **F1 Block System** | ConstructionGraph, mover conjuntos y piezas por parámetros | 200 piezas; una torre se mueve entera |
 | 6 | **F4 un mundo completo** | Un solo mundo rehecho a fondo; HYDRO es candidato por tener más base | Aprobación del director creativo |
-| 7 | **F5 exploración** | Tren, avión y paseo por la creación | Recorrer una ciudad propia |
+| 🟡 | **F5 exploración** | Paseo por la creación con ENERGY: hecho y VALIDADO con toques simulados. Pendiente: volar los aviones y subirse a los vehículos | Recorrer una ciudad propia. **Falta** que Máximo lo haga sin ayuda |
 | 8 | **F6 aprender y familia** | Corregir números y letras, foto, copia de seguridad y turnos | Las 37 guías se pueden construir |
 | 9 | **F7 estudio creativo** | Reglas visuales y miniaventuras, siempre locales | Por definir tras F5 |
 | 10 | **F8 publicación** | Revisión legal, licencias, tabletas reales | Lista de verificación completa |

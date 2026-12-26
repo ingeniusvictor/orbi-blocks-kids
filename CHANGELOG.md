@@ -1,5 +1,15 @@
 # Cambios
 
+## [Sin publicar] Pasear con ENERGY, 25-12-2026
+
+### Añadido
+- **ENERGY camina por lo que se construyó.** Se entra con el botón de su cara, en los dos niveles, cuando hay al menos una pieza.
+- Sube solo los bloques de un piso, las escaleras y las rampas. Un botón salta y, si se mantiene, flota hasta cualquier altura construida.
+- Pasa bajo puentes y portales. El marco de puerta se abre cuando se acerca.
+- Un disco para caminar y un botón para saltar, o teclado. Arrastrar en otra parte gira la cámara.
+- Lo que tapa a ENERGY se aparta mientras tapa, como en una casa de muñecas.
+- No se cae de la mesa ni puede perder. La creación no cambia.
+
 ## [Sin publicar] Multiverso, 25-12-2026
 
 ### Añadido

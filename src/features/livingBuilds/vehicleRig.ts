@@ -28,6 +28,8 @@ const MAX_FRAME_TIME = 0.1;
 
 export class VehicleRig {
   state: DriveState;
+  /** Un vehículo en marcha arrastra su sombra: se rehace en cada cuadro. */
+  readonly shadowsStale = true;
   private rest = new Map<string, THREE.Vector3>();
   private wheels: Wheel[] | null = null;
   private wheelOwners: THREE.Object3D[] = [];

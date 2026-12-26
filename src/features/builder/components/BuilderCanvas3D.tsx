@@ -15,6 +15,7 @@ import { getColorById, getEnergyColorById } from '../../../data/colorCatalog';
 import { areDevToolsEnabled } from '../../../shared/devTools';
 import { getRenderCenterHeight } from '../engine/pieceTransform';
 import { DrivingSession, VehicleRig } from '../../livingBuilds/vehicleRig';
+import { WalkRig, WalkSession } from '../../explorer/walkRig';
 import { getLittleCameraView, LittleFramingContext } from '../../littleBuilder/littleFraming';
 import { alignOverPiece } from '../../littleBuilder/stackMagnet';
 import { PiecePrototypeCache } from '../engine/pieceMeshPrototype';
@@ -933,6 +934,16 @@ export function createPhysicalVisualMesh(
     const knobMesh = new THREE.Mesh(knobGeom, handlePlateMat);
     knobMesh.position.set(0.56, -0.06, 0.13);
     bodyGroup.add(knobMesh);
+
+    // La hoja y sus adornos giran juntos sobre las bisagras cuando ENERGY pasa por la puerta
+    const doorLeaf = new THREE.Group();
+    doorLeaf.userData = { isDoorLeaf: true };
+    doorLeaf.position.set(-0.75, 0, -0.06);
+    [doorLeafMesh, upperTrimMesh, lowerTrimMesh, handlePlateMesh, knobMesh].forEach(part => {
+      part.position.sub(doorLeaf.position);
+      doorLeaf.add(part);
+    });
+    bodyGroup.add(doorLeaf);
 
     // Physical Hinge Knuckles (on left jamb exterior)
     const hingeGeom = new THREE.CylinderGeometry(0.06, 0.06, 0.24, 12);
@@ -3180,7 +3191,8 @@ interface BuilderCanvas3DProps {
   onUpdateGhostInstance?: (instance: LearnGhostInstance) => void;
   previewAssemblyBlocks?: BlockInstance[] | null;
   /** Mientras existe, la mesa no se edita: el vehículo rueda y la cámara lo sigue. */
-  driving?: DrivingSession | null;
+  /** Conducir o pasear por la creación, sin modificarla. */
+  playing?: DrivingSession | WalkSession | null;
   /** Piezas recién puestas: caen, se asientan y suenan al tocar. */
   landing?: Landing | null;
   /** Pequeño constructor: sin consejos escritos ni ejes X/Y/Z. */
@@ -3221,13 +3233,13 @@ export default function BuilderCanvas3D({
   onSelectGhostInstance,
   onUpdateGhostInstance,
   previewAssemblyBlocks = null,
-  driving = null,
+  playing = null,
   landing = null,
   simple = false,
   onTapPlace
 }: BuilderCanvas3DProps) {
-  const hiddenWhileDriving = driving ? { display: 'none' } : undefined;
-  const technicalOverlayStyle = driving || simple ? { display: 'none' } : undefined;
+  const hiddenWhilePlaying = playing ? { display: 'none' } : undefined;
+  const technicalOverlayStyle = playing || simple ? { display: 'none' } : undefined;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const geometryCacheRef = useRef<{ [key: string]: THREE.BufferGeometry }>({});
   const piecePrototypesRef = useRef(new PiecePrototypeCache());
@@ -3247,8 +3259,8 @@ export default function BuilderCanvas3D({
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
-  const vehicleRigRef = useRef<VehicleRig | null>(null);
-  const cameraAfterDrivingRef = useRef<{ position: THREE.Vector3; target: THREE.Vector3; at: number } | null>(null);
+  const playRigRef = useRef<VehicleRig | WalkRig | null>(null);
+  const cameraAfterPlayingRef = useRef<{ position: THREE.Vector3; target: THREE.Vector3; at: number } | null>(null);
 
   const [activeQualityPresetId, setActiveQualityPresetId] = React.useState<'QUALITY_LOW' | 'QUALITY_BALANCED' | 'QUALITY_HIGH'>(qualityPresetId);
   const devToolsEnabled = areDevToolsEnabled();
@@ -3621,7 +3633,7 @@ export default function BuilderCanvas3D({
   }, [onUpdateBlock, onSelectBlock, onUpdatePreviewPosition, onConfirmPlacement, onTapPlace, simple]);
 
   const handleRecenterCamera = React.useCallback(() => {
-    if (vehicleRigRef.current) return;
+    if (playRigRef.current) return;
     applyWorldCameraPreset({
       worldId: activeScenario.id,
       mode: "animated",
@@ -3810,10 +3822,10 @@ export default function BuilderCanvas3D({
       // Call canonical camera fit on resize
       const camera = cameraRef.current;
       const controls = controlsRef.current;
-      if (vehicleRigRef.current) return;
+      if (playRigRef.current) return;
       // Al dejar de conducir reaparecen los paneles: se vuelve a la vista que había, no a la inicial
-      const previousView = cameraAfterDrivingRef.current;
-      cameraAfterDrivingRef.current = null;
+      const previousView = cameraAfterPlayingRef.current;
+      cameraAfterPlayingRef.current = null;
       if (camera && controls && previousView && Date.now() - previousView.at < 1000) {
         camera.position.copy(previousView.position);
         controls.target.copy(previousView.target);
@@ -4425,7 +4437,7 @@ export default function BuilderCanvas3D({
     };
 
     const onPointerDown = (event: PointerEvent) => {
-      if (vehicleRigRef.current) return;
+      if (playRigRef.current) return;
       if (!containerRef.current) return;
 
       pointersDown.add(event.pointerId);
@@ -4609,7 +4621,7 @@ export default function BuilderCanvas3D({
     };
 
     const onPointerMove = (event: PointerEvent) => {
-      if (vehicleRigRef.current) return;
+      if (playRigRef.current) return;
       if (onTapPlaceRef.current && previewBlockRef.current && !cameraGesture) {
         // Una pieza sacada de la bandeja llega ya con el dedo apoyado, sin pointerdown aquí
         if (carryingPointer === null && pointersDown.size === 0 && (event.buttons & 1)) startCarrying(event.pointerId);
@@ -4996,7 +5008,7 @@ export default function BuilderCanvas3D({
     };
 
     const onDblClick = (event: MouseEvent) => {
-      if (vehicleRigRef.current) return;
+      if (playRigRef.current) return;
       if (previewBlockRef.current && onConfirmPlacementRef.current) {
         event.preventDefault();
         event.stopPropagation();
@@ -5024,11 +5036,11 @@ export default function BuilderCanvas3D({
       const elapsed = (frameTime - lastFrameTime) / 1000;
       lastFrameTime = frameTime;
       const pieceMoving = snapMotionRef.current?.update(elapsed) || isDraggingRef.current;
-      const vehicleRig = vehicleRigRef.current;
-      if (vehicleRig) vehicleRig.update(elapsed, camera, controls.target);
+      const playRig = playRigRef.current;
+      if (playRig) playRig.update(elapsed, camera, controls.target);
       else controls.update();
 
-      if (!vehicleRig && cameraTransitionRef.current && cameraTransitionRef.current.active) {
+      if (!playRig && cameraTransitionRef.current && cameraTransitionRef.current.active) {
         const trans = cameraTransitionRef.current;
         const elapsed = Date.now() - trans.startTime;
         const t = Math.min(1, elapsed / trans.duration);
@@ -5071,7 +5083,7 @@ export default function BuilderCanvas3D({
 
       // El repaso periódico cubre lo imprevisto, como que el navegador reinicie la gráfica
       shadowFrame = (shadowFrame + 1) % 60;
-      if (shadowsStaleRef.current || pieceMoving || vehicleRig || decorationMoving || shadowFrame === 0) {
+      if (shadowsStaleRef.current || pieceMoving || playRig?.shadowsStale || decorationMoving || shadowFrame === 0) {
         renderer.shadowMap.needsUpdate = true;
         shadowsStaleRef.current = false;
       }
@@ -7557,28 +7569,31 @@ export default function BuilderCanvas3D({
     });
   }, [landing]);
 
-  // Conducir: va después de colocar las piezas, porque mueve sus dibujos
+  // Conducir o pasear: va después de colocar las piezas, porque usa sus dibujos
   useEffect(() => {
     const camera = cameraRef.current;
     const controls = controlsRef.current;
-    if (!driving || !camera || !controls) return;
+    if (!playing || !camera || !controls || !sceneRef.current) return;
     snapMotionRef.current?.finish();
     const { gridWidth, gridDepth } = activeScenarioRef.current;
     const view = { position: camera.position.clone(), target: controls.target.clone() };
-    const rig = new VehicleRig(driving, id => blockMeshesRef.current[id], gridWidth, gridDepth);
+    const getPiece = (id: string) => blockMeshesRef.current[id];
+    const rig = 'kind' in playing
+      ? new WalkRig(playing, getPiece, gridWidth, gridDepth, sceneRef.current, camera)
+      : new VehicleRig(playing, getPiece, gridWidth, gridDepth);
     controls.enabled = false;
     if (cameraTransitionRef.current) cameraTransitionRef.current.active = false;
-    vehicleRigRef.current = rig;
+    playRigRef.current = rig;
     return () => {
       rig.dispose();
-      vehicleRigRef.current = null;
+      playRigRef.current = null;
       controls.enabled = true;
       camera.position.copy(view.position);
       controls.target.copy(view.target);
       controls.update();
-      cameraAfterDrivingRef.current = { ...view, at: Date.now() };
+      cameraAfterPlayingRef.current = { ...view, at: Date.now() };
     };
-  }, [driving]);
+  }, [playing]);
 
   const previewDiagnostics = React.useMemo(() => {
     const scene = sceneRef.current;
@@ -8338,7 +8353,7 @@ export default function BuilderCanvas3D({
       {/* Centrar Mesa / Ver Mesa Completa Button */}
       <button
         onClick={handleRecenterCamera}
-        style={hiddenWhileDriving}
+        style={hiddenWhilePlaying}
         aria-label={simple ? 'Ver mi construcción' : undefined}
         className={simple
           ? 'absolute top-20 right-3 z-20 size-14 rounded-full bg-white/95 border-4 border-white shadow-xl text-2xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer select-none'
@@ -8465,7 +8480,7 @@ export default function BuilderCanvas3D({
       )}
 
       {/* 🧭 DISTRICT & CHUNKS CONTROLLER (BLOCK CITY ON-SCREEN DASHBOARD) */}
-      {activeScenario.id === 'mesa-block-city' && !driving && !simple && (
+      {activeScenario.id === 'mesa-block-city' && !playing && !simple && (
         <>
           {/* Main Toggle Button */}
           <button

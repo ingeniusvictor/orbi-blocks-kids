@@ -24,6 +24,21 @@ interface DriveControlsProps {
   onExit: () => void;
 }
 
+/** Salida del juego hacia el taller, igual al conducir y al pasear. */
+export function BackToBuildButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Volver a construir"
+      className="pointer-events-auto h-16 px-5 rounded-3xl bg-amber-400 border-4 border-white shadow-xl font-display font-black text-amber-950 text-lg flex items-center gap-2 active:scale-95"
+    >
+      <span className="text-3xl" aria-hidden>🧱</span>
+      <span className="hidden sm:inline">Construir</span>
+    </button>
+  );
+}
+
 export default function DriveControls({ input, onHorn, onExit }: DriveControlsProps) {
   // Un mismo mando puede estar pulsado a la vez por un dedo y por una tecla
   const sources = useRef(new Map<string, Pedal>());
@@ -102,15 +117,7 @@ export default function DriveControls({ input, onHorn, onExit }: DriveControlsPr
   return (
     <div className="absolute inset-0 z-30 pointer-events-none select-none" role="group" aria-label="Conducir">
       <div className="absolute top-3 left-3 right-3 flex justify-between">
-        <button
-          type="button"
-          onClick={onExit}
-          aria-label="Volver a construir"
-          className="pointer-events-auto h-16 px-5 rounded-3xl bg-amber-400 border-4 border-white shadow-xl font-display font-black text-amber-950 text-lg flex items-center gap-2 active:scale-95"
-        >
-          <span className="text-3xl" aria-hidden>🧱</span>
-          <span className="hidden sm:inline">Construir</span>
-        </button>
+        <BackToBuildButton onClick={onExit} />
         <button
           type="button"
           onPointerDown={onHorn}

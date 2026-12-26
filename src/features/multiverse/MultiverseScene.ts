@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { createToyRoom, giveToyShine, ToyRoom } from '../builder/engine/toyShine';
 import { BrickKit, BrickSet } from './brickKit';
+import { drawEnergy } from './energyCharacter';
 import { LANDMARKS } from './landmarks';
 import { createSkyDome, createStars, disposeDrawing } from './sky';
 import { PORTAL_WORLDS } from './worlds';
@@ -19,24 +20,6 @@ const HALF_VIEW = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 const TRAVEL_SECONDS = 1.1;
 /** Recorrido del dedo que deja de ser un toque. */
 const DRAG_PX = 10;
-
-/** ENERGY, el protagonista dorado del universo ORBI, armado con maxi piezas. */
-export function drawEnergy(k: BrickKit): void {
-  k.ball(0, 0, 0, 1.7, '#f4f7fb')
-    .ball(0, 0.1, 0.78, [1.2, 1.2, 0.95], '#10131f')
-    .ring(0, 0.1, 1.2, 1.17, '#ffc21a');
-  for (const side of [-1, 1]) {
-    k.ball(side * 0.42, 0.28, 1.6, [0.19, 0.29, 0.14], '#ffe04a', { glow: true })
-      .ball(side * 1.95, -0.35, 0.25, 0.5, '#ffc21a')
-      .ball(side * 1.6, 0.1, 0, 0.42, '#cbd5e1')
-      .box(side * 0.65, -2.15, 0.25, 0.95, 0.6, 1.15, '#ffc21a');
-  }
-  for (let i = -4; i <= 4; i++) {
-    const a = i * 0.24;
-    k.ball(Math.sin(a) * 0.34, 0.02 - Math.cos(a) * 0.34, 1.68, 0.055, '#ffe04a', { glow: true });
-  }
-  k.cylinder(0, 1.55, 0, 0.45, 0.4, '#ffc21a').cylinder(0, 1.9, 0, 0.13, 0.55, '#cbd5e1').ball(0, 2.65, 0, 0.36, '#ffe04a', { glow: true });
-}
 
 function drawIsland(k: BrickKit, color: string, lit: boolean): void {
   k.cylinder(0, -0.7, 0, 6, 0.7, '#ffffff').cylinder(0, -0.3, 0, 5.75, 0.31, color)

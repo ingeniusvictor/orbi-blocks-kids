@@ -72,6 +72,19 @@ La trompa curva indica cuál es el frente. Los vagones enganchados siguen a la l
 
 **Sin verificar:** que un niño lo logre sin ayuda, una tableta real y el sonido escuchado por una persona.
 
+## Pasear con ENERGY (VALIDADO en el código)
+
+Construir, visitar lo construido, ver qué falta y volver a construir. ENERGY saluda al llegar y espera.
+
+- **Un pulgar camina y el otro salta.** Un bloque de un piso se sube solo; una pared de dos lo detiene.
+- **Mantener el salto lo hace flotar**, hasta tres pisos por encima de lo más alto.
+- **Las puertas se abren solas** y, si llega un poco corrido, el juego lo acomoda.
+- **No hay enemigos, vidas ni caídas.**
+
+**Límites actuales:** los adornos de Block City y de los mundos no son sólidos; los vehículos están quietos durante el paseo.
+
+**HIPÓTESIS:** un niño de cuatro años maneja el disco y el salto sin explicación. Falta verlo jugar.
+
 ## Energías (PROPUESTA)
 
 Las diez son canon e ilimitadas. Podrían añadir vida opcional al dar ▶: FOTON ilumina, KINETRIX impulsa, AERO sopla, HYDRO ondula, GAIA hace brotar. Elegir color por gusto nunca debe penalizar.
