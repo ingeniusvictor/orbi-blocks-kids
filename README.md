@@ -29,7 +29,7 @@ Se abre en `http://localhost:5173`. En Windows también sirve `iniciar-juego.bat
 
 **En una tableta o teléfono** de la misma red wifi: `npm run tableta` y abre la dirección «Network» que aparece. Entrega el juego compilado a cualquier equipo de esa red, así que úsalo en casa. Las creaciones se guardan en cada dispositivo.
 
-**Versión web en Vercel:** el repositorio ya trae `vercel.json`. En vercel.com, *Add New → Project*, se importa este repositorio y se pulsa *Deploy*, sin cambiar nada. La dirección principal muestra la rama `main`, que todavía tiene la versión anterior; para que muestre otra, se elige en *Settings → Environments → Production → Branch Tracking*. Desde entonces, cada rama que se sube recibe además su propia dirección de prueba. No necesita claves ni variables. Mantén apagadas *Analytics* y la barra de Vercel: el juego bloquea cualquier conexión externa. Pide a los buscadores que no lo muestren (`noindex`) mientras sea una versión de prueba.
+**Versión web en Vercel:** el repositorio ya trae `vercel.json` y no necesita claves ni variables. Los pasos están en [Publicar en Vercel](docs/PUBLICAR_EN_VERCEL.md).
 
 | Comando | Para qué |
 |---|---|
