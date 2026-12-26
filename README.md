@@ -12,6 +12,7 @@ Un constructor 3D de maxi bloques para jugar en familia, inspirado en las creaci
 - Encaje por conectores, apilado y giros de 45°.
 - **Pequeño constructor:** ocho piezas y botones grandes para empezar; el taller completo está a un toque.
 - **Pasear con ENERGY:** el robot de ORBI camina, salta y flota por la creación, sube escaleras y entra por las puertas.
+- **Chispas escondidas:** una por energía, que ENERGY busca entre lo construido, con pistas de luz y sin reloj.
 - **¡A rodar!:** los autos y trenes construidos se conducen por la mesa, sin modificar la creación.
 - Tren y avión de ejemplo, guías para números y letras, galería con miniaturas y zona de adultos.
 

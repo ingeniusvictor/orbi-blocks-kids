@@ -136,3 +136,25 @@ El cálculo del personaje no aparece entre lo más costoso: el límite es la gr�
 **Pruebas:** 706, 11 nuevas y ninguna anterior modificada. Cero avisos en `npm audit`.
 
 **Límites conocidos:** el cuerpo de los chasis se dibuja más bajo que su piso, así que queda una rendija bajo cualquier pieza que se les pone encima. Una puerta antigua que conserva su medida sigue viéndose hundida; se arregla borrándola y poniendo una nueva.
+
+## Chispas escondidas
+
+**HECHO VERIFICADO** en Chrome, a 1024x640, 844x390 y 390x844, sin errores de consola:
+
+- Con el teclado y siguiendo solo las luces, ENERGY encontró a GAIA y a TERMO, incluso subiendo la escalera hasta el techo de una casa. Quedaron guardadas y la creación no cambió. [Capturas](evidencia/chispas-escondidas.jpg).
+- Las diez chispas se ven en el mapa. Construir un auto con toques y conducirlo sigue funcionando.
+- En 45 creaciones al azar y seis paseos por cada una, los 270 escondites se alcanzaron caminando.
+
+**Fluidez**, con 600 piezas en GAIA, gráfica Intel a 1280x800 y el equipo a batería. Dos medidas de cada versión compilada, alternadas:
+
+| Paseo | Sin chispa | Con chispa |
+|---|---|---|
+| Quieto | 15,2 y 14,5 FPS | 14,7 y 16,6 FPS |
+| Caminando y flotando | 9,2 y 9,2 FPS | 9,0 y 9,9 FPS |
+| Empezar el paseo | 469 y 570 ms | 609 y 610 ms |
+
+La chispa no cambia la fluidez, pero 600 piezas siguen siendo demasiadas para esta gráfica a batería. Falta medir con el equipo enchufado.
+
+**Pruebas:** 737, 31 nuevas y ninguna anterior modificada. En la ejecución completa, a batería y en paralelo, una prueba lenta anterior superó su límite de 5 s; repetida sola, pasó. Cero avisos en `npm audit`.
+
+**Sin verificar:** una tableta real, Safari, Firefox, cómo suena la risita y que Máximo entienda el botón de la lupa sin ayuda.

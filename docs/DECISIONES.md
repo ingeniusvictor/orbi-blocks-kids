@@ -40,3 +40,7 @@
 | 36 | ENERGY lleva una sombra propia y simple | Rehacer la sombra de toda la creación en cada cuadro es lo más caro de dibujar | Mejore el sistema de sombras |
 | 37 | La puerta antigua con algo encima conserva su medida (`HABITAT-01-H1`, fuera de la bandeja) | Subir lo apoyado podía chocar con otras piezas; nada de lo guardado debe moverse | No aplica |
 | 38 | La cabina es igual por los cuatro lados | El niño no tiene que saber cuál es el frente para que su auto se vea bien | Pruebas con niños |
+| 39 | La chispa se esconde entre lo construido, no en el decorado | Así cada creación del niño es el juego, y construir más da mejores escondites | Pruebas con niños |
+| 40 | Antes de esconderla, el juego recorre el camino con el movimiento real de ENERGY | Calcular los pasos fallaba en el 8 % de las creaciones caóticas; una chispa inalcanzable sería injusta | No aplica |
+| 41 | Sin contador ni «faltan 3»; cada paseo la vuelve a esconder | Ninguna energía es escasa y nada debe empujar a completar | Nunca |
+| 42 | La mesa de siempre y Block City no tienen chispa | Cada energía vive en su mundo | El director lo cambia |

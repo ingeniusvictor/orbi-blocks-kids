@@ -37,6 +37,13 @@ shared/audio/SoundManager         Sonido sintetizado
 - El taller recibe `playing`, que es conducir o pasear. Solo uno a la vez.
 - Una pieza con partes que se mueven debe marcarlas para que `pieceMeshPrototype.ts` no las fusione: `isMotionWheel` o `isDoorLeaf`.
 
+### Chispas escondidas (`features/sparks`, interruptor en `sparkProgress.ts`)
+
+- `hidingPlace.ts` explora desde donde empieza ENERGY todo lo que se alcanza caminando, puntúa los lugares y prueba el camino con `stepWalk` antes de aceptar uno. Tarda unos 30 ms.
+- `sparkHunt.ts` dibuja la chispa y las luces. `walkRig.ts` lo crea solo si la sesión trae `spark`.
+- `sparkCharacter.ts` tiene un dibujo por energía, el mismo en el paseo y en el mapa.
+- Lo encontrado se guarda en `localStorage`, en `orbi_blocks_found_sparks`. El formato de las creaciones no cambia.
+
 ### Multiverso y misiones
 
 - `features/multiverse/brickKit.ts` dibuja paisajes con instancias: un paisaje son cientos de bloques en pocas llamadas de dibujo.

@@ -1,5 +1,13 @@
 # Cambios
 
+## [Sin publicar] Chispas escondidas, 25-12-2026
+
+### Añadido
+- **Diez chispas, una por energía.** En cada mundo del multiverso, la suya se esconde durante el paseo: detrás, dentro o encima de lo que se construyó.
+- **Una pista cuando se quiera:** al tocar el botón de arriba salen tres luces que muestran por dónde caminar. También aparecen solas si se camina un buen rato sin encontrarla.
+- Al encontrarla se celebra, acompaña a ENERGY y queda jugando sobre su isla en el mapa.
+- Cada paseo la esconde en otro sitio. Sin reloj, puntos ni contador, y ningún mundo depende de encontrarla.
+
 ## [Sin publicar] Cabina y puerta, 25-12-2026
 
 ### Corregido

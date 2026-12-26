@@ -9,6 +9,7 @@ import { OrbiKidsButton, OrbiKidsIconButton, OrbiKidsModal } from '../../compone
 import { soundManager } from '../../shared/audio/SoundManager';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { readLitWorlds } from '../missions/missionProgress';
+import { readFoundSparks } from '../sparks/sparkProgress';
 import { MultiverseBackdrop } from '../multiverse/MultiverseBackdrop';
 import { MULTIVERSE_ENABLED } from '../multiverse/worlds';
 
@@ -37,6 +38,7 @@ export default function HomeView({
 }: HomeViewProps) {
   const isReducedMotion = useReducedMotion();
   const [lit] = useState(readLitWorlds);
+  const [sparks] = useState(readFoundSparks);
   
   // Parent Gate States
   const [gateStep, setGateStep] = useState<GateStep>('none');
@@ -140,7 +142,7 @@ export default function HomeView({
     <div className={`min-h-full h-full w-full relative overflow-hidden flex flex-col justify-between p-4 md:p-8 select-none ${
       MULTIVERSE_ENABLED ? 'bg-gradient-to-b from-[#0b1046] to-[#8a5cf0]' : 'bg-gradient-to-b from-sky-300 to-emerald-200'
     }`}>
-      {MULTIVERSE_ENABLED && <MultiverseBackdrop calm={isReducedMotion} lit={lit} />}
+      {MULTIVERSE_ENABLED && <MultiverseBackdrop calm={isReducedMotion} lit={lit} sparks={sparks} />}
 
       <header className="relative w-full flex justify-between items-start max-w-6xl mx-auto">
         <span className="font-display font-black text-xs md:text-sm text-white/90 tracking-[0.2em] uppercase pt-4 pl-2">

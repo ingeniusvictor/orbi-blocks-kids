@@ -95,6 +95,8 @@ import { LIVING_BUILDS_ENABLED } from '../livingBuilds/featureFlag';
 import { BuilderLevel, LITTLE_BUILDER_ENABLED, writeBuilderLevel } from '../littleBuilder/builderLevel';
 import { MissionCard } from '../missions/MissionCard';
 import { getMission } from '../missions/missions';
+import { SparkBadge } from '../sparks/SparkBadge';
+import { saveFoundSpark, SPARKS_ENABLED } from '../sparks/sparkProgress';
 import { getPortalByWorldId, MULTIVERSE_ENABLED } from '../multiverse/worlds';
 import { findFriendlySpot } from '../littleBuilder/friendlySpot';
 import { LittleActions, LittleColors, LittleTray } from '../littleBuilder/LittleBuilder';
@@ -874,6 +876,10 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   // Pasear con ENERGY por lo construido, también sin modificarlo
   const [walking, setWalking] = useState<WalkSession | null>(null);
   const canWalk = EXPLORER_ENABLED && blocks.length > 0;
+  const portal = MULTIVERSE_ENABLED ? getPortalByWorldId(scenarioId) : undefined;
+  // La chispa de cada energía vive en su propio mundo; la ciudad y la mesa no tienen
+  const spark = SPARKS_ENABLED && portal && portal.id !== 'city' ? portal : undefined;
+  const [sparkFound, setSparkFound] = useState(false);
   const playing = driving || walking;
   const [landing, setLanding] = useState<Landing | null>(null);
   // El taller completo se oculta sin desmontarse: la escena 3D y lo que se construye no se reinician
@@ -912,14 +918,21 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     setMobileCatalogOpen(false);
     setMobileControlsOpen(false);
     soundManager.playJump();
+    setSparkFound(false);
     setWalking({
       kind: 'walk',
       blocks,
       cells: getTableFootprint(scenarioId, surface.columns, surface.rows).activeCellMask,
       input: { current: createWalkInput() },
       reducedMotion,
+      spark,
       onEvent: event => {
-        if (event === 'step') soundManager.playStep();
+        if (event === 'spark-found') {
+          soundManager.playCelebration();
+          if (spark) saveFoundSpark(spark.id);
+          setSparkFound(true);
+        } else if (event === 'spark-near') soundManager.playGiggle();
+        else if (event === 'step') soundManager.playStep();
         else if (event === 'land') soundManager.playLand();
         else if (event === 'door') soundManager.playDoor();
         else soundManager.playJump();
@@ -2293,7 +2306,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   };
 
   const selectedBlockInstance = blocks.find((b) => b.instanceId === selectedBlockId);
-  const mission = MULTIVERSE_ENABLED ? getMission(getPortalByWorldId(scenarioId)?.id) : undefined;
+  const mission = MULTIVERSE_ENABLED ? getMission(portal?.id) : undefined;
 
   const renderEnergySelector = (selectedId: string, onSelect: (id: string) => void, layout: 'horizontal' | 'grid' = 'horizontal') => {
     const isGrid = layout === 'grid';
@@ -3763,7 +3776,16 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
             {driving ? (
               <DriveControls input={driving.input} onHorn={() => soundManager.playHorn()} onExit={handleStopDriving} />
             ) : walking ? (
-              <WalkControls input={walking.input} onExit={handleStopWalking} />
+              <>
+                <WalkControls input={walking.input} onExit={handleStopWalking} />
+                {spark && (
+                  <SparkBadge
+                    world={spark}
+                    found={sparkFound}
+                    onHint={() => { soundManager.playGiggle(); walking.input.current.hint = true; }}
+                  />
+                )}
+              </>
             ) : isLittle ? (
               <LittleActions
                 placing={!!previewBlock}

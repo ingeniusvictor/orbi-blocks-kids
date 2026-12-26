@@ -7,20 +7,20 @@ import { useEffect, useRef, useState } from 'react';
 import { MultiverseScene } from './MultiverseScene';
 
 /** El multiverso girando detrás de la portada. Sin WebGL queda el cielo pintado. */
-export function MultiverseBackdrop({ calm, lit }: { calm: boolean; lit: ReadonlySet<string> }) {
+export function MultiverseBackdrop({ calm, lit, sparks }: { calm: boolean; lit: ReadonlySet<string>; sparks: ReadonlySet<string> }) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const [initialLit] = useState(lit);
+  const [initial] = useState({ lit, sparks });
 
   useEffect(() => {
     if (!hostRef.current) return;
     let scene: MultiverseScene;
     try {
-      scene = new MultiverseScene(hostRef.current, { calm, lit: initialLit, showcase: true });
+      scene = new MultiverseScene(hostRef.current, { calm, ...initial, showcase: true });
     } catch {
       return;
     }
     return () => scene.dispose();
-  }, [calm, initialLit]);
+  }, [calm, initial]);
 
   return <div ref={hostRef} aria-hidden="true" className="absolute inset-0 pointer-events-none" />;
 }

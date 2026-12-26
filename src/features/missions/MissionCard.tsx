@@ -8,12 +8,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Star, X } from 'lucide-react';
 import { BuildThumbnail } from '../../components/BuildThumbnail';
+import { Party } from '../../components/Party';
 import { soundManager } from '../../shared/audio/SoundManager';
 import { BlockInstance } from '../../types';
 import { lightWorld } from './missionProgress';
 import { getMissionProgress, Mission } from './missions';
-
-const PARTY_MS = 3600;
 
 interface MissionCardProps {
   mission: Mission;
@@ -39,12 +38,6 @@ export function MissionCard({ mission, blocks, className = '' }: MissionCardProp
     setOpen(false);
     setParty(true);
   }, [blocks, done, mission.id]);
-
-  useEffect(() => {
-    if (!party) return;
-    const timer = setTimeout(() => setParty(false), PARTY_MS);
-    return () => clearTimeout(timer);
-  }, [party]);
 
   const dots = (
     <span className="flex justify-center gap-1" aria-hidden="true">
@@ -84,12 +77,7 @@ export function MissionCard({ mission, blocks, className = '' }: MissionCardProp
       )}
 
       {party && (
-        <div role="status" className="absolute inset-0 z-30 flex flex-col items-center justify-start pt-[14%] gap-1 pointer-events-none">
-          <span className="orbi-core-lit block text-amber-500 drop-shadow-xl">
-            <Star size={150} fill="#FFD83D" strokeWidth={1.2} aria-hidden />
-          </span>
-          <span className="px-6 py-2 rounded-full bg-white border-4 border-amber-300 shadow-xl font-display font-black text-2xl text-indigo-950">¡Lo lograste!</span>
-        </div>
+        <Party picture={<Star size={150} fill="#FFD83D" strokeWidth={1.2} aria-hidden />} onEnd={() => setParty(false)}>¡Lo lograste!</Party>
       )}
     </>
   );

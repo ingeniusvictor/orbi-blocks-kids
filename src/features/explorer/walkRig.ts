@@ -8,6 +8,8 @@
 
 import * as THREE from 'three';
 import { BlockInstance } from '../../types';
+import { PortalWorld } from '../multiverse/worlds';
+import { SparkEvent, SparkHunt } from '../sparks/sparkHunt';
 import { EnergyFigure, STRIDE } from './energyFigure';
 import { BODY_HEIGHT, createWalkState, STEP, stepWalk, WalkCommand, WalkEvent, WalkState } from './walkSimulation';
 import { createWalkWorld, isBlocked, WalkWorld } from './walkWorld';
@@ -19,6 +21,8 @@ export interface WalkInput {
   jump: boolean;
   /** Giro de cámara pendiente, en radianes, pedido al arrastrar el dedo. */
   look: number;
+  /** Se pidió una pista para encontrar la chispa. */
+  hint: boolean;
 }
 
 export interface WalkSession {
@@ -28,13 +32,17 @@ export interface WalkSession {
   cells: boolean[][];
   input: { current: WalkInput };
   reducedMotion: boolean;
-  onEvent: (event: WalkEvent | 'step' | 'door') => void;
+  /** Energía cuya chispa se esconde en este paseo. */
+  spark?: Pick<PortalWorld, 'id' | 'hex'>;
+  onEvent: (event: WalkEvent | SparkEvent | 'step' | 'door') => void;
 }
 
-export const createWalkInput = (): WalkInput => ({ right: 0, forward: 0, jump: false, look: 0 });
+export const createWalkInput = (): WalkInput => ({ right: 0, forward: 0, jump: false, look: 0, hint: false });
 
 interface Door { id: string; x: number; y: number; h: number; open: number; side: number }
 
+/** Distancia de la cámara a ENERGY. */
+const DISTANCE = 6.6;
 const MAX_FRAME_TIME = 0.1;
 const CAMERA_TURN = 0.7;
 const DOOR_REACH = 2;
@@ -51,6 +59,7 @@ export class WalkRig {
   readonly world: WalkWorld;
   /** Algo que da sombra cambió en este cuadro. */
   shadowsStale = false;
+  readonly hunt: SparkHunt | null = null;
   private readonly figure: EnergyFigure;
   private readonly doors: Door[] = [];
   private readonly focus = new THREE.Vector3();
@@ -78,6 +87,15 @@ export class WalkRig {
       x: camera.position.x + tableWidth / 2, y: camera.position.z + tableDepth / 2
     });
     this.yaw = this.state.heading;
+    if (session.spark) {
+      const back = Math.cos(TILTS[0]) * DISTANCE;
+      this.hunt = new SparkHunt(session.spark, this.world, session.blocks, this.state, {
+        x: this.state.x - Math.cos(this.yaw) * back,
+        y: this.state.y - Math.sin(this.yaw) * back,
+        h: this.state.h + BODY_HEIGHT * 0.8 + Math.sin(TILTS[0]) * DISTANCE
+      }, session.reducedMotion, tableWidth, tableDepth);
+      scene.add(this.hunt.root);
+    }
     // Recibe al niño mirándolo; al caminar se da vuelta
     this.state.heading += Math.PI;
     this.figure = new EnergyFigure(session.reducedMotion);
@@ -118,6 +136,9 @@ export class WalkRig {
     this.figure.update(time, this.state, x, z, this.greeting);
     this.moveDoors(time);
     this.followWithCamera(time, camera, target, x, z);
+    if (input.current.hint) this.hunt?.showHint();
+    input.current.hint = false;
+    this.hunt?.update(time, this.state, camera, onEvent);
   }
 
   private getCommand(): WalkCommand {
@@ -156,7 +177,7 @@ export class WalkRig {
     time: number, camera: THREE.PerspectiveCamera, target: THREE.Vector3, x: number, z: number
   ): void {
     // En pantallas verticales cabe menos a los lados: se mira desde más lejos
-    const distance = 6.6 * Math.max(1, 1.05 / camera.aspect);
+    const distance = DISTANCE * Math.max(1, 1.05 / camera.aspect);
     this.focus.set(x, this.state.h + BODY_HEIGHT * 0.8, z);
     const clear = TILTS.find(tilt => this.isViewClear(tilt, distance));
     this.covered = clear === undefined ? COVERED_TIME : Math.max(0, this.covered - time);
@@ -231,6 +252,7 @@ export class WalkRig {
 
   dispose(): void {
     this.figure.dispose();
+    this.hunt?.dispose();
     this.setAside(new Set());
     this.doors.forEach(({ id }) => {
       const piece = this.getPiece(id);

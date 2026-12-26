@@ -279,6 +279,14 @@ class SoundManager {
     this.createOscillator('sine', 240, 130, 0.1, 0.08);
   }
 
+  /** Risita de una chispa escondida: tres notas cortas y suaves. */
+  playGiggle() {
+    this.init();
+    [880, 1046.5, 988].forEach((note, i) => setTimeout(() => {
+      this.createOscillator('sine', note, note * 1.12, 0.09, 0.05);
+    }, i * 90));
+  }
+
   playDoor() {
     this.init();
     this.createOscillator('triangle', 330, 440, 0.16, 0.06);

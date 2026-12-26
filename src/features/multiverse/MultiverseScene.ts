@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { createToyRoom, giveToyShine, ToyRoom } from '../builder/engine/toyShine';
+import { drawSpark } from '../sparks/sparkCharacter';
 import { BrickKit, BrickSet } from './brickKit';
 import { drawEnergy } from './energyCharacter';
 import { LANDMARKS } from './landmarks';
@@ -33,6 +34,8 @@ export interface MultiverseOptions {
   calm: boolean;
   /** Mundos con el núcleo encendido. */
   lit: ReadonlySet<string>;
+  /** Mundos cuya chispa ya se encontró: aparece jugando sobre su isla. */
+  sparks: ReadonlySet<string>;
   /** Portada: las islas giran solas y ENERGY es el centro de la imagen. */
   showcase?: boolean;
   start?: number;
@@ -87,6 +90,7 @@ export class MultiverseScene {
       kit.move(0, 0, 0, { bob: 0.22, pace: 0.8, phase: i * 1.7 }, island => {
         drawIsland(island, world.hex, options.lit.has(world.id));
         island.at(0, 0, 0, 1, 0, LANDMARKS[world.id]);
+        if (options.sparks.has(world.id)) island.move(-3.7, 5.6, 2, { bob: 0.35, pace: 2.2, phase: i }, k => k.at(0, 0, 0, 0.9, 0.2, s => drawSpark(s, world)));
       });
       const island = this.bricks.build(kit);
       island.position.set(Math.sin(i * STEP) * RING, 0, Math.cos(i * STEP) * RING);

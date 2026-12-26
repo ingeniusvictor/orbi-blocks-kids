@@ -85,6 +85,17 @@ Construir, visitar lo construido, ver qué falta y volver a construir. ENERGY sa
 
 **HIPÓTESIS:** un niño de cuatro años maneja el disco y el salto sin explicación. Falta verlo jugar.
 
+## Chispas escondidas (VALIDADO en el código)
+
+Un motivo para mirar detrás y dentro de lo que uno mismo construyó.
+
+- **Qué se busca** se ve sin leer: arriba está el icono de la energía de ese mundo, con una lupa.
+- **Siempre se llega caminando.** Si el niño se pierde, un toque muestra el camino con luces. Quedarse quieto no apura.
+- **La chispa se ríe** al tenerlo cerca y, una vez encontrada, lo acompaña el resto del paseo.
+- **En el mapa** se la ve jugar sobre su isla. No abre ni cierra nada.
+
+**HIPÓTESIS:** el icono con lupa se entiende sin explicación. Falta verlo con un niño.
+
 ## Energías (PROPUESTA)
 
 Las diez son canon e ilimitadas. Podrían añadir vida opcional al dar ▶: FOTON ilumina, KINETRIX impulsa, AERO sopla, HYDRO ondula, GAIA hace brotar. Elegir color por gusto nunca debe penalizar.

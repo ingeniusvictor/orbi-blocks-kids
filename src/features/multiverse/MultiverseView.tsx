@@ -6,20 +6,15 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Atom, Building2, ChevronLeft, ChevronRight, Droplet, Flame, Heart, House, Infinity as InfinityIcon,
-  Magnet, Rocket, Sparkles, Star, Sun, Wind, Zap
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, House, Rocket, Star } from 'lucide-react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { soundManager } from '../../shared/audio/SoundManager';
 import { readLitWorlds } from '../missions/missionProgress';
+import { SparkFace } from '../sparks/SparkBadge';
+import { readFoundSparks } from '../sparks/sparkProgress';
 import { MultiverseScene } from './MultiverseScene';
+import { WORLD_ICONS } from './worldIcons';
 import { PORTAL_WORLDS } from './worlds';
-
-const ICONS: Record<string, typeof Sun> = {
-  foton: Sun, hydro: Droplet, aero: Wind, termo: Flame, magne: Magnet, aton: Atom,
-  kinetrix: Zap, h2nova: Sparkles, quantum: InfinityIcon, gaia: Heart, city: Building2
-};
 
 const ROUND = 'rounded-full border-4 border-white shadow-xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer';
 
@@ -35,10 +30,11 @@ export default function MultiverseView({ startWorldId, onTravel, onBack }: Multi
   const hostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<MultiverseScene | null>(null);
   const [lit] = useState(readLitWorlds);
+  const [sparks] = useState(readFoundSparks);
   const [index, setIndex] = useState(() => Math.max(0, PORTAL_WORLDS.findIndex(world => world.worldId === startWorldId)));
   const [leaving, setLeaving] = useState(false);
   const world = PORTAL_WORLDS[index];
-  const Icon = ICONS[world.id];
+  const Icon = WORLD_ICONS[world.id];
 
   const goTo = useCallback((next: number) => {
     soundManager.playPick();
@@ -64,6 +60,7 @@ export default function MultiverseView({ startWorldId, onTravel, onBack }: Multi
       sceneRef.current = new MultiverseScene(hostRef.current, {
         calm,
         lit,
+        sparks,
         start: latest.current.index,
         onFocus: setIndex,
         // Tocar la isla de adelante viaja; tocar otra, la acerca
@@ -76,7 +73,7 @@ export default function MultiverseView({ startWorldId, onTravel, onBack }: Multi
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [calm, lit]);
+  }, [calm, lit, sparks]);
 
   const step = (by: number) => goTo((index + by + PORTAL_WORLDS.length) % PORTAL_WORLDS.length);
 
@@ -106,6 +103,7 @@ export default function MultiverseView({ startWorldId, onTravel, onBack }: Multi
               <Icon size={32} aria-hidden />
               {world.name}
               {lit.has(world.id) && <Star size={30} fill="#FFFFFF" role="img" aria-label="Núcleo encendido" />}
+              {sparks.has(world.id) && <span role="img" aria-label="Chispa encontrada"><SparkFace world={world} size={36} /></span>}
             </h1>
 
             <button
@@ -122,7 +120,7 @@ export default function MultiverseView({ startWorldId, onTravel, onBack }: Multi
 
           <div role="group" aria-label="Todos los mundos" className="flex flex-wrap justify-center gap-1.5 max-w-[22rem] md:max-w-none">
             {PORTAL_WORLDS.map((option, i) => {
-              const OptionIcon = ICONS[option.id];
+              const OptionIcon = WORLD_ICONS[option.id];
               return (
                 <button
                   key={option.id}

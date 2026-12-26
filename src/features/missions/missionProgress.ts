@@ -6,19 +6,9 @@
  * cierra nada: es una luz en el mapa.
  */
 
-import { readStorage, writeStorage } from '../../shared/persistence/safeStorage';
+import { createSavedIds } from '../../shared/persistence/savedIds';
 
-const STORAGE_KEY = 'orbi_blocks_lit_worlds';
+const lit = createSavedIds('orbi_blocks_lit_worlds');
 
-export function readLitWorlds(): ReadonlySet<string> {
-  try {
-    const saved: unknown = JSON.parse(readStorage(STORAGE_KEY) ?? '[]');
-    return new Set(Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : []);
-  } catch {
-    return new Set();
-  }
-}
-
-export function lightWorld(id: string): void {
-  writeStorage(STORAGE_KEY, JSON.stringify([...new Set([...readLitWorlds(), id])]));
-}
+export const readLitWorlds = lit.read;
+export const lightWorld = lit.add;

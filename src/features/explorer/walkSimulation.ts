@@ -39,11 +39,11 @@ export const WALK_SPEED = 4.2;
 export const BODY_RADIUS = 0.36;
 export const BODY_HEIGHT = 1.3;
 /** Apoya un poco más ancho que el cuerpo: pisa siempre botones y no resbala en los bordes. */
-const FOOT_RADIUS = 0.45;
+export const FOOT_RADIUS = 0.45;
 /** Desnivel que se camina sin saltar. */
-const STEP_HEIGHT = 0.35;
+export const STEP_HEIGHT = 0.35;
 /** Un bloque de alto, contado desde la mesa hasta sus botones: se sube solo. */
-const HOP_HEIGHT = 1.3;
+export const HOP_HEIGHT = 1.3;
 const ACCELERATION = 26;
 const TURN_RATE = 12;
 const GRAVITY = 22;
@@ -58,7 +58,7 @@ const DOORWAY_HELP = 0.4;
 
 const speedToRise = (rise: number) => Math.sqrt(2 * GRAVITY * rise);
 
-const isBodyBlocked = (world: WalkWorld, x: number, y: number, h: number) =>
+export const isBodyBlocked = (world: WalkWorld, x: number, y: number, h: number) =>
   isBlocked(world, x, y, BODY_RADIUS, h + STEP_HEIGHT, h + BODY_HEIGHT);
 
 /** Cabe el cuerpo y hay algo debajo: nunca se sale de la mesa. */
