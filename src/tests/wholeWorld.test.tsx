@@ -30,18 +30,20 @@ const piece = (x: number, y: number, z = 0, id = 'block_2x2'): BlockInstance => 
 });
 
 describe('Elegir dónde construir', () => {
-  it('la Mesa ORBI sale primero y es donde se empieza; la mesa sola ya no se ofrece', () => {
+  it('Block City sale primero y es donde se empieza; ya no se ofrece ninguna mesa', () => {
     const ids = getWorldChoices().map(s => s.id);
-    expect(ids[0]).toBe('mesa-fisica-orbi');
-    expect(DEFAULT_WORLD_ID).toBe('mesa-fisica-orbi');
-    expect(ids).not.toContain('mesa-classic');
-    expect([...ids.slice(1)].sort()).toEqual([...WORLDS].sort());
+    expect(ids[0]).toBe('mesa-block-city');
+    expect(DEFAULT_WORLD_ID).toBe('mesa-block-city');
+    expect([...ids].sort()).toEqual([...WORLDS].sort());
   });
 
-  it('lo construido en la mesa antigua se sigue abriendo en ella', () => {
-    expect(getScenarioById('mesa-classic').id).toBe('mesa-classic');
-    expect(getWorldChoices('mesa-classic').map(s => s.id).slice(0, 2)).toEqual(['mesa-fisica-orbi', 'mesa-classic']);
-    expect(resolveBuildSurface({ worldId: 'mesa-classic' })).toMatchObject(TABLE);
+  it.each(['mesa-fisica-orbi', 'mesa-classic'])('lo construido en %s se sigue abriendo en ella y puede pasar a un mundo', id => {
+    expect(getScenarioById(id).id).toBe(id);
+    expect(getWorldChoices(id).map(s => s.id).slice(0, 2)).toEqual(['mesa-block-city', id]);
+    expect(resolveBuildSurface({ worldId: id })).toMatchObject(TABLE);
+    const corners = [piece(0, 0), piece(30, 22), piece(0, 0, 1)];
+    const moved = moveToGround(corners, resolveBuildSurface({ worldId: id }), resolveBuildSurface({ worldId: DEFAULT_WORLD_ID }))!;
+    expect(moved.map(b => [b.x, b.y, b.z])).toEqual([[32, 28, 0], [62, 50, 0], [32, 28, 1]]);
   });
 });
 

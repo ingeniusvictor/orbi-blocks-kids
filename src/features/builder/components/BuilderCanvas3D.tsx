@@ -7786,11 +7786,11 @@ export default function BuilderCanvas3D({
       
       {/* Top Floating Overlay Instructions */}
       <div style={technicalOverlayStyle} className="absolute bottom-3 left-3 bg-white/85 backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-black text-indigo-950 shadow-md border border-indigo-100 hidden xl:flex max-w-[calc(100%-210px)] items-center gap-2 pointer-events-none uppercase tracking-wide">
-        <span>📸 arrastra para girar mesa</span>
+        <span>📸 arrastra para girar</span>
         <span className="text-gray-300">|</span>
         <span>🔍 pellizca para zoom</span>
         <span className="text-gray-300">|</span>
-        <span>🧱 {previewBlock ? 'haz clic en mesa para ubicar' : 'arrastra bloques para mover'}</span>
+        <span>🧱 {previewBlock ? 'haz clic en el suelo para ubicar' : 'arrastra bloques para mover'}</span>
       </div>
 
       {/* Learn Ghost Orientation Status Panel */}
@@ -8474,7 +8474,7 @@ export default function BuilderCanvas3D({
         </div>
       )}
 
-      {/* Centrar Mesa / Ver Mesa Completa Button */}
+      {/* Volver a encuadrar lo construido */}
       <button
         onClick={handleRecenterCamera}
         style={hiddenWhilePlaying}
@@ -8482,12 +8482,12 @@ export default function BuilderCanvas3D({
         className={simple
           ? 'absolute top-20 right-3 z-20 size-14 rounded-full bg-white/95 border-4 border-white shadow-xl text-2xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer select-none'
           : 'absolute bottom-3 md:bottom-[165px] right-3 z-20 bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-black text-[11px] uppercase tracking-wider px-3.5 py-2.5 rounded-2xl shadow-xl flex items-center gap-1.5 border border-emerald-400/30 transition-all cursor-pointer select-none'}
-        title={activeScenario.id === 'mesa-block-city' ? "Centrar Ciudad (Tecla Home o Doble Clic)" : "Centrar Mesa (Tecla Home o Doble Clic)"}
+        title={activeScenario.id === 'mesa-block-city' ? "Centrar Ciudad (Tecla Home o Doble Clic)" : "Centrar Mundo (Tecla Home o Doble Clic)"}
         id="btn-recenter-camera"
       >
         {simple
           ? <span aria-hidden>🎯</span>
-          : <span>🎯 {activeScenario.id === 'mesa-block-city' ? "Centrar Ciudad" : "Centrar Mesa"}</span>}
+          : <span>🎯 {activeScenario.id === 'mesa-block-city' ? "Centrar Ciudad" : "Centrar Mundo"}</span>}
       </button>
 
       {/* Educational XYZ Axis Compass Widget - Fully optimized with refs */}

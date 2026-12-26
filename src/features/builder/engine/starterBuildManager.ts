@@ -162,7 +162,7 @@ export function placeStarterBuildAdditively(options: AddStarterBuildOptions): Ad
       newBlocks: currentBlocks,
       addedInstances: [],
       assembly: null,
-      message: 'No hay suficiente espacio libre para esta construcción. Mueve algunas piezas o utiliza una mesa más grande.'
+      message: 'No hay suficiente espacio libre para esta construcción. Mueve algunas piezas y prueba otra vez.'
     };
   }
 

@@ -271,7 +271,7 @@ describe('v0.3.6a2.1-global-delete-key-block-removal-lock — Global Delete / Su
     fireEvent.click(learnTab);
 
     // Select a blueprint card to add guide ghosts
-    const addGhostBtns = screen.getAllByText('➕ Agregar a Mesa');
+    const addGhostBtns = screen.getAllByText('➕ Agregar al mundo');
     fireEvent.click(addGhostBtns[0]);
 
     // Select the first ghost in the list
@@ -367,8 +367,8 @@ describe('v0.3.6a2.1-global-delete-key-block-removal-lock — Global Delete / Su
     });
 
     // Ensure main elements and canvas container render cleanly
-    expect(screen.getByText('Mesa ORBI')).toBeDefined();
     expect(screen.getByText('BLOCK CITY')).toBeDefined();
+    expect(screen.getByText('GAIA')).toBeDefined();
 
     // Press Delete when nothing is selected
     fireEvent.keyDown(window, { key: 'Delete', code: 'Delete' });

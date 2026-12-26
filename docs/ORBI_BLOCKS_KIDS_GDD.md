@@ -10,7 +10,7 @@
 
 | Paso | Hoy (HECHO VERIFICADO) | Meta (PROPUESTA) |
 |---|---|---|
-| Imagina | La Mesa ORBI, 11 mundos completos y 86 piezas | Bandeja corta de piezas sugeridas |
+| Imagina | 11 mundos completos y 86 piezas | Bandeja corta de piezas sugeridas |
 | Construye | Constructor 3D con encaje y giro de 45° | Tocar, arrastrar y soltar con una mano |
 | Dale vida | Botón ¡A rodar! en autos y trenes | Aviones, mecanismos y energías |
 | Juega y explora | Pasear y conducir por mundos completos, con cámara de seguimiento | Mundos con más cosas que hacer |
@@ -41,7 +41,7 @@ Todas se logran con las ocho piezas del Pequeño constructor y de más de una ma
 ### Mundos enteros
 
 - **Todo el suelo es para construir**, también las calles, los ríos y la lava. El paisaje se aparta donde se pone una pieza.
-- **La Mesa ORBI es el punto de partida** y la única que se siente como una mesa.
+- **Block City es el punto de partida.** No se ofrece ninguna mesa; las antiguas solo abren lo que se guardó en ellas.
 - **Un héroe gigante** de la energía recibe a quien llega. Hoy es una figura de bloques; [sus modelos están pendientes](HEROES.md).
 
 **Límites actuales:** el paisaje y los héroes no son sólidos, así que ENERGY y los autos los atraviesan. **PROPUESTA:** que cada héroe salude y proponga la idea de su mundo.

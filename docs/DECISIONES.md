@@ -46,8 +46,9 @@
 | 42 | La mesa de siempre y Block City no tienen chispa | Cada energía vive en su mundo | El director lo cambia |
 | 43 | La copa del árbol se corre media casilla cuando se apoya en un solo tronco de 1x1 | En la cuadrícula sus centros nunca coinciden y el árbol se ve torcido. Las demás piezas no cambian | Se añade otra pieza que deba centrarse |
 | 44 | Cada mundo se construye de punta a punta, en 96x80 casillas | El director pidió que el mundo entero sea la mesa. Es diez veces la superficie de la mesa normal y cinco la de Block City, y sigue fluido | Mundos por trozos, más grandes |
-| 45 | La Mesa ORBI va primero y la «Mesa» sola se retira de la lista, sin borrarla | Eran casi iguales, y hay creaciones guardadas en ella | No quede ninguna |
+| 45 | La Mesa ORBI va primero y la «Mesa» sola se retira de la lista, sin borrarla. **Sustituida en parte por la 50** | Eran casi iguales, y hay creaciones guardadas en ella | No quede ninguna |
 | 46 | Las creaciones guardadas se corren al centro del mundo, sin recortar nunca | Así se ven donde estaban. El cambio es exacto y se puede deshacer | No aplica |
 | 47 | El paisaje se aparta donde se construye | Construir va primero; así ninguna casilla está bloqueada | No aplica |
 | 48 | Al llegar se ve primero al héroe y luego la cámara baja a construir. Un toque la adelanta | Presenta el mundo sin obligar a esperar. No ocurre con movimiento reducido | Pruebas con niños |
 | 49 | Los héroes son figuras de bloques hasta tener los modelos del director | El mundo no queda vacío y nadie inventa el diseño de sus personajes | Lleguen los GLB |
+| 50 | Se empieza en Block City y la Mesa ORBI también se retira, sin borrarla | El director vio que con los mundos enteros sobra. Lo guardado en ella se abre igual | El director lo cambia |

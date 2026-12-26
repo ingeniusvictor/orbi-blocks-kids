@@ -1,6 +1,19 @@
 # Cambios
 
-Todo lo de abajo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 26-12-2026. `main` no lo incluye.
+La [web pública](https://orbi-blocks-kids.vercel.app) incluye desde el 26-12-2026 todo lo que no diga «sin publicar». `main` no incluye nada de esto.
+
+## Empezar en Block City, 26-12-2026 (sin publicar)
+
+### Cambiado
+- **El juego empieza en Block City**, que también es el primero de la lista de mundos.
+- **La Mesa ORBI ya no se ofrece.** Con los mundos enteros no hace falta ninguna mesa.
+- Los textos hablan del mundo o del suelo, no de la mesa.
+
+### Corregido
+- La cara de ENERGY llena su visor. Antes el borde negro se veía roto, sobre todo en el gigante de Block City.
+
+### Creaciones guardadas
+- Las hechas en la Mesa ORBI se abren en ella, intactas. Desde ahí se pueden llevar a cualquier mundo; una vez fuera, la mesa deja de aparecer.
 
 ## Mundos enteros, 25-12-2026
 

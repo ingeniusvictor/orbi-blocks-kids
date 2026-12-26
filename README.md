@@ -7,7 +7,7 @@ Un constructor 3D de maxi bloques para jugar en familia, inspirado en las creaci
 ## Qué incluye hoy
 
 - 86 piezas en 11 familias: básicas, tubulares, redondeadas, formas, vehículos, aviación, mecanismos, hábitat, naturaleza, criaturas y especiales.
-- **Mundos enteros:** la Mesa ORBI para empezar y once mundos, las diez energías y Block City, donde se construye en todo el suelo.
+- **Mundos enteros:** once lugares donde se construye en todo el suelo: Block City, donde se empieza, y uno por cada energía.
 - **Multiverso:** un mapa 3D para viajar entre once mundos, con una idea para construir en cada uno.
 - Encaje por conectores, apilado y giros de 45°.
 - **Pequeño constructor:** ocho piezas y botones grandes para empezar; el taller completo está a un toque.

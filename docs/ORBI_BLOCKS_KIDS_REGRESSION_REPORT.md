@@ -199,3 +199,15 @@ Encontrado por el director al jugar en la web publicada: la copa quedaba corrida
 **Sin verificar:** los GLB reales, una tableta real, Safari, Firefox y que Máximo se oriente en un espacio tan grande.
 
 **Publicado en la web el 26-12-2026** (`feature/hidden-sparks`, `0955931`). **HECHO VERIFICADO** en Chrome sobre la dirección pública, con un perfil limpio y cero errores de consola: el archivo principal es idéntico al probado, una creación antigua se abre en la «Mesa» retirada y otra en GAIA, ENERGY pasea y una creación nueva empieza en la Mesa ORBI.
+
+## Empezar en Block City
+
+**HECHO VERIFICADO** en Chrome con toques, con la compilación de producción, a 1024x768 y 390x844 y cero errores de consola:
+
+- «¡A construir!» abre Block City, se coloca una pieza y ENERGY pasea. La bandeja aparece en 1,3 s y la ciudad, con el suelo vacío, va a 60 fps (Intel UHD, una medición).
+- Una creación guardada en la Mesa ORBI, con piezas en dos esquinas, se abre en ella sin cambios y pasa entera a Block City.
+- La lista de mundos no ofrece ninguna mesa, salvo que se esté en una.
+
+**Pruebas:** 810, todas pasan. Se modificaron las que comprobaban lo que el director pidió cambiar: dónde se empieza (`wholeWorld`), el botón «Mesa ORBI» y el texto «Agregar a Mesa» (`globalDeleteKey`), y el título «¿Vaciar la Mesa?» (`components`).
+
+**Sin verificar:** una tableta real. No está publicado en la web.

@@ -3012,7 +3012,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                             ? 'bg-emerald-500 text-white border-emerald-600 shadow-3xs'
                             : 'bg-amber-400 text-amber-950 border-amber-500 shadow-3xs'
                         }`}
-                        title="Modo Plano: Guías planas sobre la mesa"
+                        title="Modo Plano: Guías planas sobre el suelo"
                       >
                         📏 {flatMode ? 'PLANO: ON' : 'PLANO: OFF'}
                       </button>
@@ -3113,7 +3113,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                                     <button
                                       onClick={() => handleRotateGhostAxis(ghost.id, 'y')}
                                       className="py-1 bg-indigo-500 hover:bg-indigo-400 text-white rounded-lg text-[8.5px] font-black cursor-pointer shadow-3xs active:scale-95"
-                                      title="Girar sobre la mesa (Eje Y)"
+                                      title="Girar sobre el suelo (Eje Y)"
                                     >
                                       ↻ Girar ({rot.yQuarterTurns * 90}°)
                                     </button>
@@ -3137,7 +3137,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                                     </button>
                                   </div>
 
-                                  <span className="text-[8px] font-black uppercase text-indigo-100 tracking-wider mt-0.5">Mover en mesa:</span>
+                                  <span className="text-[8px] font-black uppercase text-indigo-100 tracking-wider mt-0.5">Mover en el suelo:</span>
                                   <div className="grid grid-cols-4 gap-1">
                                     <button
                                       onClick={() => handleMoveGhostDirectional(ghost.id, -0.5, 0)}
@@ -3294,7 +3294,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                               onClick={() => handleAddGhost(blueprint)}
                               className="flex-1 h-9 rounded-xl font-display font-black text-[11px] uppercase tracking-wide transition-all border-2 flex items-center justify-center gap-1.5 cursor-pointer bg-white border-slate-200 text-indigo-950 hover:border-indigo-500 hover:bg-indigo-50/50 shadow-xs active:scale-98"
                             >
-                              <span>➕ Agregar a Mesa</span>
+                              <span>➕ Agregar al mundo</span>
                             </button>
                           </div>
                         </div>
@@ -3887,7 +3887,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                       const to = resolveBuildSurface({ worldId: sc.id });
                       const moved = moveToGround(blocks, resolveBuildSurface({ worldId: scenarioId }), to);
                       if (!moved) {
-                        setSurfaceNotification('Tu creación es más grande que esta mesa. ¡Se queda en su mundo!');
+                        setSurfaceNotification('Tu creación es más grande que este lugar. ¡Se queda en su mundo!');
                         return;
                       }
                       removeLearnGuide();
@@ -4077,7 +4077,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                   ¡Hola Constructor!
                 </h4>
                 <p className="text-xs font-bold text-slate-600 mt-2 max-w-xs leading-relaxed">
-                  Elige una pieza de la izquierda para empezar a construir, o toca un bloque de la mesa para cambiar su energía o moverlo.
+                  Elige una pieza de la izquierda para empezar a construir, o toca un bloque puesto para cambiar su energía o moverlo.
                 </p>
               </div>
             ) : previewAssemblyBlocks ? (
@@ -4473,7 +4473,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                     <div className="flex items-center justify-between border-t border-slate-100 pt-2">
                       <div className="flex flex-col text-left">
                         <span className="text-[10px] font-black text-blue-600 uppercase tracking-wide">Eje Z (Giro)</span>
-                        <span className="text-[8px] font-bold text-slate-400">Giro plano sobre mesa</span>
+                        <span className="text-[8px] font-bold text-slate-400">Giro plano sobre el suelo</span>
                       </div>
                       <button
                         onClick={() => handleRotateAxis('Z')}
@@ -4573,12 +4573,12 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
       <OrbiKidsModal
         isOpen={showClearConfirm}
         onClose={() => setShowClearConfirm(false)}
-        title="¿Vaciar la Mesa?"
+        title="¿Empezar de cero?"
       >
         <div className="flex flex-col gap-4 items-center">
           <div className="text-5xl">💥</div>
           <p className="text-base font-extrabold text-amber-950 text-center">
-            ¿Quieres quitar todos los bloques de la mesa y empezar de cero?
+            ¿Quieres quitar todos los bloques que pusiste?
           </p>
           <div className="flex gap-3 justify-center w-full mt-2">
             <OrbiKidsButton color="coral_rojo" size="md" onClick={handleClearBoard} className="flex-1">
@@ -4711,7 +4711,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
               <Sparkles className="text-white fill-white animate-pulse" size={20} />
             </div>
             <div className="flex flex-col text-left">
-              <span className="text-amber-950 font-black text-xs uppercase tracking-wide">¡Aviso de la Mesa!</span>
+              <span className="text-amber-950 font-black text-xs uppercase tracking-wide">¡Aviso!</span>
               <span>{surfaceNotification}</span>
             </div>
             <button

@@ -13,15 +13,15 @@ const STEEL = '#cbd5e1';
 
 export function drawEnergyBody(k: BrickKit): void {
   k.ball(0, 0, 0, 1.7, '#f4f7fb')
-    .ball(0, 0.1, 0.78, [1.2, 1.2, 0.95], '#10131f')
+    .ball(0, 0.1, 0.97, [1.29, 1.29, 0.78], '#10131f')
     .ring(0, 0.1, 1.2, 1.17, GOLD);
   for (const side of [-1, 1]) {
-    k.ball(side * 0.42, 0.28, 1.6, [0.19, 0.29, 0.14], LIGHT, { glow: true })
+    k.ball(side * 0.42, 0.28, 1.66, [0.19, 0.29, 0.14], LIGHT, { glow: true })
       .ball(side * 1.6, 0.1, 0, 0.42, STEEL);
   }
   for (let i = -4; i <= 4; i++) {
     const a = i * 0.24;
-    k.ball(Math.sin(a) * 0.34, 0.02 - Math.cos(a) * 0.34, 1.68, 0.055, LIGHT, { glow: true });
+    k.ball(Math.sin(a) * 0.34, 0.02 - Math.cos(a) * 0.34, 1.73, 0.055, LIGHT, { glow: true });
   }
   // Núcleo de energía a la espalda: se ve al caminar
   const back = { turn: [Math.PI / 2, 0, 0] as [number, number, number] };

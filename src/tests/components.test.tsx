@@ -157,7 +157,7 @@ describe('ORBI BLOCKS KIDS - Component Integration & Accessibility Tests', () =>
       fireEvent.click(clearBtn);
 
       // Check for confirmation dialog heading
-      const confirmHeading = screen.getByText('¿Vaciar la Mesa?');
+      const confirmHeading = screen.getByText('¿Empezar de cero?');
       expect(confirmHeading).toBeDefined();
 
       // Click Yes to Clear
