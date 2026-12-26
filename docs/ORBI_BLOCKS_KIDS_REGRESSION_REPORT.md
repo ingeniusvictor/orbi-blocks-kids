@@ -210,4 +210,4 @@ Encontrado por el director al jugar en la web publicada: la copa quedaba corrida
 
 **Pruebas:** 810, todas pasan. Se modificaron las que comprobaban lo que el director pidió cambiar: dónde se empieza (`wholeWorld`), el botón «Mesa ORBI» y el texto «Agregar a Mesa» (`globalDeleteKey`), y el título «¿Vaciar la Mesa?» (`components`).
 
-**Sin verificar:** una tableta real. No está publicado en la web.
+**Sin verificar:** una tableta real.
