@@ -1,8 +1,8 @@
 # Cambios
 
-La [web pública](https://orbi-blocks-kids.vercel.app) incluye desde el 26-12-2026 todo lo que no diga «sin publicar». `main` no incluye nada de esto.
+Todo lo de abajo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 26-12-2026. `main` no lo incluye.
 
-## Llegar volando, 26-12-2026 (sin publicar)
+## Llegar volando, 26-12-2026
 
 ### Cambiado
 - **La primera vez que se llega a un mundo, un vuelo de dron lo muestra entero**, baja rodeándolo, pasa frente a su héroe y termina donde se construye. Dura 5,5 segundos y un toque lo salta.

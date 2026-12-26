@@ -250,4 +250,4 @@ Encontrado por el director al jugar en la web publicada: la copa quedaba corrida
 
 **Pruebas:** 832, todas pasan. 12 nuevas: en cada mundo el vuelo empieza viéndolo entero, no atraviesa edificios ni héroes y termina donde debe. Ninguna anterior modificada.
 
-**Sin verificar:** una tableta real. No está publicado en la web.
+**Sin verificar:** una tableta real.
