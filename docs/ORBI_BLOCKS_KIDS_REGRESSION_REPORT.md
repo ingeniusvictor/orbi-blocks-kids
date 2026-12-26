@@ -158,3 +158,14 @@ La chispa no cambia la fluidez, pero 600 piezas siguen siendo demasiadas para es
 **Pruebas:** 737, 31 nuevas y ninguna anterior modificada. En la ejecución completa, a batería y en paralelo, una prueba lenta anterior superó su límite de 5 s; repetida sola, pasó. Cero avisos en `npm audit`.
 
 **Sin verificar:** una tableta real, Safari, Firefox, cómo suena la risita y que Máximo entienda el botón de la lupa sin ayuda.
+
+## Versión web publicada, 25-12-2026
+
+**HECHO VERIFICADO** en Chrome, sobre la dirección pública de Vercel y sin sesión iniciada (`feature/hidden-sparks`, `fd9e168`):
+
+- El archivo principal es idéntico al compilado desde una copia limpia del repositorio. Las cabeceras de `vercel.json` se aplican.
+- Se construyó un auto con toques y se condujo. Siguiendo las luces, ENERGY encontró a GAIA y a TERMO. Las creaciones no cambiaron.
+- Cero errores de consola en esas pruebas. En la del auto, además, cero conexiones a otros sitios.
+- `main` no compila en Vercel: `eslint-plugin-react` no admite ESLint 10. Las ramas nuevas ya no lo usan.
+
+**Sin verificar:** tableta real, Safari y Firefox.

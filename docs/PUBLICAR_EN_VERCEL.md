@@ -5,10 +5,10 @@ Todo se hace en vercel.com, con la cuenta del propietario. No hay que escribir c
 ## La primera vez
 
 1. **Importar.** *Add New → Project → Import Git Repository* y elegir `orbi-blocks-kids`. Si Vercel pide permiso en GitHub, basta con darlo solo a este repositorio (*Only select repositories*).
-2. **Desplegar.** El nombre del proyecto será parte de la dirección. No cambiar nada más y pulsar *Deploy*. Esta primera vez sale la versión **antigua**, porque usa `main`.
+2. **Desplegar.** El nombre del proyecto será parte de la dirección. No cambiar nada más y pulsar *Deploy*. Vercel puede pedir que se confirme la identidad. Esta primera vez **falla** con un error `ERESOLVE`: usa `main`, donde dos herramientas de desarrollo chocan entre sí. El proyecto queda creado igual, así que se sigue con el paso 3.
 3. **Elegir la rama nueva.** En el proyecto: *Settings → Environments → Production → Branch Tracking*, escribir `feature/hidden-sparks` y guardar.
 4. **Publicarla.** *Deployments* → *Create Deployment* (puede estar en el menú de tres puntos), escribir `feature/hidden-sparks` y crear.
-5. **Comprobar.** Abrir la dirección que aparece en *Domains*. La portada debe mostrar a ENERGY y el botón **MULTIVERSO**. Si no está ese botón, sigue la versión antigua.
+5. **Comprobar.** Abrir la dirección que aparece en *Domains*. La portada debe mostrar a ENERGY y el botón **MULTIVERSO**. Si no abre, falta el paso 4.
 
 ## En la tableta
 
@@ -18,7 +18,7 @@ Todo se hace en vercel.com, con la cuenta del propietario. No hay que escribir c
 
 ## Después
 
-- Cada cambio que se suba a la rama elegida se publica solo. Las otras ramas reciben una dirección de prueba privada.
+- **Subir es publicar:** cada cambio que llega a la rama elegida aparece solo en la web. Las otras ramas reciben una dirección de prueba privada.
 - Si algo sale mal, *Instant Rollback* vuelve a la versión anterior; el plan gratuito solo retrocede una. Desde ese momento los cambios nuevos ya no se publican solos: hay que ir a *Deployments* y elegir *Promote* en el que se quiera mostrar.
 
 ## Antes de compartirla
