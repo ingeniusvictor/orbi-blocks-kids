@@ -197,3 +197,5 @@ Encontrado por el director al jugar en la web publicada: la copa quedaba corrida
 **Límites:** el paisaje y los héroes no son sólidos. El panel «Distrito & Chunks» no aparece en Block City, porque revisaba los trozos del tablero antiguo.
 
 **Sin verificar:** los GLB reales, una tableta real, Safari, Firefox y que Máximo se oriente en un espacio tan grande.
+
+**Publicado en la web el 26-12-2026** (`feature/hidden-sparks`, `0955931`). **HECHO VERIFICADO** en Chrome sobre la dirección pública, con un perfil limpio y cero errores de consola: el archivo principal es idéntico al probado, una creación antigua se abre en la «Mesa» retirada y otra en GAIA, ENERGY pasea y una creación nueva empieza en la Mesa ORBI.

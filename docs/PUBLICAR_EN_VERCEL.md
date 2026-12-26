@@ -20,6 +20,7 @@ Todo se hace en vercel.com, con la cuenta del propietario. No hay que escribir c
 
 - **Subir es publicar:** cada cambio que llega a la rama elegida aparece solo en la web. Las otras ramas reciben una dirección de prueba privada.
 - Si algo sale mal, *Instant Rollback* vuelve a la versión anterior; el plan gratuito solo retrocede una. Desde ese momento los cambios nuevos ya no se publican solos: hay que ir a *Deployments* y elegir *Promote* en el que se quiera mostrar.
+- **Antes de volver a una versión anterior al 26-12-2026:** no conoce los mundos de 96x80. Las creaciones que se hayan abierto en ellos se verían corridas o fuera de la mesa. Conviene no abrirlas hasta regresar a la versión nueva, porque la antigua podría guardarlas con su medida.
 
 ## Antes de compartirla
 

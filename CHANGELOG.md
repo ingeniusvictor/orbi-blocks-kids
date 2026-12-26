@@ -1,6 +1,8 @@
 # Cambios
 
-## [Sin publicar] Mundos enteros, 25-12-2026
+Todo lo de abajo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 26-12-2026. `main` no lo incluye.
+
+## Mundos enteros, 25-12-2026
 
 ### Cambiado
 - **Cada mundo es un lugar completo, ya no una mesa.** Los diez mundos de energía y Block City miden 96x80 casillas y se puede construir en todas: calles, ríos, lava y rincones. El paisaje se aparta donde se construye.
@@ -14,14 +16,14 @@
 - Se abren en el centro del mundo, con cada pieza en el mismo lugar respecto a las demás. Al guardarse quedan con la medida nueva: una versión anterior del juego las mostraría corridas.
 - Las hechas en la «Mesa» se siguen abriendo en ella.
 
-## [Sin publicar] Árboles derechos, 25-12-2026
+## Árboles derechos, 25-12-2026
 
 ### Corregido
 - **La copa del árbol se centra en su tronco.** Quedaba corrida media casilla, porque mide 2x2 y la columna 1x1. Vale al tocar, al arrastrar y con las flechas.
 - Sobre la mesa, una base ancha o dos columnas, la copa sigue en la cuadrícula. También si al centrarse chocara con otra pieza o saliera de la mesa.
 - Los árboles ya guardados se abren donde estaban. Se centran al volver a poner la copa.
 
-## [Sin publicar] Chispas escondidas, 25-12-2026
+## Chispas escondidas, 25-12-2026
 
 ### Añadido
 - **Diez chispas, una por energía.** En cada mundo del multiverso, la suya se esconde durante el paseo: detrás, dentro o encima de lo que se construyó.
@@ -29,7 +31,7 @@
 - Al encontrarla se celebra, acompaña a ENERGY y queda jugando sobre su isla en el mapa.
 - Cada paseo la esconde en otro sitio. Sin reloj, puntos ni contador, y ningún mundo depende de encontrarla.
 
-## [Sin publicar] Cabina y puerta, 25-12-2026
+## Cabina y puerta, 25-12-2026
 
 ### Corregido
 - **La cabina se ve como una cabina:** cuerpo de 2x2, dos pisos, ventanas a los cuatro lados y techo con conectores. Antes se dibujaba como una puerta delgada. También cambia su dibujo en la bandeja.
@@ -38,7 +40,7 @@
 ### Creaciones guardadas
 - Ninguna pieza se mueve ni se pierde. Una puerta antigua crece en su sitio si tiene espacio libre. Si ya había algo encima, conserva su medida anterior y la creación se ve como antes.
 
-## [Sin publicar] Pasear con ENERGY, 25-12-2026
+## Pasear con ENERGY, 25-12-2026
 
 ### Añadido
 - **ENERGY camina por lo que se construyó.** Se entra con el botón de su cara, en los dos niveles, cuando hay al menos una pieza.
@@ -48,7 +50,7 @@
 - Lo que tapa a ENERGY se aparta mientras tapa, como en una casa de muñecas.
 - No se cae de la mesa ni puede perder. La creación no cambia.
 
-## [Sin publicar] Multiverso, 25-12-2026
+## Multiverso, 25-12-2026
 
 ### Añadido
 - **Multiverso ORBI:** ENERGY en el centro y once islas de maxi bloques, una por energía más Block City. Se gira con el dedo o las flechas y se viaja con un botón. Todos los mundos están abiertos desde el principio.
@@ -63,7 +65,7 @@
 ### Corregido
 - En Pequeño constructor, tocar una pieza pone la nueva justo encima. Antes, cada toque la corría una casilla hacia la cámara y una torre terminaba en escalera. En el borde todavía se puede correr a propósito.
 
-## [Sin publicar] Tacto y sonido, 24-12-2026
+## Tacto y sonido, 24-12-2026
 
 ### Añadido
 - Al poner una pieza, cae, toca y se asienta en menos de 0,3 s. Los conjuntos se arman piso por piso. Con «reducir movimiento» aparece en su sitio y solo suena.
@@ -77,7 +79,7 @@
 ### Rendimiento
 - La sombra se recalcula solo cuando algo se mueve. Con 600 piezas en la gráfica Intel: mesa clásica de 33 a 39 FPS; ciudad y pequeño constructor, iguales.
 
-## [Sin publicar] Cierre de seguridad, 24-12-2026
+## Cierre de seguridad, 24-12-2026
 
 ### Corregido
 - «Guardado» solo aparece cuando la creación quedó de verdad en el dispositivo. Si no, sale **No se guardó**, con la explicación y un botón para reintentar.
@@ -91,7 +93,7 @@
 - `npm run dev` solo responde a este equipo. Para jugar en una tableta está `npm run tableta`.
 - Se retiraron `@google/genai`, `express` y `dotenv`, que no se usaban.
 
-## [Sin publicar] Pequeño constructor, 24-12-2026
+## Pequeño constructor, 24-12-2026
 
 ### Añadido
 - Nivel **Pequeño constructor**: ocho piezas, diez colores y botones grandes, sin ejes ni texto obligatorio.
@@ -107,7 +109,7 @@
 - Arrastrar una pieza es un solo paso de deshacer, no uno por casilla.
 - Los dibujos de las piezas largas ya no salen cortados, y los chasis muestran sus ruedas.
 
-## [Sin publicar] Construcciones vivas, 24-12-2026
+## Construcciones vivas, 24-12-2026
 
 ### Añadido
 - Botón **¡A rodar!** cuando la construcción tiene un chasis, o tres o más ruedas sueltas en dos ejes.
@@ -118,7 +120,7 @@
 ### Corregido
 - En el tren de ejemplo, la cabina se apoyaba también en el primer vagón. Los vagones están ahora una casilla más atrás.
 
-## [Sin publicar] RECOVERY-01, 24-12-2026
+## RECOVERY-01, 24-12-2026
 
 ### Corregido
 - Guardar una creación ya no mueve sus piezas y salir enseguida ya no pierde el último cambio.
