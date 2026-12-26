@@ -367,7 +367,7 @@ describe('v0.3.6a2.1-global-delete-key-block-removal-lock — Global Delete / Su
     });
 
     // Ensure main elements and canvas container render cleanly
-    expect(screen.getByText('Mesa')).toBeDefined();
+    expect(screen.getByText('Mesa ORBI')).toBeDefined();
     expect(screen.getByText('BLOCK CITY')).toBeDefined();
 
     // Press Delete when nothing is selected

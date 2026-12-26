@@ -14,6 +14,7 @@ El automóvil conducible (F3) pasa **antes** que el pulido gráfico completo (F2
 | 🟡 | **Pequeño constructor** | Bandeja corta, botones de 48 px o más, sin ejes, mesa siempre visible en móvil | Construido y VALIDADO con toques simulados. **Falta** lo que lo aprueba: Máximo coloca 5 piezas sin ayuda |
 | 4 | **F2 tacto** | Animación y sonido de encaje, reflejos de entorno | Hecho y medido (39 FPS con 600 piezas en Intel). **Falta la prueba:** que se prefiera a ciegas a la versión previa |
 | 🟡 | **Multiverso y misiones** | Mapa 3D de once mundos, paisajes, una idea por mundo y versión web | Construido y VALIDADO con toques simulados. **Falta** probarlo con Máximo, aprobar el arte y publicarlo en Vercel |
+| 🟡 | **Mundos enteros** | Once mundos de 96x80 donde se construye en todo el suelo, con un héroe gigante | VALIDADO con toques simulados. **Faltan** los modelos de los héroes, que el paisaje sea sólido y probarlo con Máximo |
 | 5 | **F1 Block System** | ConstructionGraph, mover conjuntos y piezas por parámetros | 200 piezas; una torre se mueve entera |
 | 6 | **F4 un mundo completo** | Un solo mundo rehecho a fondo; HYDRO es candidato por tener más base | Aprobación del director creativo |
 | 🟡 | **F5 exploración** | Paseo por la creación con ENERGY y diez chispas que buscar: hecho y VALIDADO en Chrome con entradas simuladas. Pendiente: volar los aviones y subirse a los vehículos | Recorrer una ciudad propia. **Falta** que Máximo lo haga sin ayuda |

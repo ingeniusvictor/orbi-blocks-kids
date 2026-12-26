@@ -22,12 +22,16 @@ export interface WalkWorld {
   cells: boolean[][];
   /** Lo más alto que se construyó. */
   top: number;
+  /** ¿El suelo es liso ahí? Sin ella, todo son botones. */
+  isSmooth?: (x: number, y: number) => boolean;
 }
 
 /** Columnas por casilla. */
 const DETAIL = 4;
 /** Altura de los botones de la mesa: se camina sobre ellos, no hundido entre ellos. */
 export const TABLE_TOP = orbiBoardConnectorVisualSpec.baseplateStudHeightRatio;
+/** Donde el suelo es liso. Un poco sobre cero: de ahí a los botones se sube sin saltar. */
+export const SMOOTH_TOP = 0.08;
 /** Huecos menores que este dentro de una pieza no se distinguen de estar macizo. */
 const MERGE_GAP = 0.3;
 const OFFSET = 1024;
@@ -124,7 +128,8 @@ export function createWalkWorld(
   getPiece: (id: string) => THREE.Object3D | undefined,
   cells: boolean[][],
   tableWidth: number,
-  tableDepth: number
+  tableDepth: number,
+  isSmooth?: WalkWorld['isSmooth']
 ): WalkWorld {
   const columns = new Map<number, Span[]>();
   // Muchas piezas son iguales: cada forma se lee una sola vez
@@ -157,7 +162,7 @@ export function createWalkWorld(
     });
   });
   // Entre piezas distintas se conserva cualquier hueco: puede ser un techo bajo
-  return { columns, cells, top };
+  return { columns, cells, top, isSmooth };
 }
 
 /** Recorre los tramos de las columnas que toca un círculo. Se detiene si `visit` responde `true`. */
@@ -179,9 +184,15 @@ export function isBlocked(world: WalkWorld, x: number, y: number, radius: number
   return someSpan(world, x, y, radius, ([low, high]) => low < to && high > from);
 }
 
+/** Altura del suelo sin piezas: sobre los botones, o más abajo en calles y agua. */
+export function getFloor({ cells, isSmooth }: WalkWorld, x: number, y: number): number {
+  if (!cells[Math.floor(y)]?.[Math.floor(x)]) return -Infinity;
+  return isSmooth?.(x, y) ? SMOOTH_TOP : TABLE_TOP;
+}
+
 /** Lo más alto donde apoyarse sin pasar de `limit`, o `null` si debajo no hay nada. */
 export function getGround(world: WalkWorld, x: number, y: number, radius: number, limit: number): number | null {
-  let ground = world.cells[Math.floor(y)]?.[Math.floor(x)] ? TABLE_TOP : -Infinity;
+  let ground = getFloor(world, x, y);
   someSpan(world, x, y, radius, ([, high]) => {
     if (high <= limit && high > ground) ground = high;
     return false;

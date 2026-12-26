@@ -8,7 +8,7 @@
 
 import { BlockInstance } from '../../types';
 import { getPieceFootprint } from '../builder/engine/builderEngine3D';
-import { getGround, isBlocked, TABLE_TOP, WalkWorld } from './walkWorld';
+import { getFloor, getGround, isBlocked, TABLE_TOP, WalkWorld } from './walkWorld';
 
 /** Dirección en la mesa, de largo 0 a 1, y si se mantiene pulsado el salto. */
 export interface WalkCommand { x: number; y: number; jump: boolean }
@@ -204,6 +204,7 @@ export function createWalkState(world: WalkWorld, blocks: BlockInstance[], viewe
   const wanted = { x: center.x + toViewer.x * (edge + 2.5), y: center.y + toViewer.y * (edge + 2.5) };
 
   let best = { x: center.x, y: center.y, h: world.top };
+  let grounded = false;
   let bestDistance = Infinity;
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {
@@ -211,12 +212,13 @@ export function createWalkState(world: WalkWorld, blocks: BlockInstance[], viewe
       const distance = Math.hypot(x - wanted.x, y - wanted.y);
       if (!world.cells[row][column] || distance >= bestDistance) continue;
       if (isBlocked(world, x, y, FOOT_RADIUS, 0, TABLE_TOP + BODY_HEIGHT)) continue;
-      best = { x, y, h: TABLE_TOP };
+      best = { x, y, h: getFloor(world, x, y) };
+      grounded = true;
       bestDistance = distance;
     }
   }
   return {
     ...best, vx: 0, vy: 0, vh: 0, heading: Math.atan2(center.y - best.y, center.x - best.x),
-    grounded: best.h === TABLE_TOP, floating: false, ground: best.h, distance: 0, held: 0
+    grounded, floating: false, ground: best.h, distance: 0, held: 0
   };
 }

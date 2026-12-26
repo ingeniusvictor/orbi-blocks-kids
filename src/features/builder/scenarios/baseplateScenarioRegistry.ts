@@ -1019,6 +1019,18 @@ export const BASEPLATE_SCENARIOS: BaseplateScenarioDefinition[] = [
   }
 ];
 
+/** Donde empieza una creación nueva. */
+export const DEFAULT_WORLD_ID = "mesa-fisica-orbi";
+/** Mesas que ya no se ofrecen. Siguen existiendo: lo construido en ellas se abre como siempre. */
+const RETIRED_IDS = ["mesa-classic", "prado-creativo", "ruta-kinetrix", "bahia-hydro", "estacion-quantum", "mesa-modular-vacia"];
+
+/** Para elegir: la Mesa ORBI primero y después los mundos. Una mesa retirada solo aparece si se está en ella. */
+export function getWorldChoices(currentId?: string): BaseplateScenarioDefinition[] {
+  const offered = BASEPLATE_SCENARIOS.filter(s => !RETIRED_IDS.includes(s.id) || s.id === currentId);
+  const place = (id: string) => (id === DEFAULT_WORLD_ID ? 0 : 1);
+  return offered.sort((a, b) => place(a.id) - place(b.id));
+}
+
 /**
  * Helper to retrieve a scenario by its id.
  * Fallbacks to Mesa Orbi Clásica if not found.

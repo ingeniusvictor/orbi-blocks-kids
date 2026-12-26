@@ -30,7 +30,6 @@ import { BlockInstance } from '../types';
 
 const SIZE = 24;
 const TABLE = Array.from({ length: SIZE }, () => Array.from({ length: SIZE }, () => true));
-const VIEWER = { x: SIZE / 2, y: SIZE * 2 };
 const GAIA = PORTAL_WORLDS.find(w => w.id === 'gaia')!;
 
 const piece = (blockDefinitionId: string, x: number, y: number, z = 0, rotation = 0): BlockInstance => ({
@@ -40,6 +39,7 @@ const piece = (blockDefinitionId: string, x: number, y: number, z = 0, rotation 
 
 /** Coloca el dibujo de cada pieza como lo hace el taller. */
 function build(blocks: BlockInstance[], cells = TABLE) {
+  const [columns, rows] = [cells[0].length, cells.length];
   const scene = new THREE.Scene();
   const pieces = new Map(blocks.map(block => {
     const dims = getBlock3DDimensions(block.blockDefinitionId);
@@ -54,13 +54,13 @@ function build(blocks: BlockInstance[], cells = TABLE) {
     container.rotation.y = (-block.rotation * Math.PI) / 180;
     container.position.y = getRenderCenterHeight(dims, block.z || 0, h, block.rotation);
     const group = new THREE.Group();
-    group.position.set(block.x - SIZE / 2 + w / 2, block.z || 0, block.y - SIZE / 2 + d / 2);
+    group.position.set(block.x - columns / 2 + w / 2, block.z || 0, block.y - rows / 2 + d / 2);
     group.add(container);
     scene.add(group);
     return [block.instanceId, group] as const;
   }));
   const getPiece = (id: string) => pieces.get(id);
-  return { scene, getPiece, world: createWalkWorld(blocks, getPiece, cells, SIZE, SIZE) };
+  return { scene, getPiece, world: createWalkWorld(blocks, getPiece, cells, columns, rows) };
 }
 
 const wall = (x: number, y: number, floors = 3) => Array.from({ length: floors }, (_, z) => piece('block_2x2', x, y, z));
@@ -77,7 +77,7 @@ const STAIRS = [0, 1, 2, 3].flatMap(i => Array.from({ length: i + 1 }, (_, z) =>
 /** Prepara la creación una vez; cada semilla es un paseo distinto. */
 function prepare(blocks: BlockInstance[], cells = TABLE) {
   const { world } = build(blocks, cells);
-  const start = createWalkState(world, blocks, VIEWER);
+  const start = createWalkState(world, blocks, { x: cells[0].length / 2, y: cells.length * 2 });
   const viewer = { x: start.x, y: start.y + 5.8, h: 4.6 };
   return { world, start, hide: (seed: number) => findHidingPlace(world, blocks, start, viewer, createRandom(seed)) };
 }
@@ -105,6 +105,20 @@ describe('Chispas — el escondite', () => {
       expect(isBlocked(world, place!.x, place!.y, 0.3, place!.h + 0.4, place!.h + 1.2)).toBe(false);
       expect(Math.hypot(place!.x - start.x, place!.y - start.y)).toBeGreaterThan(1);
       expect(canFollow(world, start, place!), `semilla ${seed}`).toBe(true);
+    }
+  });
+
+  it('en un mundo entero se esconde cerca de donde se empieza, aunque haya piezas en la otra punta', () => {
+    const ground = Array.from({ length: 80 }, () => Array.from({ length: 96 }, () => true));
+    for (const [x, y] of [[36, 28], [70, 55], [-8, -6]]) {
+      const house = HOUSE.map(block => ({ ...block, instanceId: `${block.instanceId}-m`, x: block.x + x, y: block.y + y }));
+      const { world, start, hide } = prepare([...house, piece('block_2x2', x > 36 ? 2 : 90, x > 36 ? 2 : 74)], ground);
+      for (let seed = 1; seed <= 6; seed++) {
+        const place = hide(seed);
+        expect(place).not.toBeNull();
+        expect(Math.hypot(place!.x - start.x, place!.y - start.y)).toBeLessThan(40);
+        expect(canFollow(world, start, place!), `semilla ${seed}`).toBe(true);
+      }
     }
   });
 

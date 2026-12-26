@@ -7,6 +7,7 @@ import { BlockDefinition, BlockInstance, TableFootprintDefinition, TableFootprin
 import { getBlockDefinitionById } from '../../../data/blockCatalog';
 import { isBlockCityCellActiveViaChunk } from '../worlds/blockCity/blockCityRegistry';
 import { isEnergyWorld, isEnergyWorldCellActive } from '../worlds/energyWorlds/energyWorldRegistry';
+import { isWholeWorld, WORLD_COLUMNS, WORLD_ROWS } from '../../wholeWorld/wholeWorld';
 import { isHydroPilotCellActive } from '../worlds/energyWorlds/hydroPilotWorld';
 import { PieceTransform, resolveConnectorDrivenPlacement, computeCanonicalPieceOrigin } from './physicalValidator';
 import { fitOnTrunk, isCenteredCanopy, isOnTrunk, stepOnGrid } from './trunkFit';
@@ -930,6 +931,9 @@ export function createBlockInstance3D(
   };
 }
 
+/** El suelo de un mundo entero es el mismo para todos y se consulta en cada movimiento. */
+let wholeFootprint: TableFootprintDefinition | null = null;
+
 /**
  * Retrieves the canonical Table Footprint Definition for a world/scenario.
  */
@@ -938,6 +942,14 @@ export function getTableFootprint(
   columns: number,
   rows: number
 ): TableFootprintDefinition {
+  if (isWholeWorld(worldId) && columns === WORLD_COLUMNS && rows === WORLD_ROWS) {
+    wholeFootprint ??= createFootprint('whole-world', columns, rows);
+    return { ...wholeFootprint, id: worldId };
+  }
+  return createFootprint(worldId, columns, rows);
+}
+
+function createFootprint(worldId: string, columns: number, rows: number): TableFootprintDefinition {
   const activeCellMask: boolean[][] = Array.from({ length: rows }, () =>
     Array.from({ length: columns }, () => false)
   );

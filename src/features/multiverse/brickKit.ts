@@ -27,7 +27,7 @@ export interface Motion { spin?: Vec; bob?: number; pace?: number; phase?: numbe
 interface Batch { matrices: THREE.Matrix4[]; colors: THREE.Color[] }
 interface Moving { motion: Motion; at: THREE.Matrix4; content: Layer }
 
-class Layer {
+export class Layer {
   readonly batches = new Map<string, Batch>();
   readonly moving: Moving[] = [];
 }
@@ -98,18 +98,21 @@ export class BrickKit {
 
 /** Geometrías y materiales compartidos por todo un paisaje. */
 export class BrickSet {
-  private readonly geometries: Record<Shape, THREE.BufferGeometry> = {
-    box: new RoundedBoxGeometry(1, 1, 1, 1, 0.06),
-    stud: new THREE.CylinderGeometry(0.29, 0.31, 0.2, 12),
-    cylinder: new THREE.CylinderGeometry(1, 1, 1, 48),
-    cone: new THREE.ConeGeometry(1, 1, 32),
-    ball: new THREE.SphereGeometry(1, 32, 22),
-    ring: new THREE.TorusGeometry(1, 0.09, 12, 64)
-  };
+  private readonly geometries: Record<Shape, THREE.BufferGeometry>;
   private readonly glow = new THREE.MeshBasicMaterial({ color: 0xffffff });
   private readonly movers: { group: THREE.Group; motion: Motion }[] = [];
 
-  constructor(readonly material: THREE.Material = new THREE.MeshLambertMaterial({ color: 0xffffff })) {}
+  /** `many`: hay cientos a la vista, así que cada curva lleva menos lados. */
+  constructor(readonly material: THREE.Material = new THREE.MeshLambertMaterial({ color: 0xffffff }), many = false) {
+    this.geometries = {
+      box: new RoundedBoxGeometry(1, 1, 1, 1, 0.06),
+      stud: new THREE.CylinderGeometry(0.29, 0.31, 0.2, many ? 8 : 12),
+      cylinder: new THREE.CylinderGeometry(1, 1, 1, many ? 20 : 48),
+      cone: new THREE.ConeGeometry(1, 1, many ? 16 : 32),
+      ball: many ? new THREE.SphereGeometry(1, 18, 12) : new THREE.SphereGeometry(1, 32, 22),
+      ring: many ? new THREE.TorusGeometry(1, 0.09, 8, 32) : new THREE.TorusGeometry(1, 0.09, 12, 64)
+    };
+  }
 
   build(kit: BrickKit): THREE.Group {
     return this.buildLayer(kit.layer);

@@ -20,11 +20,15 @@ const CLEARANCE = 7;
 const PLOTS = 9;
 
 type Filler = (kit: BrickKit, random: () => number) => void;
-interface Scenery { top: string; horizon: string; ground: string; hills: readonly string[]; stars?: boolean; filler: Filler }
+interface Scenery {
+  top: string; horizon: string; ground: string; hills: readonly string[]; stars?: boolean; filler: Filler;
+  /** En un mundo entero, si lo de siempre no le va: ahí las calles y el agua ya están en el suelo. */
+  wild?: Filler;
+}
 
 const pick = <T,>(items: readonly T[], random: () => number): T => items[Math.floor(random() * items.length)];
 
-const hill = (k: BrickKit, x: number, z: number, size: number, color: string) => {
+export const drawHill = (k: BrickKit, x: number, z: number, size: number, color: string) => {
   for (let i = 0; i < 3; i++) k.box(x + i * 0.3, i * size * 0.32, z, size * (2.4 - i * 0.7), size * 0.32, size * (1.9 - i * 0.55), color, { studs: i === 2 });
 };
 const cube = (k: BrickKit, x: number, y: number, z: number, size: number, color: string, phase: number) =>
@@ -33,7 +37,7 @@ const forest = (k: BrickKit, random: () => number, leaves: readonly string[]) =>
   for (let i = 0; i < 4; i++) tree(k, (random() - 0.5) * 9, (random() - 0.5) * 7, 0.7 + random() * 0.6, pick(leaves, random));
 };
 
-const SCENERY: Record<string, Scenery> = {
+export const SCENERY: Record<string, Scenery> = {
   mesa: {
     top: '#3f9bf0', horizon: '#e4f5ff', ground: '#8fd16a', hills: ['#79c257', '#a5dc7c'],
     filler: (k, random) => { forest(k, random, ['#3fae58', '#5cc46a', '#f59e42']); }
@@ -66,7 +70,7 @@ const SCENERY: Record<string, Scenery> = {
   termo: {
     top: '#33204d', horizon: '#ff9d5c', ground: '#6a3d38', hills: ['#57322f', '#7a463c'],
     filler: (k, random) => {
-      hill(k, -2.5, 0, 2.6, '#57322f');
+      drawHill(k, -2.5, 0, 2.6, '#57322f');
       k.cylinder(3, 0, 1.5, 2.2, 0.12, '#ff7a1a', { glow: true }).cylinder(3, 0.02, 1.5, 1.5, 0.14, '#ffb52e', { glow: true });
       cube(k, 3, 2.2, 1.5, 0.5, '#ffb52e', random() * 6);
     }
@@ -94,7 +98,8 @@ const SCENERY: Record<string, Scenery> = {
       for (let i = 0; i < 4; i++) k.box(-4.5 + i * 3, 0.14, 0, 1.4, 0.04, 0.2, '#ffffff');
       for (let i = 0; i < 7; i++) k.box(-6 + i * 2, 0, 1.8, 1.9, 0.5, 0.5, i % 2 ? '#ffffff' : '#ff315a');
       forest(k, random, ['#3fae58']);
-    }
+    },
+    wild: (k, random) => forest(k, random, ['#3fae58', '#5cc46a', '#f59e42'])
   },
   h2nova: {
     top: '#0e9fb0', horizon: '#ddfff7', ground: '#7fdccb', hills: ['#5ecbb8', '#a4ecdf'],
@@ -178,7 +183,7 @@ export class WorldLandscape {
       kit.at(0, 0, 0, size, -Math.atan2(x, -z) * 0.6, plot => {
         if (main && LANDMARKS[sceneryId]) LANDMARKS[sceneryId](plot);
         else scenery.filler(plot, random);
-        hill(plot, (random() - 0.5) * 6, -8 - random() * 3, 3.2 + random() * 1.5, pick(scenery.hills, random));
+        drawHill(plot, (random() - 0.5) * 6, -8 - random() * 3, 3.2 + random() * 1.5, pick(scenery.hills, random));
       });
       const group = this.bricks.build(kit);
       group.position.set(x, FLOOR, z);

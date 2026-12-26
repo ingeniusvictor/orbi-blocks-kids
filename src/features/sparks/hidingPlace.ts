@@ -36,6 +36,8 @@ const MOVES = [[GRID, 0], [-GRID, 0], [0, GRID], [0, -GRID]];
 const MIN_STEPS = 8;
 /** Y si no hay más sitio, al menos fuera del alcance de la mano. */
 const TOO_CLOSE = 3;
+/** Un mundo entero es muy grande: la chispa nunca se esconde más lejos que esto. */
+const MAX_STEPS = 64;
 /** De cuántos lugares se comprueba si se ven desde el comienzo. */
 const LOOKS = 60;
 /** Cuántos caminos se prueban, y cuánto se camina en cada uno. */
@@ -76,6 +78,7 @@ function explore(world: WalkWorld, start: Place): Map<number, Stop[]> {
   };
   const queue = [add({ x: start.x, y: start.y, h: start.h, from: [], steps: 0, firm: false })];
   for (const stop of queue) {
+    if (stop.steps >= MAX_STEPS) break;
     MOVES.forEach(([mx, my]) => {
       const [x, y] = [stop.x + mx, stop.y + my];
       const h = stepTo(world, stop, x, y);

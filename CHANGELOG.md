@@ -1,5 +1,19 @@
 # Cambios
 
+## [Sin publicar] Mundos enteros, 25-12-2026
+
+### Cambiado
+- **Cada mundo es un lugar completo, ya no una mesa.** Los diez mundos de energía y Block City miden 96x80 casillas y se puede construir en todas: calles, ríos, lava y rincones. El paisaje se aparta donde se construye.
+- **La Mesa ORBI es la primera y donde se empieza.** La «Mesa» sola ya no se ofrece.
+- Al cambiar de mundo, la creación viaja entera al centro del nuevo. Si no cabe, se queda en su mundo y el juego lo explica.
+
+### Añadido
+- **Un héroe gigante por mundo**, que recibe al llegar. Es una figura de bloques hasta integrar los modelos del director. Ver [Héroes](docs/HEROES.md).
+
+### Creaciones guardadas
+- Se abren en el centro del mundo, con cada pieza en el mismo lugar respecto a las demás. Al guardarse quedan con la medida nueva: una versión anterior del juego las mostraría corridas.
+- Las hechas en la «Mesa» se siguen abriendo en ella.
+
 ## [Sin publicar] Árboles derechos, 25-12-2026
 
 ### Corregido

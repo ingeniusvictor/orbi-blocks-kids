@@ -64,6 +64,10 @@ import { CITY_DISTRICTS, globalCellToChunk, globalGridToWorld, CityDistrictDefin
 import { CityChunkManager } from '../worlds/blockCity/CityChunkManager';
 import { quantizePlacementCoordinate, getFractionalAnchor } from '../engine/coordinatePolicy';
 import { fitOnTrunk } from '../engine/trunkFit';
+import { getHeart, isWholeWorld } from '../../wholeWorld/wholeWorld';
+import { createTouchGround, WholeFloor } from '../../wholeWorld/WholeFloor';
+import { ARRIVAL_MS, getArrivalView, WholeLandscape } from '../../wholeWorld/WholeLandscape';
+import { getWorldFloor } from '../../wholeWorld/worldFloor';
 
 export const OrbiConnectorSpec = CentralSpec;
 
@@ -2959,7 +2963,9 @@ export function getWorldCameraPreset(
   const aspect = context.viewportWidth / context.viewportHeight;
   const fov = context.fov || 45;
 
-  const footprint = getTableFootprint(worldId || 'mesa-classic', columns, rows);
+  // De un mundo entero se encuadra el centro, no los 96 × 80
+  const heart = isWholeWorld(worldId) ? getHeart(worldId) : { columns, rows };
+  const footprint = getTableFootprint(worldId || 'mesa-classic', heart.columns, heart.rows);
   const bounds = footprint.worldBounds;
   const activeW = bounds.maxX - bounds.minX;
   const activeD = bounds.maxDepth - bounds.minDepth;
@@ -3122,6 +3128,12 @@ function rebuildTableAndRim(
     if (child.geometry) child.geometry.dispose();
   }
 
+  // Un mundo entero no tiene tablero ni borde: su suelo lo dibuja WholeFloor y aquí solo se tocan sus casillas
+  if (isWholeWorld(scenarioId)) {
+    tableMesh.add(createTouchGround(tableWidth, tableDepth));
+    return;
+  }
+
   // Define the regions of the table
   let regions: { w: number; d: number; x: number; z: number }[] = [];
   if (scenarioId === 'mesa-block-city') {
@@ -3261,8 +3273,19 @@ export default function BuilderCanvas3D({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const geometryCacheRef = useRef<{ [key: string]: THREE.BufferGeometry }>({});
   const piecePrototypesRef = useRef(new PiecePrototypeCache());
-  const landscapeRef = useRef<WorldLandscape | null>(null);
+  const landscapeRef = useRef<WorldLandscape | WholeLandscape | null>(null);
+  const wholeFloorRef = useRef<{ worldId: string; floor: WholeFloor } | null>(null);
   const isReducedMotion = useReducedMotion();
+  const landscapeWantedRef = useRef(MULTIVERSE_ENABLED && qualityPresetId !== 'QUALITY_LOW');
+  const [isArriving, setIsArriving] = React.useState(false);
+  /** Un toque durante la llegada la termina, y no cuenta como toque en el mundo. */
+  const finishArrival = () => {
+    if (cameraTransitionRef.current?.active) cameraTransitionRef.current.startTime = -Infinity;
+    setIsArriving(false);
+  };
+  /** Centro de la zona con sombra en un mundo entero. */
+  const sunSpotRef = useRef<{ x: number; z: number } | null>(null);
+  const gazeRef = useRef(new THREE.Vector3());
   const calmRef = useRef(isReducedMotion);
   useEffect(() => { calmRef.current = isReducedMotion; }, [isReducedMotion]);
   const toyRoomRef = useRef<ToyRoom | null>(null);
@@ -3321,10 +3344,15 @@ export default function BuilderCanvas3D({
 
   const rawScenario = getScenarioById(resolvedSurface.worldId);
   const activeScenario = React.useMemo(() => {
+    const board = { ...rawScenario, gridWidth: resolvedSurface.columns, gridDepth: resolvedSurface.rows };
+    if (!isWholeWorld(rawScenario.id)) return board;
+    // Zonas y caminos van pintados en el suelo; los adornos siguen en su sitio, en el centro
+    const heart = getHeart(rawScenario.id);
     return {
-      ...rawScenario,
-      gridWidth: resolvedSurface.columns,
-      gridDepth: resolvedSurface.rows,
+      ...board,
+      zones: [],
+      pathLayout: undefined,
+      decorations: rawScenario.decorations.map(item => ({ ...item, x: item.x + heart.x, z: item.z + heart.y }))
     };
   }, [rawScenario, resolvedSurface]);
   const activeScenarioRef = useRef(activeScenario);
@@ -3480,7 +3508,16 @@ export default function BuilderCanvas3D({
       cameraTransitionRef.current.active = false;
     }
 
-    if (mode === 'immediate') {
+    // Al llegar a un mundo entero se ve primero a su héroe y de ahí se baja a construir
+    const arriving = reason !== 'center-button' && isWholeWorld(worldId) && !calmRef.current && landscapeWantedRef.current;
+    setIsArriving(arriving);
+    if (arriving) {
+      const { position, target } = getArrivalView(worldId, camera.aspect);
+      camera.position.copy(position);
+      controls.target.copy(target);
+    }
+
+    if (mode === 'immediate' && !arriving) {
       camera.position.set(preset.position.x, preset.position.y, preset.position.z);
       controls.target.set(preset.target.x, preset.target.y, preset.target.z);
       
@@ -3517,7 +3554,7 @@ export default function BuilderCanvas3D({
         startTarget,
         endTarget,
         startTime: Date.now(),
-        duration: preset.transitionDurationMs || 500,
+        duration: arriving ? ARRIVAL_MS : preset.transitionDurationMs || 500,
         active: true,
         token
       };
@@ -3684,7 +3721,7 @@ export default function BuilderCanvas3D({
 
   // Periodic Chunk Manager updates (250ms interval) to compute activity states based on proximity, focus, and camera
   useEffect(() => {
-    if (activeScenario.id !== 'mesa-block-city') {
+    if (activeScenario.id !== 'mesa-block-city' || isWholeWorld(activeScenario.id)) {
       setChunkStatuses([]);
       return;
     }
@@ -4296,7 +4333,7 @@ export default function BuilderCanvas3D({
     for (let gx = 0; gx < tableWidth; gx++) {
       for (let gz = 0; gz < tableDepth; gz++) {
         const isActive = footprint.activeCellMask[gz]?.[gx] ?? false;
-        if (!isActive) {
+        if (!isActive || isWholeWorld(activeScenarioRef.current.id)) {
           continue;
         }
         const px = gx - tableWidth / 2 + 0.5;
@@ -4311,7 +4348,7 @@ export default function BuilderCanvas3D({
     tableGroup.add(instancedStuds);
 
     // 7. Drag Plane (Invisible plane used for raycasting coordinates during dragging)
-    const dragPlaneGeom = new THREE.PlaneGeometry(100, 100);
+    const dragPlaneGeom = new THREE.PlaneGeometry(400, 400);
     dragPlaneGeom.rotateX(-Math.PI / 2);
     const dragPlaneMat = new THREE.MeshBasicMaterial({ visible: false });
     const dragPlane = new THREE.Mesh(dragPlaneGeom, dragPlaneMat);
@@ -5081,6 +5118,7 @@ export default function BuilderCanvas3D({
 
         if (t >= 1) {
           trans.active = false;
+          setIsArriving(false);
           setCameraParityDiagnostics({
             cameraParity: "PASS",
             lastTrigger: "transition-complete",
@@ -5110,13 +5148,27 @@ export default function BuilderCanvas3D({
         }
       });
 
+      // En un mundo entero la sombra acompaña a la mirada, a saltos para que sus bordes no tiemblen
+      if (isWholeWorld(activeScenarioRef.current.id)) {
+        const gaze = camera.getWorldDirection(gazeRef.current);
+        const reach = gaze.y < -0.05 ? Math.min(30, camera.position.y / -gaze.y) : 12;
+        const x = Math.round((camera.position.x + gaze.x * reach) / 8) * 8;
+        const z = Math.round((camera.position.z + gaze.z * reach) / 8) * 8;
+        if (sunSpotRef.current?.x !== x || sunSpotRef.current.z !== z) {
+          sunSpotRef.current = { x, z };
+          fitSunToTable(dirLight, 48, 40, x, z);
+          shadowsStaleRef.current = true;
+        }
+        wholeFloorRef.current?.floor.update(camera);
+      }
+
       // El repaso periódico cubre lo imprevisto, como que el navegador reinicie la gráfica
       shadowFrame = (shadowFrame + 1) % 60;
       if (shadowsStaleRef.current || pieceMoving || playRig?.shadowsStale || decorationMoving || shadowFrame === 0) {
         renderer.shadowMap.needsUpdate = true;
         shadowsStaleRef.current = false;
       }
-      landscapeRef.current?.update(elapsed, camera, calmRef.current);
+      landscapeRef.current?.update(elapsed, camera, calmRef.current, controls.target);
       camera.updateMatrixWorld();
       toyRoomRef.current?.follow(camera);
       renderer.render(scene, camera);
@@ -5220,6 +5272,8 @@ export default function BuilderCanvas3D({
       toyRoomRef.current = null;
       landscapeRef.current?.dispose();
       landscapeRef.current = null;
+      wholeFloorRef.current?.floor.dispose();
+      wholeFloorRef.current = null;
       renderer.dispose();
 
       // Dispose of cached materials on unmount
@@ -5303,7 +5357,8 @@ export default function BuilderCanvas3D({
 
     const dirL = scene.getObjectByName('dir_light') as THREE.DirectionalLight;
     if (dirL) {
-      fitSunToTable(dirL, tableWidth, tableDepth);
+      sunSpotRef.current = null;
+      if (!isWholeWorld(activeScenario.id)) fitSunToTable(dirL, tableWidth, tableDepth);
       dirL.color.setHex(dirColor);
       dirL.intensity = dirIntensity;
     }
@@ -5316,13 +5371,15 @@ export default function BuilderCanvas3D({
 
     // Paisaje alrededor de la mesa. Trae su propio cielo y sus estrellas
     const landscapeWanted = MULTIVERSE_ENABLED && activeQualityPresetId !== 'QUALITY_LOW';
+    landscapeWantedRef.current = landscapeWanted;
     const sceneryId = getSceneryId(activeScenario.id);
+    const whole = isWholeWorld(activeScenario.id);
     if (landscapeRef.current && (!landscapeWanted || landscapeRef.current.sceneryId !== sceneryId)) {
       landscapeRef.current.dispose();
       landscapeRef.current = null;
     }
     if (landscapeWanted) {
-      landscapeRef.current ??= new WorldLandscape(sceneryId, tableWidth, tableDepth);
+      landscapeRef.current ??= whole ? new WholeLandscape(activeScenario.id) : new WorldLandscape(sceneryId, tableWidth, tableDepth);
       scene.add(landscapeRef.current.group);
       const horizon = new THREE.Color(landscapeRef.current.horizon);
       scene.background = horizon;
@@ -5402,7 +5459,7 @@ export default function BuilderCanvas3D({
       materialCacheRef.current[studMatKey] = studMat;
     }
 
-    const instancedStuds = new THREE.InstancedMesh(studGeom, studMat, tableWidth * tableDepth);
+    const instancedStuds = new THREE.InstancedMesh(studGeom, studMat, isWholeWorld(activeScenario.id) ? 1 : tableWidth * tableDepth);
     instancedStuds.name = 'instanced_studs';
     
     const quality = QUALITY_PRESETS[activeQualityPresetId];
@@ -5528,6 +5585,16 @@ export default function BuilderCanvas3D({
       return matchedColor;
     };
 
+    const whole = isWholeWorld(activeScenario.id);
+    if (wholeFloorRef.current && wholeFloorRef.current.worldId !== activeScenario.id) {
+      wholeFloorRef.current.floor.dispose();
+      wholeFloorRef.current = null;
+    }
+    if (whole) {
+      wholeFloorRef.current ??= { worldId: activeScenario.id, floor: new WholeFloor(getWorldFloor(activeScenario.id)) };
+      tableGroup.add(wholeFloorRef.current.floor.group);
+    }
+
     const footprint = getTableFootprint(activeScenario.id, tableWidth, tableDepth);
     let index = 0;
     const dummy = new THREE.Object3D();
@@ -5535,7 +5602,7 @@ export default function BuilderCanvas3D({
     for (let gx = 0; gx < tableWidth; gx++) {
       for (let gz = 0; gz < tableDepth; gz++) {
         const isActive = footprint.activeCellMask[gz]?.[gx] ?? false;
-        if (!isActive) {
+        if (!isActive || whole) {
           continue;
         }
 
@@ -6498,7 +6565,7 @@ export default function BuilderCanvas3D({
     const gridMesh = new THREE.Mesh(gridGeom, gridMat);
     gridMesh.name = 'grid_helper';
     gridMesh.position.y = GRID_OVERLAY_LEVEL;
-    gridMesh.visible = !diagnostics.hideGrid;
+    gridMesh.visible = !diagnostics.hideGrid && !whole;
     tableGroup.add(gridMesh);
 
     // Force one re-render of scene after setup
@@ -7598,6 +7665,26 @@ export default function BuilderCanvas3D({
     });
   }, [landing]);
 
+  // En un mundo entero el paisaje y los adornos ceden el sitio a lo que se construye
+  useEffect(() => {
+    const { id, gridWidth, gridDepth } = activeScenario;
+    if (!isWholeWorld(id)) return;
+    const areas = blocks.map(block => {
+      const { w, d } = getPlacementProfile(block.blockDefinitionId, block.rotation, block.rotationX || 0, block.rotationY || 0).dimensions;
+      const [x, z] = [block.x - gridWidth / 2, block.y - gridDepth / 2];
+      return new THREE.Box2(new THREE.Vector2(x + 0.1, z + 0.1), new THREE.Vector2(x + w - 0.1, z + d - 0.1));
+    });
+    if (landscapeRef.current instanceof WholeLandscape) landscapeRef.current.makeRoom(areas);
+    sceneRef.current?.getObjectByName('scenario_group')?.children.forEach(item => {
+      if (item.name !== 'decoration_item') return;
+      item.userData.land ??= new THREE.Box3().setFromObject(item);
+      const { min, max } = item.userData.land as THREE.Box3;
+      const land = new THREE.Box2(new THREE.Vector2(min.x, min.z), new THREE.Vector2(max.x, max.z));
+      item.visible = !areas.some(area => area.intersectsBox(land));
+    });
+    shadowsStaleRef.current = true;
+  }, [blocks, activeScenario, activeQualityPresetId, diagnostics]);
+
   // Conducir o pasear: va después de colocar las piezas, porque usa sus dibujos
   useEffect(() => {
     const camera = cameraRef.current;
@@ -7611,7 +7698,14 @@ export default function BuilderCanvas3D({
       ? new WalkRig(playing, getPiece, gridWidth, gridDepth, sceneRef.current, camera)
       : new VehicleRig(playing, getPiece, gridWidth, gridDepth);
     controls.enabled = false;
-    if (cameraTransitionRef.current) cameraTransitionRef.current.active = false;
+    const transition = cameraTransitionRef.current;
+    if (transition?.active) {
+      // Salir a pasear en plena llegada: al volver, la vista ya es la de construir
+      view.position.copy(transition.endPos);
+      view.target.copy(transition.endTarget);
+      transition.active = false;
+      setIsArriving(false);
+    }
     playRigRef.current = rig;
     return () => {
       rig.dispose();
@@ -7688,6 +7782,7 @@ export default function BuilderCanvas3D({
   return (
     <div className="relative w-full h-full rounded-2xl overflow-hidden bg-slate-300">
       <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+      {isArriving && <div data-testid="arrival" className="absolute inset-0" onPointerDown={finishArrival} />}
       
       {/* Top Floating Overlay Instructions */}
       <div style={technicalOverlayStyle} className="absolute bottom-3 left-3 bg-white/85 backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-black text-indigo-950 shadow-md border border-indigo-100 hidden xl:flex max-w-[calc(100%-210px)] items-center gap-2 pointer-events-none uppercase tracking-wide">
@@ -8509,7 +8604,8 @@ export default function BuilderCanvas3D({
       )}
 
       {/* 🧭 DISTRICT & CHUNKS CONTROLLER (BLOCK CITY ON-SCREEN DASHBOARD) */}
-      {activeScenario.id === 'mesa-block-city' && !playing && !simple && (
+      {/* Controla los trozos del tablero antiguo: en un mundo entero no hay ninguno */}
+      {activeScenario.id === 'mesa-block-city' && !isWholeWorld(activeScenario.id) && !playing && !simple && (
         <>
           {/* Main Toggle Button */}
           <button

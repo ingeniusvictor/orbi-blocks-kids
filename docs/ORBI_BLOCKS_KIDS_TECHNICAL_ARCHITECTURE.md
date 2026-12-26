@@ -44,6 +44,15 @@ shared/audio/SoundManager         Sonido sintetizado
 - `sparkCharacter.ts` tiene un dibujo por energía, el mismo en el paseo y en el mapa.
 - Lo encontrado se guarda en `localStorage`, en `orbi_blocks_found_sparks`. El formato de las creaciones no cambia.
 
+### Mundos enteros (`features/wholeWorld`, interruptor en `wholeWorld.ts`)
+
+- `wholeWorld.ts` dice qué mundos son enteros y dónde está su centro, que conserva la medida de la mesa antigua. `resolveBuildSurface` devuelve 96x80 para ellos.
+- `moveToGround.ts` corre una creación de una medida a otra en casillas enteras. Devuelve `null` si no cabe; nunca recorta.
+- `worldFloor.ts` pinta el suelo casilla por casilla. `WholeFloor.ts` lo dibuja con una sola textura y añade botones con volumen solo cerca de la cámara. Una superficie que no se ve recibe los toques.
+- `WholeLandscape.ts` pone el cielo, los cerros, el paisaje y el héroe. Oculta lo que ocupa una pieza o tapa la vista.
+- `heroes.ts` registra los modelos y `WorldHero.ts` los carga al entrar. La política de seguridad permite `connect-src blob:` porque las texturas de un GLB se leen desde la memoria de la página.
+- Con el interruptor apagado los mundos vuelven a ser mesas, pero lo ya guardado a 96x80 se vería corrido.
+
 ### Multiverso y misiones
 
 - `features/multiverse/brickKit.ts` dibuja paisajes con instancias: un paisaje son cientos de bloques en pocas llamadas de dibujo.
@@ -93,6 +102,15 @@ Intel UHD, una medición por caso, compilación de producción:
 | 600 piezas a la vista | 33 a 36 |
 
 Reconocer si hay un vehículo tarda 2 ms con 200 piezas y 8 ms con 600, en cada cambio.
+
+### Mundos enteros
+
+Intel UHD, 1280x800, con el equipo enchufado, una medición por caso:
+
+| Escena | Publicada, construir y pasear | Mundo entero, construir y pasear |
+|---|---|---|
+| GAIA o Block City, 6 piezas | 60 y 60 FPS | 60 y 60 FPS |
+| GAIA, 200 piezas | 34 y 30 FPS | 50 y 50 FPS |
 
 **No medido:** tabletas ni móviles reales, consumo de memoria prolongado, mundos grandes con decoración.
 

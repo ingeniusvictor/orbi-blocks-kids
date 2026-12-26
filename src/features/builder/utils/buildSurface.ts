@@ -6,6 +6,7 @@
 import { BlockInstance, TableFootprintDefinition, TableFootprintKind, TableCell } from '../../../types';
 import { getPlacementProfile, getTableFootprint } from '../engine/builderEngine3D';
 import { resolveWorldProfile } from '../worlds/energyWorlds/energyWorldRegistry';
+import { isWholeWorld, WORLD_COLUMNS, WORLD_ROWS } from '../../wholeWorld/wholeWorld';
 
 export type ResolvedBuildSurface = {
   worldId: string;
@@ -39,8 +40,9 @@ export function resolveBuildSurface(params?: {
   const worldId = params?.worldId || "mesa-classic";
   const worldProfile = resolveWorldProfile(worldId);
 
-  const columns = worldProfile.logicalColumns;
-  const rows = worldProfile.logicalRows;
+  const whole = isWholeWorld(worldId);
+  const columns = whole ? WORLD_COLUMNS : worldProfile.logicalColumns;
+  const rows = whole ? WORLD_ROWS : worldProfile.logicalRows;
 
   const profile: "classic" | "expanded" | "large" =
     columns >= 48 && rows >= 32 ? "large" : "classic";

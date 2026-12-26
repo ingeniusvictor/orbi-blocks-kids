@@ -20,7 +20,7 @@ FOTON amarillo solar · HYDRO azul profundo · AERO cian del viento · TERMO nar
 | Piezas | Volumen, bordes suaves, botones con cúpula y receptores. Buena base |
 | Material | Plástico con reflejos en las piezas. Falta diferenciar materiales |
 | Luz | Ambiente, principal y relleno. La sombra cubre toda la mesa |
-| Mundos | 9 de 13 son una mesa con rectángulos de color y casi sin decoración |
+| Mundos | Once mundos completos con suelo, paisaje y héroe propios. Falta el modelo final de cada héroe |
 | Interfaz | Buenos botones grandes en el inicio; en el taller, texto de 8 a 10 px |
 
 ## Tres direcciones comparadas (PROPUESTA)
@@ -47,4 +47,5 @@ Radio de borde constante, conectores siempre visibles, ninguna arista viva, y pa
 - Todo el paisaje se arma con formas de maxi bloque y colores planos. Nada parpadea.
 - Cada mundo se reconoce por una silueta: sol, represa, molinos, volcán, imán, átomo, engranaje, tanques, portal, arcoíris o ciudad.
 - El paisaje se aclara con la distancia para que la mesa y las piezas sean siempre lo más vivo.
+- Dentro de un mundo no se ve ninguna mesa: el suelo sigue hasta los cerros y cada uno tiene su trazado (calles, ríos, lava, pista, órbitas). [Mundos enteros](evidencia/mundos-enteros.jpg).
 - [Portada y multiverso](evidencia/multiverso.jpg). [Luz antes y después](evidencia/mundos-luz-antes-despues.jpg).

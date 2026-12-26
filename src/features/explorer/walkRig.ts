@@ -30,8 +30,12 @@ export interface WalkSession {
   blocks: BlockInstance[];
   /** Casillas de la mesa por fila y columna. */
   cells: boolean[][];
+  /** Dónde el suelo no tiene botones. */
+  isSmooth?: WalkWorld['isSmooth'];
   input: { current: WalkInput };
   reducedMotion: boolean;
+  /** En un mundo entero se mira más de frente, para ver lo que hay a lo lejos. */
+  openWorld?: boolean;
   /** Energía cuya chispa se esconde en este paseo. */
   spark?: Pick<PortalWorld, 'id' | 'hex'>;
   onEvent: (event: WalkEvent | SparkEvent | 'step' | 'door') => void;
@@ -49,6 +53,9 @@ const DOOR_REACH = 2;
 const DOOR_ANGLE = 1.9;
 /** Inclinaciones de cámara, de la preferida a la más alta. */
 const TILTS = [0.5, 0.75, 1.0];
+/** Con el mundo delante: más abajo y mirando por encima de ENERGY. */
+const OPEN_WORLD_TILT = 0.24;
+const OPEN_WORLD_LIFT = 1.3;
 /** Desde dónde se mira cuando hay que apartar lo que tapa. */
 const OPEN_TILT = 0.75;
 /** Lo apartado tarda un poco en volver: así no parpadea al pasar junto a una pared. */
@@ -65,6 +72,7 @@ export class WalkRig {
   private readonly focus = new THREE.Vector3();
   private readonly place = new THREE.Vector3();
   private readonly gaze = new THREE.Vector3();
+  private readonly tilts: number[];
   private yaw: number;
   private pending = 0;
   private steps = 0;
@@ -82,17 +90,18 @@ export class WalkRig {
     scene: THREE.Object3D,
     camera: THREE.Camera
   ) {
-    this.world = createWalkWorld(session.blocks, getPiece, session.cells, tableWidth, tableDepth);
+    this.world = createWalkWorld(session.blocks, getPiece, session.cells, tableWidth, tableDepth, session.isSmooth);
     this.state = createWalkState(this.world, session.blocks, {
       x: camera.position.x + tableWidth / 2, y: camera.position.z + tableDepth / 2
     });
     this.yaw = this.state.heading;
+    this.tilts = session.openWorld ? [OPEN_WORLD_TILT, ...TILTS] : TILTS;
     if (session.spark) {
-      const back = Math.cos(TILTS[0]) * DISTANCE;
+      const back = Math.cos(this.tilts[0]) * DISTANCE;
       this.hunt = new SparkHunt(session.spark, this.world, session.blocks, this.state, {
         x: this.state.x - Math.cos(this.yaw) * back,
         y: this.state.y - Math.sin(this.yaw) * back,
-        h: this.state.h + BODY_HEIGHT * 0.8 + Math.sin(TILTS[0]) * DISTANCE
+        h: this.state.h + BODY_HEIGHT * 0.8 + Math.sin(this.tilts[0]) * DISTANCE
       }, session.reducedMotion, tableWidth, tableDepth);
       scene.add(this.hunt.root);
     }
@@ -179,7 +188,7 @@ export class WalkRig {
     // En pantallas verticales cabe menos a los lados: se mira desde más lejos
     const distance = DISTANCE * Math.max(1, 1.05 / camera.aspect);
     this.focus.set(x, this.state.h + BODY_HEIGHT * 0.8, z);
-    const clear = TILTS.find(tilt => this.isViewClear(tilt, distance));
+    const clear = this.tilts.find(tilt => this.isViewClear(tilt, distance));
     this.covered = clear === undefined ? COVERED_TIME : Math.max(0, this.covered - time);
     const open = this.covered > 0;
     const tilt = open ? OPEN_TILT : clear!;
@@ -201,7 +210,7 @@ export class WalkRig {
     camera.position.lerp(this.place, 1 - Math.exp(-time * 4));
     this.gaze.lerp(this.focus, 1 - Math.exp(-time * 7));
     target.copy(this.gaze);
-    camera.lookAt(this.gaze);
+    camera.lookAt(this.gaze.x, this.gaze.y + (this.session.openWorld ? OPEN_WORLD_LIFT : 0), this.gaze.z);
   }
 
   /** ¿Se ve a ENERGY desde ahí, sin piezas por delante? */

@@ -179,3 +179,21 @@ Encontrado por el director al jugar en la web publicada: la copa quedaba corrida
 **Pruebas:** 757, 20 nuevas y ninguna anterior modificada. La prueba lenta de siempre superó su límite de 5 s en la ejecución en paralelo; repetida sola, pasó.
 
 **Límites:** pegada al borde de la mesa, la copa no se centra, porque saldría de ella. La otra copa del catálogo completo (`NATURE-02`) se centra en un botón, así que sobre una base de 2x2 queda corrida; no se ha cambiado.
+
+## Mundos enteros
+
+**HECHO VERIFICADO** en Chrome con la compilación de producción y cero errores de consola:
+
+- Los once mundos se abren, se ven completos y se pasean. [Capturas](evidencia/mundos-enteros.jpg).
+- Con toques, a 1024x768 y 390x844: una creación de la mesa de 32x24 se abre centrada, se construye en el centro y lejos, y se conserva al volver a abrir.
+- Al pasar a Block City, la creación viaja entera. Una demasiado grande para la Mesa ORBI se queda en su mundo, con aviso.
+- Un auto guardado en la Block City de 48x32 se conduce por las calles nuevas y vuelve a su lugar.
+- Un GLB de prueba, con textura y animación, se carga bajo la política de seguridad real. Si el archivo no existe, queda la figura de bloques.
+
+**Encontrado y corregido durante la prueba:** tocar el suelo de un mundo no colocaba la pieza, porque el toque se buscaba en el tablero que ya no existe.
+
+**Pruebas:** 809, todas pasan. 52 nuevas. Se modificó una anterior: `globalDeleteKey` buscaba el botón «Mesa», retirado por petición del director, y ahora busca «Mesa ORBI». El armado de escenas de `sparks` admite otras medidas de suelo; sus comprobaciones no cambian.
+
+**Límites:** el paisaje y los héroes no son sólidos. El panel «Distrito & Chunks» no aparece en Block City, porque revisaba los trozos del tablero antiguo.
+
+**Sin verificar:** los GLB reales, una tableta real, Safari, Firefox y que Máximo se oriente en un espacio tan grande.

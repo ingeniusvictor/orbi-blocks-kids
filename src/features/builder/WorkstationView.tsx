@@ -46,6 +46,9 @@ import {
 import { BLOCKS, getBlockDefinitionById } from '../../data/blockCatalog';
 import { quantizePlacementCoordinate, getFractionalAnchor, getPlacementStrategyForBlock } from './engine/coordinatePolicy';
 import { fitOnTrunk, stepOnGrid } from './engine/trunkFit';
+import { moveToGround } from '../wholeWorld/moveToGround';
+import { isWholeWorld } from '../wholeWorld/wholeWorld';
+import { isSmoothCell } from '../wholeWorld/worldFloor';
 import { getTubularConnections } from './utils/tubular';
 import { resolveBuildSurface, validateAllPlacedPiecesAgainstSurface } from './utils/buildSurface';
 import { resolveWorldProfile } from './worlds/energyWorlds/energyWorldRegistry';
@@ -56,7 +59,7 @@ import { placeStarterBuildAdditively } from './engine/starterBuildManager';
 import { COLORS, getColorById } from '../../data/colorCatalog';
 import { ENERGY_COLORS } from '../../data/energyColorCatalog';
 import { BACKGROUNDS, getBackgroundById } from '../../data/backgrounds';
-import { BASEPLATE_SCENARIOS, getScenarioById } from './scenarios/baseplateScenarioRegistry';
+import { DEFAULT_WORLD_ID, getScenarioById, getWorldChoices } from './scenarios/baseplateScenarioRegistry';
 import { soundManager } from '../../shared/audio/SoundManager';
 import { saveProject, getProject, retryUnsavedProjects, CURRENT_SCHEMA_VERSION } from '../../shared/persistence/indexedDb';
 import { areDevToolsEnabled } from '../../shared/devTools';
@@ -626,8 +629,8 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   const [project, setProject] = useState<BuildProject | null>(null);
   const [blocks, setBlocks] = useState<BlockInstance[]>([]);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
-  const [backgroundId, setBackgroundId] = useState(() => getWorldBackgroundId(initialWorldId ?? 'mesa-classic'));
-  const [scenarioId, setScenarioId] = useState(initialWorldId ?? 'mesa-classic');
+  const [backgroundId, setBackgroundId] = useState(() => getWorldBackgroundId(initialWorldId ?? DEFAULT_WORLD_ID));
+  const [scenarioId, setScenarioId] = useState(initialWorldId ?? DEFAULT_WORLD_ID);
   const [title, setTitle] = useState('Mi Creación Divertida');
   const [surfaceNotification, setSurfaceNotification] = useState<string | null>(null);
 
@@ -924,8 +927,10 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
       kind: 'walk',
       blocks,
       cells: getTableFootprint(scenarioId, surface.columns, surface.rows).activeCellMask,
+      isSmooth: isWholeWorld(scenarioId) ? (x, y) => isSmoothCell(scenarioId, x, y) : undefined,
       input: { current: createWalkInput() },
       reducedMotion,
+      openWorld: isWholeWorld(scenarioId),
       spark,
       onEvent: event => {
         if (event === 'spark-found') {
@@ -1190,11 +1195,25 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
           const currentCols = loaded.columns || 24;
           const currentRows = loaded.rows || 16;
           const targetScenarioId = loaded.scenarioId || mapBgToScenarioId(loaded.backgroundId);
-          const wp = resolveWorldProfile(targetScenarioId);
-          const targetCols = wp.logicalColumns;
-          const targetRows = wp.logicalRows;
-          
-          if (currentCols !== targetCols || currentRows !== targetRows || !loaded.sizeMigrationApplied) {
+          const { columns: targetCols, rows: targetRows } = resolveBuildSurface({ worldId: targetScenarioId });
+
+          if (isWholeWorld(targetScenarioId) && (currentCols !== targetCols || currentRows !== targetRows)) {
+            // La mesa de antes es ahora el centro del mundo: cada pieza queda donde se veía
+            const from = { columns: currentCols, rows: currentRows };
+            const to = { columns: targetCols, rows: targetRows };
+            const inWorld: BuildProject = {
+              ...loaded, ...to, blocks: moveToGround(loaded.blocks, from, to) ?? loaded.blocks, scenarioId: targetScenarioId,
+              tableProfile: 'canonical-large', tableSizeVersion: 1, sizeMigrationApplied: true
+            };
+            setProject(inWorld);
+            setBlocks(processLegacyBlocks(inWorld.blocks));
+            setBackgroundId(inWorld.backgroundId);
+            setScenarioId(targetScenarioId);
+            setTitle(inWorld.title);
+            return;
+          }
+
+          if (!isWholeWorld(targetScenarioId) && (currentCols !== targetCols || currentRows !== targetRows || !loaded.sizeMigrationApplied)) {
             let migrated = { ...loaded };
             if (targetCols !== 48 || targetRows !== 32) {
               if (currentCols === 16 && currentRows === 12) {
@@ -1261,8 +1280,8 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
 
       // Create new blank project
       const timestamp = Date.now();
-      const newWorldId = initialWorldId ?? 'mesa-classic';
-      const newWorld = resolveWorldProfile(newWorldId);
+      const newWorldId = initialWorldId ?? DEFAULT_WORLD_ID;
+      const newWorld = resolveBuildSurface({ worldId: newWorldId });
       const newProj: BuildProject = {
         projectId: `project_${Math.random().toString(36).substring(2, 11)}_${timestamp}`,
         title: 'Mi Creación Divertida',
@@ -1274,8 +1293,8 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
         schemaVersion: CURRENT_SCHEMA_VERSION,
         tableProfile: 'canonical-large',
         tableSizeVersion: 1,
-        columns: newWorld.logicalColumns,
-        rows: newWorld.logicalRows,
+        columns: newWorld.columns,
+        rows: newWorld.rows,
       };
       setProject(newProj);
       setBlocks([]);
@@ -3843,10 +3862,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
               <span className="text-[10px] font-black text-amber-900 uppercase tracking-wide px-2 flex items-center gap-1">
                  Mundo:
               </span>
-              {BASEPLATE_SCENARIOS.filter(sc => {
-                const legacyIds = ['prado-creativo', 'ruta-kinetrix', 'bahia-hydro', 'estacion-quantum', 'mesa-modular-vacia'];
-                return !legacyIds.includes(sc.id);
-              }).map((sc) => {
+              {getWorldChoices(scenarioId).map((sc) => {
                 const shortNames: Record<string, string> = {
                   'mesa-classic': 'Mesa',
                   'mesa-fisica-orbi': 'Mesa ORBI',
@@ -3868,13 +3884,25 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                     key={sc.id}
                     onClick={() => {
                       soundManager.playPick();
+                      const to = resolveBuildSurface({ worldId: sc.id });
+                      const moved = moveToGround(blocks, resolveBuildSurface({ worldId: scenarioId }), to);
+                      if (!moved) {
+                        setSurfaceNotification('Tu creación es más grande que esta mesa. ¡Se queda en su mundo!');
+                        return;
+                      }
                       removeLearnGuide();
                       setPreviewAssemblyBlocks(null);
                       setPreviewAssemblyType(null);
+                      setPreviewBlock(null);
+                      if (moved !== blocks) {
+                        // Deshacer devolvería las piezas a las casillas del mundo anterior
+                        setBlocks(moved);
+                        setHistoryPast([]);
+                        setHistoryFuture([]);
+                      }
                       setScenarioId(sc.id);
-                      const wp = resolveWorldProfile(sc.id);
-                      const targetCols = wp.logicalColumns;
-                      const targetRows = wp.logicalRows;
+                      const targetCols = to.columns;
+                      const targetRows = to.rows;
                       setProject((prev) => prev ? {
                         ...prev,
                         columns: targetCols,

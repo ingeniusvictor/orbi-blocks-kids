@@ -12,6 +12,8 @@ const CONTENT_POLICY = [
   "default-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
+  // `blob:` es memoria de la propia página: de ahí saca un modelo 3D sus texturas
+  "connect-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'none'"

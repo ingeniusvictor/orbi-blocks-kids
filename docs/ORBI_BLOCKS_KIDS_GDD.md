@@ -10,10 +10,10 @@
 
 | Paso | Hoy (HECHO VERIFICADO) | Meta (PROPUESTA) |
 |---|---|---|
-| Imagina | 13 mundos y 86 piezas | Bandeja corta de piezas sugeridas |
+| Imagina | La Mesa ORBI, 11 mundos completos y 86 piezas | Bandeja corta de piezas sugeridas |
 | Construye | Constructor 3D con encaje y giro de 45° | Tocar, arrastrar y soltar con una mano |
 | Dale vida | Botón ¡A rodar! en autos y trenes | Aviones, mecanismos y energías |
-| Juega y explora | Conducir por la mesa con cámara de seguimiento | Recorrer mundos amplios |
+| Juega y explora | Pasear y conducir por mundos completos, con cámara de seguimiento | Mundos con más cosas que hacer |
 | Mejora | Guardado y galería | Volver de jugar a construir en un toque |
 
 El juego no tiene cuatro modos. Es un solo constructor que crece.
@@ -37,6 +37,14 @@ Desde la portada se viaja a once mundos. ENERGY, el protagonista dorado de ORBI 
 | Block City | Tres edificios | Hay tres construcciones de 2 pisos o más |
 
 Todas se logran con las ocho piezas del Pequeño constructor y de más de una manera. Encender el núcleo no abre ni regala nada.
+
+### Mundos enteros
+
+- **Todo el suelo es para construir**, también las calles, los ríos y la lava. El paisaje se aparta donde se pone una pieza.
+- **La Mesa ORBI es el punto de partida** y la única que se siente como una mesa.
+- **Un héroe gigante** de la energía recibe a quien llega. Hoy es una figura de bloques; [sus modelos están pendientes](HEROES.md).
+
+**Límites actuales:** el paisaje y los héroes no son sólidos, así que ENERGY y los autos los atraviesan. **PROPUESTA:** que cada héroe salude y proponga la idea de su mundo.
 
 ## Complejidad adaptable
 
