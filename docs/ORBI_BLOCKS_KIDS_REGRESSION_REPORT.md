@@ -211,3 +211,5 @@ Encontrado por el director al jugar en la web publicada: la copa quedaba corrida
 **Pruebas:** 810, todas pasan. Se modificaron las que comprobaban lo que el director pidió cambiar: dónde se empieza (`wholeWorld`), el botón «Mesa ORBI» y el texto «Agregar a Mesa» (`globalDeleteKey`), y el título «¿Vaciar la Mesa?» (`components`).
 
 **Sin verificar:** una tableta real.
+
+**Publicado en la web el 26-12-2026** (`feature/hidden-sparks`, `4783ffe`). **HECHO VERIFICADO** en Chrome sobre la dirección pública, a 1024x768, con un perfil limpio y cero errores de consola: el archivo principal es idéntico al probado y se repitió allí el mismo recorrido.
