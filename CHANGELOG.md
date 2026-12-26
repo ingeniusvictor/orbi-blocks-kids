@@ -1,6 +1,11 @@
 # Cambios
 
-Todo lo de abajo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 26-12-2026. `main` no lo incluye.
+La [web pública](https://orbi-blocks-kids.vercel.app) incluye desde el 26-12-2026 todo lo que no diga «sin publicar». `main` no incluye nada de esto.
+
+## FOTON, 26-12-2026 (sin publicar)
+
+### Añadido
+- **FOTON tiene a su héroe verdadero.** Solo falta GAIA, que sigue con su figura de bloques.
 
 ## Los héroes ORBI, 26-12-2026
 

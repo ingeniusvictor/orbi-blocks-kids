@@ -1,6 +1,6 @@
 # Héroes de los mundos
 
-Cada mundo tiene un héroe gigante de su energía junto a su lugar especial. Ocho usan ya los modelos GLB del director. **Faltan FOTON y GAIA**, que siguen con una figura de bloques.
+Cada mundo tiene un héroe gigante de su energía junto a su lugar especial. Nueve usan ya los modelos GLB del director. **Falta GAIA**, que sigue con una figura de bloques.
 
 ## Qué hace falta
 

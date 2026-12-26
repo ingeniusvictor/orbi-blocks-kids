@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * El héroe gigante de cada mundo, con los modelos del director. Para añadir otro basta con dejar
- * `public/heroes/<energía>.glb` y anotarlo aquí. Sin modelo (FOTON y GAIA) queda una figura de bloques.
+ * `public/heroes/<energía>.glb` y anotarlo aquí. Sin modelo (GAIA) queda una figura de bloques.
  */
 
 export interface HeroModel {
@@ -17,6 +17,7 @@ export interface HeroModel {
 
 /** Por identificador de mundo: `foton`, `hydro`… y `city`. */
 export const HERO_MODELS: Partial<Record<string, HeroModel>> = {
+  foton: { file: 'foton.glb' },
   hydro: { file: 'hydro.glb' },
   aero: { file: 'aero.glb' },
   termo: { file: 'termo.glb' },

@@ -42,7 +42,7 @@ Todas se logran con las ocho piezas del Pequeño constructor y de más de una ma
 
 - **Todo el suelo es para construir**, también las calles, los ríos y la lava. El paisaje se aparta donde se pone una pieza.
 - **Block City es el punto de partida.** No se ofrece ninguna mesa; las antiguas solo abren lo que se guardó en ellas.
-- **Un héroe gigante** de la energía recibe a quien llega. Ocho son los modelos del director; [faltan FOTON y GAIA](HEROES.md).
+- **Un héroe gigante** de la energía recibe a quien llega. Nueve son los modelos del director; [falta GAIA](HEROES.md).
 
 **Límites actuales:** el paisaje y los héroes no son sólidos, así que ENERGY y los autos los atraviesan. **PROPUESTA:** que cada héroe salude y proponga la idea de su mundo.
 
