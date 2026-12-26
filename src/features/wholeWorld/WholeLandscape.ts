@@ -47,7 +47,9 @@ export interface CameraView { position: THREE.Vector3; target: THREE.Vector3 }
  * Vuelo de dron: desde muy alto se ve el mundo entero, se rodea bajando, se pasa frente al héroe
  * y se termina justo en `end`, donde se construye. `progress` va de 0 a 1.
  */
-export function createFlight(worldId: string, aspect: number, end: CameraView): (progress: number) => CameraView {
+export function createFlight(worldId: string, screenAspect: number, end: CameraView): (progress: number) => CameraView {
+  // Una pestaña oculta aún no tiene medida, y sin un número no hay recorrido
+  const aspect = Number.isFinite(screenAspect) && screenAspect > 0 ? screenAspect : 1;
   const { hero } = getStage(worldId);
   // En vertical cabe menos a los lados: se mira desde más lejos
   const away = THREE.MathUtils.clamp(1.25 / aspect, 1, 1.55);

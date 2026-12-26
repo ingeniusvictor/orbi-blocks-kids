@@ -253,6 +253,14 @@ describe('Mirar un mundo tan grande', () => {
     }
   });
 
+  it('el vuelo también funciona si la pantalla todavía no tiene tamaño', () => {
+    const end = { position: new THREE.Vector3(0, 14, 13), target: new THREE.Vector3() };
+    for (const aspect of [NaN, 0, Infinity]) {
+      const flight = createFlight('mesa-block-city', aspect, end);
+      [0, 0.5, 1].forEach(t => expect(flight(t).position.toArray().every(Number.isFinite)).toBe(true));
+    }
+  });
+
   it('la sombra acompaña a quien mira', () => {
     const sun = new THREE.DirectionalLight();
     fitSunToTable(sun, 48, 40, 32, -24);

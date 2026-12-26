@@ -246,6 +246,8 @@ Encontrado por el director al jugar en la web publicada: la copa quedaba corrida
 
 **Fluidez** (Intel UHD, 1280x800, una medición): 60 fps en Block City y 56 en FOTON durante el vuelo.
 
-**Pruebas:** 831, todas pasan. 11 nuevas, una por mundo: el vuelo empieza viendo el mundo, no atraviesa edificios ni héroes y termina donde debe. Ninguna anterior modificada.
+**Encontrado y corregido durante la prueba:** el vuelo aceleraba de golpe en un tramo, y fallaba si la pantalla aún no tenía tamaño.
+
+**Pruebas:** 832, todas pasan. 12 nuevas: en cada mundo el vuelo empieza viéndolo entero, no atraviesa edificios ni héroes y termina donde debe. Ninguna anterior modificada.
 
 **Sin verificar:** una tableta real. No está publicado en la web.
