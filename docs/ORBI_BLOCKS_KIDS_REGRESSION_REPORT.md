@@ -238,4 +238,4 @@ Encontrado por el director al jugar en la web publicada: la copa quedaba corrida
 
 **Pruebas:** 820, todas pasan. 8 nuevas y ninguna anterior modificada.
 
-**Sin verificar:** cómo suena la voz al oído, qué voz trae una tableta real y si un niño de 4 años lo entiende. No está publicado en la web.
+**Sin verificar:** cómo suena la voz al oído, qué voz trae una tableta real y si un niño de 4 años lo entiende.

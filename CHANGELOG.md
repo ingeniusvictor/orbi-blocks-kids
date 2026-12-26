@@ -1,8 +1,8 @@
 # Cambios
 
-La [web pública](https://orbi-blocks-kids.vercel.app) incluye desde el 26-12-2026 todo lo que no diga «sin publicar». `main` no incluye nada de esto.
+Todo lo de abajo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 26-12-2026. `main` no lo incluye.
 
-## FOTON enseña su energía, 26-12-2026 (sin publicar)
+## FOTON enseña su energía, 26-12-2026
 
 ### Añadido
 - **Al tocar a FOTON, cuenta la energía de la luz** en tres ventanas con dibujo, voz y una frase corta: qué es, cómo un panel la convierte en electricidad y una casa para construir. También hay un botón con su sol.
