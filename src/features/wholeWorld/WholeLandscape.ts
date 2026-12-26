@@ -45,6 +45,16 @@ export function getArrivalView(worldId: string, aspect: number): { position: THR
   return { position: new THREE.Vector3(x, 8, hero.z + 27), target: new THREE.Vector3(x, 6.5, hero.z) };
 }
 
+/** Para conversar: el héroe arriba y sitio abajo para su ventana. En un celular acostado, a un lado. */
+export function getTalkView(worldId: string, width: number, height: number): { position: THREE.Vector3; target: THREE.Vector3 } {
+  const { hero } = getStage(worldId);
+  if (height <= 520) return { position: new THREE.Vector3(hero.x - 7, 8, hero.z + 24), target: new THREE.Vector3(hero.x - 7, 7, hero.z) };
+  // Más alta que ancha: se aleja para que quepan los brazos y las alas, y se mira más abajo porque la ventana ocupa más
+  const away = 34 * Math.max(1, 0.85 / (width / height));
+  const low = width < 480 ? -1.4 : 2.2;
+  return { position: new THREE.Vector3(hero.x, 7, hero.z + away), target: new THREE.Vector3(hero.x, low, hero.z) };
+}
+
 /** Terrenos libres, repartidos por todo el mundo y sin pisar calles, ríos ni el centro. */
 export function findPlots(worldId: string): Spot[] {
   const { cells, columns, rows } = getWorldFloor(worldId);
@@ -157,6 +167,18 @@ export class WholeLandscape {
       plot.group.scale.setScalar(Math.max(0.001, plot.shown));
     });
     this.settled = true;
+  }
+
+  /** Si el dedo toca al héroe. No cuenta cuando se apartó porque se construyó en su lugar. */
+  isHeroTouched(ray: THREE.Ray): boolean {
+    if (!this.hero.root.visible) return false;
+    const { x, z } = this.hero.root.position;
+    const body = new THREE.Box3(new THREE.Vector3(x - 4.5, 0, z - 3), new THREE.Vector3(x + 4.5, 14.5, z + 3));
+    return ray.intersectsBox(body);
+  }
+
+  setTalking(talking: boolean): void {
+    this.hero.setTalking(talking);
   }
 
   dispose(): void {

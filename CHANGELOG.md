@@ -1,6 +1,14 @@
 # Cambios
 
-Todo lo de abajo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 26-12-2026. `main` no lo incluye.
+La [web pública](https://orbi-blocks-kids.vercel.app) incluye desde el 26-12-2026 todo lo que no diga «sin publicar». `main` no incluye nada de esto.
+
+## FOTON enseña su energía, 26-12-2026 (sin publicar)
+
+### Añadido
+- **Al tocar a FOTON, cuenta la energía de la luz** en tres ventanas con dibujo, voz y una frase corta: qué es, cómo un panel la convierte en electricidad y una casa para construir. También hay un botón con su sol.
+- FOTON da dos saltitos y se mece mientras habla. La cámara lo mira y después vuelve a donde estaba.
+- Un botón de libro muestra un texto para leer con un adulto.
+- **Es un piloto con voz de prueba**, la del aparato. Solo usa voces que funcionan sin internet, y calla si un adulto apagó el sonido.
 
 ## FOTON, 26-12-2026
 

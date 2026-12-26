@@ -227,3 +227,15 @@ Encontrado por el director al jugar en la web publicada: la copa quedaba corrida
 **Sin verificar:** una tableta real y la descarga con una conexión lenta.
 
 **Publicado en la web el 26-12-2026** (`feature/hidden-sparks`, `8e4dfa7`), con el visto bueno del director a que los modelos sean descargables. **HECHO VERIFICADO** sobre la dirección pública: el archivo principal y los ocho modelos son idénticos a los probados, y los ocho aparecen en su mundo sin errores de consola.
+
+## FOTON enseña su energía (piloto)
+
+**HECHO VERIFICADO** en Chrome con toques, con la compilación de producción, a 1024x768, 390x844 y 844x390, y cero errores de consola:
+
+- Se abre con el botón o tocando a FOTON, también durante la llegada. Arrastrar desde él solo mueve la cámara, y con una pieza en la mano se construye.
+- Las tres ventanas avanzan, vuelven y se cierran; la cámara regresa y la creación no cambia.
+- El juego pide decir las tres frases con una voz en español instalada en este PC y descarta las que usan internet.
+
+**Pruebas:** 820, todas pasan. 8 nuevas y ninguna anterior modificada.
+
+**Sin verificar:** cómo suena la voz al oído, qué voz trae una tableta real y si un niño de 4 años lo entiende. No está publicado en la web.

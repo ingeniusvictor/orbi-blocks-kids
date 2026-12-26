@@ -66,7 +66,7 @@ import { quantizePlacementCoordinate, getFractionalAnchor } from '../engine/coor
 import { fitOnTrunk } from '../engine/trunkFit';
 import { getHeart, isWholeWorld } from '../../wholeWorld/wholeWorld';
 import { createTouchGround, WholeFloor } from '../../wholeWorld/WholeFloor';
-import { ARRIVAL_MS, getArrivalView, WholeLandscape } from '../../wholeWorld/WholeLandscape';
+import { ARRIVAL_MS, getArrivalView, getTalkView, WholeLandscape } from '../../wholeWorld/WholeLandscape';
 import { getWorldFloor } from '../../wholeWorld/worldFloor';
 
 export const OrbiConnectorSpec = CentralSpec;
@@ -3229,6 +3229,10 @@ interface BuilderCanvas3DProps {
   simple?: boolean;
   /** Si existe, la pieza en la mano sigue al dedo y se coloca al soltarla. */
   onTapPlace?: (x: number, y: number) => void;
+  /** Se tocó al héroe del mundo sin tener una pieza en la mano. */
+  onTouchHero?: () => void;
+  /** El héroe está hablando: la cámara lo mira y después vuelve a donde estaba. */
+  talking?: boolean;
 }
 
 export default function BuilderCanvas3D({
@@ -3266,7 +3270,9 @@ export default function BuilderCanvas3D({
   playing = null,
   landing = null,
   simple = false,
-  onTapPlace
+  onTapPlace,
+  onTouchHero,
+  talking = false
 }: BuilderCanvas3DProps) {
   const hiddenWhilePlaying = playing ? { display: 'none' } : undefined;
   const technicalOverlayStyle = playing || simple ? { display: 'none' } : undefined;
@@ -3279,10 +3285,41 @@ export default function BuilderCanvas3D({
   const landscapeWantedRef = useRef(MULTIVERSE_ENABLED && qualityPresetId !== 'QUALITY_LOW');
   const [isArriving, setIsArriving] = React.useState(false);
   /** Un toque durante la llegada la termina, y no cuenta como toque en el mundo. */
-  const finishArrival = () => {
+  const finishArrival = (event: React.PointerEvent) => {
+    const touched = isHeroUnder(event);
     if (cameraTransitionRef.current?.active) cameraTransitionRef.current.startTime = -Infinity;
     setIsArriving(false);
+    if (touched) onTouchHero?.();
   };
+  const onTouchHeroRef = useRef(onTouchHero);
+  useEffect(() => { onTouchHeroRef.current = onTouchHero; }, [onTouchHero]);
+  const isHeroUnder = ({ clientX, clientY }: { clientX: number; clientY: number }): boolean => {
+    const [land, camera, box] = [landscapeRef.current, cameraRef.current, containerRef.current?.getBoundingClientRect()];
+    if (!(land instanceof WholeLandscape) || !camera || !box) return false;
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(new THREE.Vector2(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2), camera);
+    return land.isHeroTouched(raycaster.ray);
+  };
+  useEffect(() => {
+    const [land, camera, controls, box] = [landscapeRef.current, cameraRef.current, controlsRef.current, containerRef.current];
+    if (!talking || !(land instanceof WholeLandscape) || !camera || !controls || !box) return;
+    // Si aún estaba llegando, se vuelve a donde iba a llegar
+    const pending = cameraTransitionRef.current?.active ? cameraTransitionRef.current : null;
+    const home = { position: (pending?.endPos ?? camera.position).clone(), target: (pending?.endTarget ?? controls.target).clone() };
+    const lookFrom = (view: { position: THREE.Vector3; target: THREE.Vector3 }) => {
+      cameraTransitionTokenRef.current += 1;
+      cameraTransitionRef.current = {
+        startPos: camera.position.clone(), endPos: view.position, startTarget: controls.target.clone(), endTarget: view.target,
+        startTime: Date.now(), duration: calmRef.current ? 1 : 900, active: true, token: cameraTransitionTokenRef.current
+      };
+    };
+    land.setTalking(true);
+    lookFrom(getTalkView(activeScenarioRef.current.id, box.clientWidth, box.clientHeight));
+    return () => {
+      land.setTalking(false);
+      if (landscapeRef.current === land) lookFrom(home);
+    };
+  }, [talking]);
   /** Centro de la zona con sombra en un mundo entero. */
   const sunSpotRef = useRef<{ x: number; z: number } | null>(null);
   const gazeRef = useRef(new THREE.Vector3());
@@ -4494,7 +4531,11 @@ export default function BuilderCanvas3D({
       controls.enableRotate = true;
     };
 
+    // Tocar al héroe es un toque corto y quieto: arrastrar desde él sigue moviendo la cámara
+    let heroTouch: { pointerId: number; x: number; y: number } | null = null;
+
     const onPointerDown = (event: PointerEvent) => {
+      heroTouch = null;
       if (playRigRef.current) return;
       if (!containerRef.current) return;
 
@@ -4616,6 +4657,9 @@ export default function BuilderCanvas3D({
       });
 
       const intersects = raycaster.intersectObjects(meshesToTest, true);
+      if (intersects.length === 0 && pointersDown.size === 1 && event.button === 0 && isHeroUnder(event)) {
+        heroTouch = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+      }
 
       if (intersects.length > 0) {
         let obj: THREE.Object3D | null = intersects[0].object;
@@ -5042,6 +5086,11 @@ export default function BuilderCanvas3D({
     const onPointerUp = (event: PointerEvent) => {
       pointersDown.delete(event.pointerId);
       if (pointersDown.size === 0) cameraGesture = false;
+      if (heroTouch?.pointerId === event.pointerId) {
+        const still = Math.hypot(event.clientX - heroTouch.x, event.clientY - heroTouch.y) < 10;
+        heroTouch = null;
+        if (still && event.type === 'pointerup') onTouchHeroRef.current?.();
+      }
       if (carryingPointer === event.pointerId) {
         stopCarrying();
         const spot = event.type === 'pointerup' && previewBlockRef.current ? getSnappedCoords(event) : null;

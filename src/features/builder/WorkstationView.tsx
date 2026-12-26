@@ -91,6 +91,9 @@ import { DrivingSession } from '../livingBuilds/vehicleRig';
 import EnergyFace from '../explorer/EnergyFace';
 import { EXPLORER_ENABLED } from '../explorer/featureFlag';
 import WalkControls from '../explorer/WalkControls';
+import { HeroTalk } from '../heroTalk/HeroTalk';
+import { getLesson } from '../heroTalk/lessons';
+import { WORLD_ICONS } from '../multiverse/worldIcons';
 import { createWalkInput, WalkSession } from '../explorer/walkRig';
 import { Landing } from './engine/snapMotion';
 import { createDriveWorld, MAX_SPEED } from '../livingBuilds/driveSimulation';
@@ -884,6 +887,11 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   // La chispa de cada energía vive en su propio mundo; la ciudad y la mesa no tienen
   const spark = SPARKS_ENABLED && portal && portal.id !== 'city' ? portal : undefined;
   const [sparkFound, setSparkFound] = useState(false);
+  // El héroe cuenta su energía. Construir va primero: no se abre con una pieza en la mano
+  const lesson = getLesson(portal?.id);
+  const [talking, setTalking] = useState(false);
+  useEffect(() => setTalking(false), [scenarioId]);
+  const HeroIcon = portal ? WORLD_ICONS[portal.id] : null;
   const playing = driving || walking;
   const [landing, setLanding] = useState<Landing | null>(null);
   // El taller completo se oculta sin desmontarse: la escena 3D y lo que se construye no se reinician
@@ -914,6 +922,16 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
         }
       }
     });
+  };
+
+  const canTalk = !!lesson && !driving && !walking && !previewBlock && !previewAssemblyBlocks && !isDevModeActive && activeCategory !== 'learn';
+  const handleTalk = () => {
+    if (!canTalk) return;
+    setSelectedBlockId(null);
+    setMobileCatalogOpen(false);
+    setMobileControlsOpen(false);
+    soundManager.playGiggle();
+    setTalking(true);
   };
 
   const handleStartWalking = () => {
@@ -3784,7 +3802,23 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
               landing={landing}
               simple={isLittle}
               onTapPlace={isLittle ? handleLittleTapPlace : undefined}
+              onTouchHero={canTalk ? handleTalk : undefined}
+              talking={talking}
             />
+
+            {canTalk && !talking && portal && HeroIcon && (
+              <button
+                type="button"
+                onClick={handleTalk}
+                aria-label={`Hablar con ${lesson.hero}`}
+                className={`absolute z-20 size-14 rounded-full border-4 border-white shadow-xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer ${isLittle ? 'top-36 mt-1 right-3' : 'bottom-52 left-3'}`}
+                style={{ backgroundColor: portal.hex, color: portal.textColor }}
+              >
+                <HeroIcon size={28} strokeWidth={3} aria-hidden />
+                <span className="absolute -bottom-1 -left-2 size-6 rounded-full rounded-tr-none bg-white text-indigo-900 font-black text-sm leading-6 text-center shadow" aria-hidden>…</span>
+              </button>
+            )}
+            {talking && portal && lesson && <HeroTalk world={portal} lesson={lesson} onClose={() => setTalking(false)} />}
 
             {mission && !playing && !isDevModeActive && activeCategory !== 'learn' && (
               <React.Fragment key={mission.id}>
@@ -3858,7 +3892,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
             )}
 
             {/* Floating Stage Selector */}
-            <div style={fullWorkshopStyle} className="absolute top-16 left-3 right-3 md:top-3 md:left-auto z-20 flex flex-nowrap overflow-x-auto md:flex-wrap md:justify-end gap-1 bg-white/90 hover:bg-white/95 backdrop-blur-md p-1 rounded-2xl border border-gray-200/50 shadow-md transition-all">
+            <div style={talking ? { display: 'none' } : fullWorkshopStyle} className="absolute top-16 left-3 right-3 md:top-3 md:left-auto z-20 flex flex-nowrap overflow-x-auto md:flex-wrap md:justify-end gap-1 bg-white/90 hover:bg-white/95 backdrop-blur-md p-1 rounded-2xl border border-gray-200/50 shadow-md transition-all">
               <span className="text-[10px] font-black text-amber-900 uppercase tracking-wide px-2 flex items-center gap-1">
                  Mundo:
               </span>

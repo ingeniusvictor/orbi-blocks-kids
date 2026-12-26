@@ -63,3 +63,28 @@ html, body, #root {
 @keyframes orbi-arrival {
   to { opacity: 0; }
 }
+
+/* Ventana de un héroe: aparece como la pantalla de su sistema */
+.orbi-talk { animation: orbi-talk 0.35s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.orbi-talk-picture { height: clamp(6rem, 24vh, 11rem); }
+.orbi-energy-flow { animation: orbi-energy-flow 1s linear infinite; }
+.orbi-sun-rays { animation: orbi-sun-rays 14s linear infinite; }
+.orbi-lamp-glow { transform-box: fill-box; transform-origin: center; animation: orbi-lamp-glow 2.4s ease-in-out infinite; }
+.orbi-speaking { animation: orbi-speaking 0.9s ease-in-out infinite; }
+@keyframes orbi-talk { from { transform: translateY(24px) scale(0.94); opacity: 0; } }
+@keyframes orbi-energy-flow { to { stroke-dashoffset: -15; } }
+@keyframes orbi-sun-rays { to { transform: rotate(360deg); } }
+@keyframes orbi-lamp-glow { 50% { transform: scale(1.15); opacity: 0.6; } }
+@keyframes orbi-speaking { 50% { transform: scale(1.1); } }
+@media (max-width: 480px) {
+  .orbi-talk-picture { height: 6rem; }
+}
+/* En un celular acostado la ventana pasa a un lado y el héroe queda a la vista */
+@media (max-height: 520px) {
+  .orbi-talk-stage { justify-content: flex-start; align-items: center; }
+  .orbi-talk { max-width: 58%; }
+  .orbi-talk-picture { height: 5.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbi-talk, .orbi-energy-flow, .orbi-sun-rays, .orbi-lamp-glow, .orbi-speaking { animation: none; }
+}

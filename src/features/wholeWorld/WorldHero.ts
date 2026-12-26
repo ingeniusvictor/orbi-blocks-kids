@@ -16,6 +16,7 @@ import { HERO_HEIGHT, HERO_MODELS, HeroModel } from './heroes';
 
 const BASE = 1.2;
 const GROW_SECONDS = 0.5;
+const HOP_SECONDS = 0.9;
 
 /** Mide el modelo, lo lleva a la altura pedida y lo deja de pie en el origen. */
 export function standUp(model: THREE.Object3D, height: number): THREE.Group {
@@ -69,6 +70,10 @@ export class WorldHero {
   private gone = false;
   private grown = 0;
   private fullScale = 1;
+  private turn = 0;
+  private talking = false;
+  private talkSeconds = 0;
+  private liveliness = 0;
 
   constructor(world: Pick<PortalWorld, 'id' | 'hex'>, model: HeroModel | undefined = HERO_MODELS[world.id]) {
     this.root.name = 'world_hero';
@@ -107,6 +112,7 @@ export class WorldHero {
       this.fullScale = this.model.scale.x;
       this.model.scale.setScalar(0.001);
       this.model.position.y = BASE;
+      this.turn = turn;
       this.model.rotation.y = turn;
       this.root.add(this.model);
     } catch (error) {
@@ -121,7 +127,26 @@ export class WorldHero {
       this.grown = calm ? 1 : Math.min(1, this.grown + Math.min(elapsed, 0.05) / GROW_SECONDS);
       this.model.scale.setScalar(this.fullScale * (1 - (1 - this.grown) ** 3));
     }
-    if (!calm) this.mixer?.update(elapsed);
+    if (calm) return;
+    this.mixer?.update(elapsed);
+    this.move(elapsed);
+  }
+
+  /** Al empezar a hablar da dos saltitos; mientras habla se mece. */
+  setTalking(talking: boolean): void {
+    if (talking && !this.talking) this.talkSeconds = 0;
+    this.talking = talking;
+  }
+
+  private move(elapsed: number): void {
+    this.liveliness = THREE.MathUtils.damp(this.liveliness, this.talking ? 1 : 0, 6, elapsed);
+    this.talkSeconds += elapsed;
+    if (this.liveliness < 0.001) return;
+    const t = this.talkSeconds;
+    const hop = this.talking && t < HOP_SECONDS ? Math.abs(Math.sin((t / HOP_SECONDS) * Math.PI * 2)) * 1.3 * (1 - t / HOP_SECONDS / 2) : 0;
+    const who = this.model ?? this.figure;
+    who.position.y = (this.model ? BASE : 0) + hop;
+    who.rotation.set(0, (this.model ? this.turn : 0) + Math.sin(t * 1.7) * 0.14 * this.liveliness, Math.sin(t * 2.6) * 0.035 * this.liveliness);
   }
 
   dispose(): void {

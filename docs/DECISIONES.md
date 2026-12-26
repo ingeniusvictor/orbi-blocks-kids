@@ -53,3 +53,6 @@
 | 49 | Los héroes son figuras de bloques hasta tener los modelos del director | El mundo no queda vacío y nadie inventa el diseño de sus personajes | Lleguen los GLB |
 | 50 | Se empieza en Block City y la Mesa ORBI también se retira, sin borrarla | El director vio que con los mundos enteros sobra. Lo guardado en ella se abre igual | El director lo cambia |
 | 51 | Los héroes brillan un poco con sus propios colores, en vez de añadir reflejos a los mundos | Son de metal y se veían casi negros; así destacan ojos y núcleos sin coste extra | Los mundos tengan reflejos |
+| 52 | Los héroes enseñan solo si el niño los toca: tres ventanas, sin preguntas ni premio | Aprender es una invitación, como las ideas de cada mundo | Pruebas con niños |
+| 53 | Con una pieza en la mano, tocar al héroe construye y no abre la ventana | Construir va primero | No aplica |
+| 54 | La voz de prueba es la del aparato y solo si funciona sin internet | Nada de lo que se dice sale del aparato. Suena distinto en cada uno | Se graben las voces |
