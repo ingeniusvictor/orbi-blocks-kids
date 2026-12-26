@@ -2,8 +2,8 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * El héroe gigante de cada mundo. Para poner el modelo definitivo de una energía basta con dejar
- * `public/heroes/<energía>.glb` y anotarlo aquí; mientras tanto la representa una figura de bloques.
+ * El héroe gigante de cada mundo, con los modelos del director. Para añadir otro basta con dejar
+ * `public/heroes/<energía>.glb` y anotarlo aquí. Sin modelo (FOTON y GAIA) queda una figura de bloques.
  */
 
 export interface HeroModel {
@@ -16,7 +16,16 @@ export interface HeroModel {
 }
 
 /** Por identificador de mundo: `foton`, `hydro`… y `city`. */
-export const HERO_MODELS: Partial<Record<string, HeroModel>> = {};
+export const HERO_MODELS: Partial<Record<string, HeroModel>> = {
+  hydro: { file: 'hydro.glb' },
+  aero: { file: 'aero.glb' },
+  termo: { file: 'termo.glb' },
+  magne: { file: 'magne.glb' },
+  aton: { file: 'aton.glb' },
+  kinetrix: { file: 'kinetrix.glb' },
+  h2nova: { file: 'h2nova.glb' },
+  quantum: { file: 'quantum.glb' }
+};
 
 /** Alto de cualquier héroe en casillas. Cada modelo se ajusta a esta medida. */
 export const HERO_HEIGHT = 13;

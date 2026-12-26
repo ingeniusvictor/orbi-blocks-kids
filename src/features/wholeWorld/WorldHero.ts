@@ -2,8 +2,8 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * Pone al héroe en su lugar. Un modelo se descarga solo al entrar a su mundo; si falta o falla,
- * queda la figura de bloques y se sigue jugando igual.
+ * Pone al héroe en su lugar. Un modelo se descarga solo al entrar a su mundo y aparece creciendo
+ * sobre su pedestal; si falta o falla, sale la figura de bloques y se sigue jugando igual.
  */
 
 import * as THREE from 'three';
@@ -15,6 +15,7 @@ import { drawSpark } from '../sparks/sparkCharacter';
 import { HERO_HEIGHT, HERO_MODELS, HeroModel } from './heroes';
 
 const BASE = 1.2;
+const GROW_SECONDS = 0.5;
 
 /** Mide el modelo, lo lleva a la altura pedida y lo deja de pie en el origen. */
 export function standUp(model: THREE.Object3D, height: number): THREE.Group {
@@ -30,6 +31,35 @@ export function standUp(model: THREE.Object3D, height: number): THREE.Group {
   return stand;
 }
 
+/**
+ * Los mundos no tienen reflejos, y un metal sin nada que reflejar se ve casi negro. Se le quita
+ * parte del metal y brilla un poco con sus propios colores: así destacan los ojos y los núcleos.
+ */
+export function lightUp(model: THREE.Object3D): void {
+  model.traverse(child => {
+    if (!(child instanceof THREE.Mesh)) return;
+    for (const material of [child.material].flat()) {
+      if (!(material instanceof THREE.MeshStandardMaterial)) continue;
+      material.metalness = Math.min(material.metalness, 0.25);
+      if (!material.map || material.emissiveMap) continue;
+      material.emissiveMap = material.map;
+      material.emissive.set('#ffffff');
+      material.emissiveIntensity = 0.55;
+    }
+  });
+}
+
+/** Suelta también las texturas: si no, cada visita a un mundo ocuparía más memoria. */
+export function disposeModel(model: THREE.Object3D): void {
+  model.traverse(child => {
+    if (!(child instanceof THREE.Mesh)) return;
+    for (const material of [child.material].flat()) {
+      for (const value of Object.values(material)) if (value instanceof THREE.Texture) value.dispose();
+    }
+  });
+  disposeDrawing(model);
+}
+
 export class WorldHero {
   readonly root = new THREE.Group();
   private readonly bricks = new BrickSet(undefined, true);
@@ -37,6 +67,8 @@ export class WorldHero {
   private model: THREE.Object3D | null = null;
   private mixer: THREE.AnimationMixer | null = null;
   private gone = false;
+  private grown = 0;
+  private fullScale = 1;
 
   constructor(world: Pick<PortalWorld, 'id' | 'hex'>, model: HeroModel | undefined = HERO_MODELS[world.id]) {
     this.root.name = 'world_hero';
@@ -47,19 +79,23 @@ export class WorldHero {
     else kit.move(0, BASE + 5.6, 0, { bob: 0.35, pace: 0.9 }, k => k.at(0, 0, 0, 4.2, 0, spark => drawSpark(spark, world)));
     this.figure = this.bricks.build(kit);
     this.root.add(this.bricks.build(stand), this.figure);
-    if (model) void this.load(model);
+    if (model) {
+      this.figure.visible = false;
+      void this.load(model);
+    }
   }
 
   private async load({ file, turn = 0, clip }: HeroModel): Promise<void> {
     try {
       const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
       const { scene, animations } = await new GLTFLoader().loadAsync(`heroes/${file}`);
-      if (this.gone) return disposeDrawing(scene);
+      if (this.gone) return disposeModel(scene);
       scene.traverse(child => {
         child.raycast = () => {};
         // La medida de un modelo con huesos cambia al animarse: así no desaparece en los bordes
         if (child instanceof THREE.SkinnedMesh) child.frustumCulled = false;
       });
+      lightUp(scene);
       // Se mide en la pose de su animación: la de reposo del archivo suele tener los brazos abiertos
       const motion = animations.find(({ name }) => clip ? name === clip : /idle/i.test(name));
       if (motion) {
@@ -68,17 +104,23 @@ export class WorldHero {
         this.mixer.update(0);
       }
       this.model = standUp(scene, HERO_HEIGHT);
+      this.fullScale = this.model.scale.x;
+      this.model.scale.setScalar(0.001);
       this.model.position.y = BASE;
       this.model.rotation.y = turn;
-      this.figure.visible = false;
       this.root.add(this.model);
     } catch (error) {
+      this.figure.visible = true;
       console.warn(`No se pudo cargar el héroe ${file}`, error);
     }
   }
 
   update(elapsed: number, seconds: number, calm: boolean): void {
     this.bricks.animate(seconds);
+    if (this.model && this.grown < 1) {
+      this.grown = calm ? 1 : Math.min(1, this.grown + Math.min(elapsed, 0.05) / GROW_SECONDS);
+      this.model.scale.setScalar(this.fullScale * (1 - (1 - this.grown) ** 3));
+    }
     if (!calm) this.mixer?.update(elapsed);
   }
 
@@ -86,7 +128,7 @@ export class WorldHero {
     this.gone = true;
     this.mixer?.stopAllAction();
     this.bricks.dispose();
-    if (this.model) disposeDrawing(this.model);
+    if (this.model) disposeModel(this.model);
     this.root.removeFromParent();
   }
 }

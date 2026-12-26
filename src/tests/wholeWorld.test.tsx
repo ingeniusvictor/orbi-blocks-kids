@@ -4,6 +4,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { getTableFootprint, isPlacementValid3D } from '../features/builder/engine/builderEngine3D';
 import { fitSunToTable } from '../features/builder/engine/tableSun';
@@ -18,8 +19,8 @@ import { findPlots, getArrivalView, getStage, WholeLandscape } from '../features
 import { createTouchGround, WholeFloor } from '../features/wholeWorld/WholeFloor';
 import { getHeart, isWholeWorld, WORLD_COLUMNS, WORLD_ROWS } from '../features/wholeWorld/wholeWorld';
 import { getWorldFloor, isSmoothCell } from '../features/wholeWorld/worldFloor';
-import { HERO_HEIGHT } from '../features/wholeWorld/heroes';
-import { standUp, WorldHero } from '../features/wholeWorld/WorldHero';
+import { HERO_HEIGHT, HERO_MODELS } from '../features/wholeWorld/heroes';
+import { disposeModel, lightUp, standUp, WorldHero } from '../features/wholeWorld/WorldHero';
 import { BlockInstance } from '../types';
 
 const WORLDS = PORTAL_WORLDS.map(world => world.worldId);
@@ -245,6 +246,30 @@ describe('Héroes', () => {
     expect(box.max.y).toBeCloseTo(HERO_HEIGHT);
     expect(box.getCenter(new THREE.Vector3()).x).toBeCloseTo(0);
     expect(box.getCenter(new THREE.Vector3()).z).toBeCloseTo(0);
+  });
+
+  it('cada modelo anotado existe, es un GLB sin compresión especial y es de un mundo', () => {
+    for (const [id, model] of Object.entries(HERO_MODELS)) {
+      expect(PORTAL_WORLDS.some(world => world.id === id)).toBe(true);
+      const bytes = readFileSync(`public/heroes/${model!.file}`);
+      expect(bytes.toString('latin1', 0, 4)).toBe('glTF');
+      expect(bytes.length).toBeLessThan(4_000_000);
+      const json = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+      expect(json.extensionsRequired ?? []).toEqual([]);
+    }
+  });
+
+  it('un metal oscuro se ilumina con sus colores y al salir suelta sus texturas', () => {
+    const map = new THREE.Texture();
+    const material = new THREE.MeshStandardMaterial({ metalness: 1, map });
+    const model = new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(), material));
+    lightUp(model);
+    expect(material.metalness).toBeLessThan(0.5);
+    expect(material.emissiveMap).toBe(map);
+    const freed = vi.fn();
+    map.addEventListener('dispose', freed);
+    disposeModel(model);
+    expect(freed).toHaveBeenCalled();
   });
 
   it('si un modelo no carga queda la figura de bloques', async () => {

@@ -1,6 +1,15 @@
 # Cambios
 
-Todo lo de abajo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 26-12-2026. `main` no lo incluye.
+La [web pública](https://orbi-blocks-kids.vercel.app) incluye desde el 26-12-2026 todo lo que no diga «sin publicar». `main` no incluye nada de esto.
+
+## Los héroes ORBI, 26-12-2026 (sin publicar)
+
+### Añadido
+- **Ocho mundos tienen a su héroe verdadero**, con los modelos del director: HYDRO, AERO, TERMO, MAGNE, ATON, KINETRIX, H2NOVA y QUANTUM. FOTON y GAIA siguen con su figura de bloques.
+- El héroe se descarga al entrar a su mundo (unos 2,7 MB) y aparece creciendo sobre su pedestal.
+
+### Corregido
+- Al salir de un mundo se liberan las texturas de su héroe.
 
 ## Empezar en Block City, 26-12-2026
 

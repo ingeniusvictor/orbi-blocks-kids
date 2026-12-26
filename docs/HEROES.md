@@ -1,6 +1,6 @@
 # Héroes de los mundos
 
-Cada mundo tiene un héroe gigante de su energía junto a su lugar especial. Hoy son figuras hechas con bloques; el juego está listo para mostrar en su lugar los modelos GLB del director. **Todavía no hay ninguno integrado.**
+Cada mundo tiene un héroe gigante de su energía junto a su lugar especial. Ocho usan ya los modelos GLB del director. **Faltan FOTON y GAIA**, que siguen con una figura de bloques.
 
 ## Qué hace falta
 
@@ -19,4 +19,6 @@ Cada mundo tiene un héroe gigante de su energía junto a su lugar especial. Hoy
 1. Copiar el archivo a `public/heroes/`, por ejemplo `public/heroes/gaia.glb`.
 2. Registrarlo en `src/features/wholeWorld/heroes.ts`: `gaia: { file: 'gaia.glb' }`. Si mira hacia otro lado, `turn` lo gira en radianes. Si su animación tiene otro nombre, va en `clip`.
 
-Mientras el modelo carga, o si falla, se ve la figura de bloques.
+Mientras el modelo carga, su pedestal está vacío. Si falla, sale la figura de bloques.
+
+El juego rebaja el metal de los modelos y los hace brillar un poco con sus propios colores: los mundos no tienen reflejos y sin eso se verían casi negros.

@@ -213,3 +213,15 @@ Encontrado por el director al jugar en la web publicada: la copa quedaba corrida
 **Sin verificar:** una tableta real.
 
 **Publicado en la web el 26-12-2026** (`feature/hidden-sparks`, `4783ffe`). **HECHO VERIFICADO** en Chrome sobre la dirección pública, a 1024x768, con un perfil limpio y cero errores de consola: el archivo principal es idéntico al probado y se repitió allí el mismo recorrido.
+
+## Los héroes ORBI
+
+**HECHO VERIFICADO** en Chrome con la compilación de producción y cero errores de consola: los ocho modelos cargan, miran al frente, se apoyan en su pedestal y coinciden con las imágenes de referencia del director. GAIA conserva su figura de bloques.
+
+**Fluidez** (Intel UHD, 1280x800, 200 piezas, una medición): TERMO 40 fps construyendo y 38 paseando, frente a 43 y 42 sin el modelo; HYDRO 40 y 41, frente a 43 y 45.
+
+**Encontrado y corregido durante la prueba:** los modelos se veían casi negros, y sus texturas no se liberaban al salir del mundo.
+
+**Pruebas:** 812, todas pasan. 2 nuevas y ninguna anterior modificada.
+
+**Sin verificar:** una tableta real y la descarga con una conexión lenta. No está publicado en la web.
