@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ORBI Blocks Kids</string>
+    <color name="noche">#0b1046</color>
+    <!-- Mientras carga se ve el ícono sobre el color de la portada, nunca una pantalla blanca -->
+    <style name="Juego" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@drawable/inicio</item>
+        <item name="android:colorBackground">@color/noche</item>
+        <item name="android:statusBarColor">@color/noche</item>
+        <item name="android:navigationBarColor">@color/noche</item>
+    </style>
+</resources>

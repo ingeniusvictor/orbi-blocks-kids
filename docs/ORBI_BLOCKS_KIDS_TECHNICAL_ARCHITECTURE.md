@@ -83,6 +83,13 @@ shared/audio/SoundManager         Sonido sintetizado
 - `livingBuilds/figureLife.ts` anima los dibujos de una figura y los deja exactamente donde estaban. `stop()` la interrumpe antes de arrastrar.
 - `livingBuilds/nightSky.ts` mezcla las luces de día guardadas en `userData.day` con la noche. Lo que brilla se marca en el prototipo de la pieza, porque las iguales comparten material.
 
+### El aparato (`shared/device`)
+
+- `back.ts`: pila de lo que está abierto. Cada ventana se anota con `useBack`; Atrás cierra la de más arriba.
+- `nativeApp.ts`: contrato con la app Android (`window.OrbiApp`, `__orbiBack`, `__orbiSaved`). En el navegador `OrbiApp` no existe.
+- `fluidity.ts`: mide cuadros y baja por `PICTURE_STEPS`. `applyPicture`, en `BuilderCanvas3D`, es quien aplica resolución y sombras.
+- `restingHand.ts`: distingue un dedo que actúa de una mano apoyada. OrbitControls escucha todo el documento, por eso se filtra su `_onPointerMove`: si una versión nueva de three.js cambia ese nombre, con la palma apoyada la cámara volverá a girar sola.
+
 ### Figuras y grupos
 
 - `features/figures/figures.ts` tiene las figuras, escritas con las palabras de `brickwork.ts`. `figures.test.ts` las arma pieza por pieza con las reglas del taller, en las cuatro direcciones.

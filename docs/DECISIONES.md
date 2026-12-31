@@ -80,3 +80,9 @@
 | 76 | «Mis figuras» se guarda en una base aparte de las creaciones | Cambiar la base de las creaciones impediría volver a una versión anterior del juego | No aplica |
 | 77 | El juego pone el nombre de lo guardado: «Mi auto», «Mi casa 2» | A los cuatro años nadie escribe | Los niños mayores lo piden |
 | 78 | Traer una copia solo agrega, y revisa cada campo del archivo | Nadie debe perder una creación por tocar un botón, y un archivo de fuera no es de fiar | No aplica |
+| 79 | La app Android es el mismo juego web dentro de un WebView, sin Gradle, como ORBI DASH | Un solo juego que mantener, y el método ya está probado en Google Play | Haga falta algo que el WebView no da |
+| 80 | Paquete `com.orbiecosystem.blockskids` y llave de firma propia, fuera del repositorio | Google Play no deja cambiarlos después de publicar. Si se pierde una llave, no arrastra a los otros juegos | Nunca |
+| 81 | La app no pide ningún permiso, ni siquiera internet | Es para niños: que no se conecte se puede comprobar en la ficha de la app | Una función acordada lo necesite |
+| 82 | Una mano quieta no cuenta como segundo dedo | Los niños apoyan la palma al construir | Pruebas en tabletas reales |
+| 83 | Se baja la imagen solo si el juego va lento, por pasos, y se vuelve atrás si no ayudó | Una tableta sencilla necesita fluidez; una buena no debe verse peor | Pruebas en tabletas reales |
+| 84 | Sin toques durante cuatro minutos, la pantalla se apaga como siempre | Alcanza para escuchar una lección y no gasta la batería de una tableta olvidada | Pruebas con niños |

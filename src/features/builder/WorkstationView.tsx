@@ -92,6 +92,7 @@ import FlightControls from '../flight/FlightControls';
 import { NightButton } from '../livingBuilds/playControls';
 import { getRideIcon } from '../livingBuilds/rides';
 import { usePlay } from '../livingBuilds/usePlay';
+import { useBack } from '../../shared/device/back';
 import EnergyFace from '../explorer/EnergyFace';
 import WalkControls from '../explorer/WalkControls';
 import { HeroTalk } from '../heroTalk/HeroTalk';
@@ -957,7 +958,21 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   };
 
   useEffect(() => () => soundManager.stopMotor(), []);
+  const [mobileCatalogOpen, setMobileCatalogOpen] = useState(false);
+  const [mobileControlsOpen, setMobileControlsOpen] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  // Atrás de Android cierra lo que esté más adelante; sin nada abierto, sale del taller
+  const closeFront = playing ? play.stop
+    : talking ? () => setTalking(false)
+    : showFigures ? () => setShowFigures(false)
+    : showCelebration ? () => setShowCelebration(false)
+    : keptFigure ? () => setKeptFigure(null)
+    : showClearConfirm ? () => setShowClearConfirm(false)
+    : mobileCatalogOpen || mobileControlsOpen ? () => { setMobileCatalogOpen(false); setMobileControlsOpen(false); }
+    : previewBlock ? () => setPreviewBlock(null)
+    : groups.held ? groups.letGo
+    : null;
+  useBack(!!closeFront, () => closeFront?.());
   const [celebrationMessage, setCelebrationMessage] = useState('');
 
   // Viewport Height for responsive layout adaptation (strictly within 100vh)
@@ -1159,8 +1174,6 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   }, [blocks, activeBlueprintId, activeCategory]);
 
   // Mobile drawer states
-  const [mobileCatalogOpen, setMobileCatalogOpen] = useState(false);
-  const [mobileControlsOpen, setMobileControlsOpen] = useState(false);
 
   // En el teléfono, los controles tapaban el mundo cada vez que se tocaba una pieza. Lo principal
   // está en la barra de abajo; el panel solo se abre con su botón y se cierra si no hay nada elegido.
@@ -1341,9 +1354,13 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
       pendingSave.current = null;
       void saveProject(pending);
     };
+    // En una tableta el botón de inicio esconde el juego, y el sistema puede cerrarlo sin avisar más
+    const flushWhenHidden = () => { if (document.hidden) flushPendingSave(); };
     window.addEventListener('pagehide', flushPendingSave);
+    document.addEventListener('visibilitychange', flushWhenHidden);
     return () => {
       window.removeEventListener('pagehide', flushPendingSave);
+      document.removeEventListener('visibilitychange', flushWhenHidden);
       flushPendingSave();
     };
   }, []);

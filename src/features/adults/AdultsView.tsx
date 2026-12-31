@@ -14,6 +14,8 @@ import { LITTLE_BUILDER_ENABLED, readBuilderLevel, writeBuilderLevel } from '../
 import { BLOCKS } from '../../data/blockCatalog';
 import { forgetAllFigures } from '../figures/ownFigures';
 import { BackupPanel } from './BackupPanel';
+import { DevicePanel } from './DevicePanel';
+import VERSION from '../../../version.json';
 
 interface AdultsViewProps {
   onBack: () => void;
@@ -297,6 +299,7 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
           </div>}
 
           <BackupPanel />
+          <DevicePanel />
 
           {/* Reset Storage */}
           <div>
@@ -331,7 +334,7 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
           <div className="mt-auto pt-6 border-t-2 border-amber-100 text-center text-xs text-amber-700/80">
             <p className="font-display font-bold flex items-center justify-center gap-1.5 mb-1.5">
               <Heart size={14} className="text-rose-500 fill-rose-500" />
-              <span>ORBI BLOCKS KIDS v0.3.7a1-orbi-motion-gallery-modular-train-starter-kit-lock</span>
+              <span>ORBI BLOCKS KIDS · Versión {VERSION.code} ({VERSION.name})</span>
             </p>
             <p className="leading-relaxed">
               Dirección creativa y universo: <strong>Víctor M. León / ORBI Ecosystem</strong>.<br />

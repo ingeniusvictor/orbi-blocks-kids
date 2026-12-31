@@ -13,6 +13,7 @@ import { getPortalByWorldId } from './features/multiverse/worlds';
 import { useReducedMotion } from './hooks/useReducedMotion';
 import { readBuilderLevel } from './features/littleBuilder/builderLevel';
 import { soundManager } from './shared/audio/SoundManager';
+import { useBack } from './shared/device/back';
 import { readStorage } from './shared/persistence/safeStorage';
 
 type ViewState = 'home' | 'gallery' | 'adults' | 'multiverse' | 'builder';
@@ -73,6 +74,8 @@ export default function App() {
     soundManager.playPick();
     setView(navigationOrigin);
   };
+
+  useBack(view !== 'home', () => (view === 'builder' ? handleBackFromBuilder() : setView('home')));
 
   return (
     <div className="w-full h-full select-none">

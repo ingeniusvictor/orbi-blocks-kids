@@ -1,0 +1,15 @@
+ORBI Blocks Kids
+Juego de construcción original del ecosistema ORBI.
+
+Creado por Victor Marcel León Pacheco.
+© 2026 ORBI Ecosystem SpA · Chile. Todos los derechos reservados.
+
+ENERGY, los guardianes de la energía, los mundos, el diseño, el arte y el código de este
+juego son propiedad de su autor y titular. Queda prohibida su copia, distribución,
+modificación, descompilación o uso comercial, total o parcial, sin autorización escrita
+de ORBI Ecosystem SpA.
+
+Versión {{VERSION_NAME}} · uso de prueba.
+Componentes de terceros: three.js, React, Motion y Lucide (licencias MIT e ISC); fuentes
+Outfit, Inter y JetBrains Mono (SIL Open Font License 1.1). Las voces son sintéticas,
+grabadas para este juego. Las licencias completas vienen en www/licencias.

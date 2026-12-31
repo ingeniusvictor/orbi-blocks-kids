@@ -5,6 +5,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { Play, FolderOpen, Rocket, Shield } from 'lucide-react';
+import VERSION from '../../../version.json';
 import { OrbiKidsButton, OrbiKidsIconButton, OrbiKidsModal } from '../../components/OrbiKidsComponents';
 import { soundManager } from '../../shared/audio/SoundManager';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -210,6 +211,7 @@ export default function HomeView({
         </div>
       </main>
 
+      <p className="absolute bottom-2 right-3 z-10 font-bold text-xs text-white/70">Versión {VERSION.code}</p>
       <footer className="relative w-full text-center pt-3 [@media(max-height:480px)]:hidden">
         <p className="font-display font-bold text-sm text-white/85">“Imagina. Construye. Juega.”</p>
       </footer>

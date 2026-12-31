@@ -9,6 +9,7 @@ import { ChangeEvent, useRef, useState } from 'react';
 import { Archive, Download, Upload } from 'lucide-react';
 import { OrbiKidsButton } from '../../components/OrbiKidsComponents';
 import { BIGGEST_FILE, createBackup, getBackupName, planImport, readBackup } from '../../shared/persistence/backup';
+import { saveFile } from '../../shared/device/nativeApp';
 import { getProjects, saveProject } from '../../shared/persistence/indexedDb';
 import { keepFigure, loadOwnFigures } from '../figures/ownFigures';
 
@@ -24,13 +25,8 @@ export function BackupPanel() {
     try {
       const [projects, figures] = [await getProjects(), await loadOwnFigures()];
       if (projects.length + figures.length === 0) return setMessage({ text: 'Todavía no hay creaciones que guardar.', good: false });
-      const url = URL.createObjectURL(new Blob([createBackup({ projects, figures })], { type: 'application/json' }));
-      const link = document.createElement('a');
-      Object.assign(link, { href: url, download: getBackupName() });
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      const saved = await saveFile(getBackupName(), createBackup({ projects, figures }));
+      if (!saved) return setMessage({ text: 'No se guardó ninguna copia. Las creaciones siguen en este dispositivo.', good: false });
       setMessage({ text: `Copia lista: ${count(projects.length, 'creación', 'creaciones')} y ${count(figures.length, 'figura propia', 'figuras propias')}. Guarda el archivo en un lugar seguro.`, good: true });
     } catch {
       setMessage({ text: 'No se pudo hacer la copia. Las creaciones siguen en este dispositivo.', good: false });

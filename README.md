@@ -36,6 +36,8 @@ Se abre en `http://localhost:5173`. En Windows también sirve `iniciar-juego.bat
 
 **En una tableta o teléfono** de la misma red wifi: `npm run tableta` y abre la dirección «Network» que aparece. Entrega el juego compilado a cualquier equipo de esa red, así que úsalo en casa. Las creaciones se guardan en cada dispositivo.
 
+**App Android:** `android/build.sh` arma la APK para instalar y el AAB para Google Play. Necesita la llave de firma del titular. Ver [App Android](docs/APP_ANDROID.md).
+
 **Versión web en Vercel:** el repositorio ya trae `vercel.json` y no necesita claves ni variables. Los pasos están en [Publicar en Vercel](docs/PUBLICAR_EN_VERCEL.md).
 
 | Comando | Para qué |
@@ -64,6 +66,7 @@ React 19, TypeScript, Three.js, Vite, Tailwind CSS, IndexedDB y Web Audio.
 | [Seguridad infantil](docs/ORBI_BLOCKS_KIDS_CHILD_SAFETY.md) | Requisitos y riesgos |
 | [Hoja de ruta](docs/ORBI_BLOCKS_KIDS_PREMIUM_ROADMAP.md) | Próximos módulos |
 | [Benchmark](docs/ORBI_BLOCKS_KIDS_QUALITY_BENCHMARK.md) | 21 categorías de calidad |
+| [App Android](docs/APP_ANDROID.md) | Armar, firmar, probar y publicar la app |
 | [Héroes](docs/HEROES.md) | Qué hacen, cómo añadir un modelo y cómo grabar sus voces |
 | [Regresión](docs/ORBI_BLOCKS_KIDS_REGRESSION_REPORT.md) | Antes y después |
 | [Decisiones](docs/DECISIONES.md) · [Cambios](CHANGELOG.md) | Registro del proyecto |

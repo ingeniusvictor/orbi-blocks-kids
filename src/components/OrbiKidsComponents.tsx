@@ -6,6 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { useBack } from '../shared/device/back';
 
 // Define theme variables
 export const COLOR_CLASSES = {
@@ -111,7 +112,8 @@ export function OrbiKidsIconButton({
   const isReducedMotion = useReducedMotion();
 
   const sizeClasses = {
-    sm: 'p-2.5 rounded-xl border-b-4 text-sm w-10 h-10',
+    // En pantallas táctiles crece hasta lo que cubre un dedo
+    sm: 'p-2.5 rounded-xl border-b-4 text-sm w-10 h-10 pointer-coarse:sm:size-12',
     md: 'p-4 rounded-2xl border-b-6 text-base w-14 h-14',
     lg: 'p-5 rounded-2xl border-b-8 text-lg w-18 h-18',
   };
@@ -240,6 +242,7 @@ export function OrbiKidsModal({
   color?: keyof typeof COLOR_CLASSES;
 }) {
   const isReducedMotion = useReducedMotion();
+  useBack(isOpen, onClose);
 
   if (!isOpen) return null;
 

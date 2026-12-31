@@ -6,6 +6,7 @@
  */
 
 import * as THREE from 'three';
+import { getPictureStep, PICTURE_STEPS } from '../../shared/device/fluidity';
 import { createToyRoom, giveToyShine, ToyRoom } from '../builder/engine/toyShine';
 import { drawSpark } from '../sparks/sparkCharacter';
 import { BrickKit, BrickSet } from './brickKit';
@@ -71,7 +72,7 @@ export class MultiverseScene {
   /** Falla si el equipo no tiene WebGL: quien lo crea debe mostrar entonces solo los botones. */
   constructor(private readonly host: HTMLElement, private readonly options: MultiverseOptions) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5) * PICTURE_STEPS[getPictureStep()].ratio);
     host.appendChild(this.renderer.domElement);
     this.renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
     this.turn = this.goal = options.start ?? 0;

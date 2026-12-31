@@ -82,6 +82,8 @@ import { NeighbourSaying, NeighbourTown } from '../../neighbours/NeighbourTown';
 import { getVoiceLevel } from '../../heroTalk/heroVoice';
 import { HeldFigure } from '../../figures/HeldFigure';
 import { getBox } from '../../figures/groupPlacement';
+import { RestingHand } from '../../../shared/device/restingHand';
+import { FluidityMeter, getPictureStep, PICTURE_STEPS } from '../../../shared/device/fluidity';
 
 export const OrbiConnectorSpec = CentralSpec;
 
@@ -147,6 +149,22 @@ export const QUALITY_PRESETS: Record<string, QualityPreset> = {
     enableShadows: true,
   }
 };
+
+/** Resolución y sombras según el preajuste y lo que aguante el aparato. */
+function applyPicture(renderer: THREE.WebGLRenderer | null, light: THREE.DirectionalLight | undefined, quality: QualityPreset, noShadows: boolean): void {
+  const step = PICTURE_STEPS[getPictureStep()];
+  const shadows = quality.enableShadows && step.shadows && !noShadows;
+  if (renderer?.shadowMap) renderer.shadowMap.enabled = shadows;
+  renderer?.setPixelRatio?.(Math.min(window.devicePixelRatio || 1, quality.pixelRatioCap) * step.ratio);
+  if (!light) return;
+  light.castShadow = shadows;
+  const size = Math.min(quality.shadowMapSize, step.shadowMap * (quality.id === 'QUALITY_HIGH' ? 2 : 1));
+  if (light.shadow && light.shadow.mapSize.width !== size) {
+    light.shadow.mapSize.set(size, size);
+    light.shadow.dispose();
+    light.shadow.map = null;
+  }
+}
 
 export const PHYSICAL_PARAMS = {
   wallThickness: CentralSpec.socketWallThickness,
@@ -3325,6 +3343,8 @@ export default function BuilderCanvas3D({
   snapMotionRef.current ??= new SnapMotion(id => blockMeshesRef.current[id]);
   const pieceSpecRef = useRef<string | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  /** Vuelve a aplicar resolución y sombras cuando cambia la fluidez. */
+  const refreshPictureRef = useRef<(() => void) | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
@@ -4526,8 +4546,14 @@ export default function BuilderCanvas3D({
     let groupDrag: { from: THREE.Vector3; dx: number; dy: number; tapped: string } | null = null;
 
     // 8. Event Listeners for Raycasting, Click, and Drag
-    // Llevar la pieza con el dedo (onTapPlace): un segundo dedo la suelta y mueve la cámara
-    const pointersDown = new Set<number>();
+    // Llevar la pieza con el dedo (onTapPlace): dos dedos que se mueven la sueltan y mueven la cámara
+    const hand = new RestingHand();
+    // OrbitControls escucha todo el documento: con la palma en la mesa, el dedo que venía desde la bandeja giraba la cámara
+    const camera3d = controls as unknown as { _onPointerMove: (event: PointerEvent) => void };
+    const turnCamera = camera3d._onPointerMove;
+    camera3d._onPointerMove = event => { if (event.pointerType !== 'touch' || hand.has(event.pointerId)) turnCamera(event); };
+    /** Dedo que arrastra algo ya puesto: los demás no lo mueven. */
+    let dragPointer: number | null = null;
     let carryingPointer: number | null = null;
     let cameraGesture = false;
     const startCarrying = (pointerId: number) => {
@@ -4539,6 +4565,17 @@ export default function BuilderCanvas3D({
       controls.enableRotate = true;
     };
 
+    /** Suelta lo que se arrastraba sin haberse movido. */
+    const finishDrag = () => {
+      dragPointer = null;
+      if (groupDrag) figureRef.current.onDragGroup?.end();
+      groupDrag = null;
+      isDraggingRef.current = false;
+      draggedInstanceIdRef.current = null;
+      draggedGhostIdRef.current = null;
+      controls.enabled = true;
+    };
+
     // Tocar al héroe es un toque corto y quieto: arrastrar desde él sigue moviendo la cámara
     let heroTouch: { pointerId: number; x: number; y: number } | null = null;
 
@@ -4547,17 +4584,23 @@ export default function BuilderCanvas3D({
       if (playRigRef.current) return;
       if (!containerRef.current) return;
 
-      pointersDown.add(event.pointerId);
+      hand.down(event.pointerId, event.clientX, event.clientY);
+      if (dragPointer !== null) {
+        // Lo que se apoyó sin moverse era la mano: manda el dedo nuevo
+        if (hand.isMoving(dragPointer)) return;
+        finishDrag();
+      }
       if (figureRef.current.held) {
-        figureTouch = event.button === 0 && pointersDown.size === 1
+        figureTouch = event.button === 0 && hand.areOthersResting(event.pointerId)
           ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY } : null;
         return;
       }
       if (onTapPlaceRef.current && previewBlockRef.current) {
-        if (pointersDown.size > 1) {
-          cameraGesture = true;
-          stopCarrying();
-          return;
+        if (hand.size > 1) {
+          // Hasta saber si son dos dedos o una mano apoyada, la cámara no se mueve
+          if (cameraGesture) return;
+          controls.enableZoom = controls.enablePan = false;
+          if (carryingPointer !== null && hand.isMoving(carryingPointer)) return;
         }
         // Fuera de la mesa el dedo mueve la cámara
         if (event.button !== 0 || !getSnappedCoords(event)) return;
@@ -4607,6 +4650,7 @@ export default function BuilderCanvas3D({
           if (clickedGhostId) {
             event.stopPropagation();
             controls.enabled = false; // Disable orbit control during ghost dragging
+            dragPointer = event.pointerId;
             isDraggingRef.current = true;
             draggedGhostIdRef.current = clickedGhostId;
             hasMovedDuringDragRef.current = false;
@@ -4670,7 +4714,7 @@ export default function BuilderCanvas3D({
       });
 
       const intersects = raycaster.intersectObjects(meshesToTest, true);
-      if (intersects.length === 0 && pointersDown.size === 1 && event.button === 0 && isHeroUnder(event)) {
+      if (intersects.length === 0 && hand.areOthersResting(event.pointerId) && event.button === 0 && isHeroUnder(event)) {
         heroTouch = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
       }
 
@@ -4699,6 +4743,7 @@ export default function BuilderCanvas3D({
           if (blockObj && (dragIds.length > 1 || isPicking)) {
             event.stopPropagation();
             controls.enabled = false;
+            dragPointer = event.pointerId;
             if (!isPicking && selectedBlockIdRef.current !== instId) {
               onSelectBlockRef.current(instId);
               soundManager.playPick();
@@ -4713,6 +4758,7 @@ export default function BuilderCanvas3D({
           if (blockObj) {
             event.stopPropagation();
             controls.enabled = false; // Disable orbit control during block dragging
+            dragPointer = event.pointerId;
             isDraggingRef.current = true;
             draggedInstanceIdRef.current = instId;
             hasMovedDuringDragRef.current = false;
@@ -4758,6 +4804,12 @@ export default function BuilderCanvas3D({
 
     const onPointerMove = (event: PointerEvent) => {
       if (playRigRef.current) return;
+      if (hand.move(event.pointerId, event.clientX, event.clientY) && !controls.enableZoom) {
+        cameraGesture = true;
+        stopCarrying();
+        controls.enableZoom = controls.enablePan = true;
+      }
+      if (dragPointer !== null && dragPointer !== event.pointerId) return;
       if (figureRef.current.held) {
         // Un dedo no apunta sin tocar: solo el ratón o un lápiz pasean la figura
         if (event.pointerType !== 'touch' && event.buttons === 0) figureRef.current.onAimFigure?.(getAimedPoint(event));
@@ -4780,7 +4832,7 @@ export default function BuilderCanvas3D({
       }
       if (onTapPlaceRef.current && previewBlockRef.current && !cameraGesture) {
         // Una pieza sacada de la bandeja llega ya con el dedo apoyado, sin pointerdown aquí
-        if (carryingPointer === null && pointersDown.size === 0 && (event.buttons & 1)) startCarrying(event.pointerId);
+        if (carryingPointer === null && !hand.has(event.pointerId) && hand.areOthersResting(event.pointerId) && (event.buttons & 1)) startCarrying(event.pointerId);
         if (carryingPointer === event.pointerId) {
           const snapped = getSnappedCoords(event);
           const current = previewBlockRef.current;
@@ -5138,8 +5190,13 @@ export default function BuilderCanvas3D({
     };
 
     const onPointerUp = (event: PointerEvent) => {
-      pointersDown.delete(event.pointerId);
-      if (pointersDown.size === 0) cameraGesture = false;
+      hand.up(event.pointerId);
+      if (hand.size === 0) {
+        cameraGesture = false;
+        controls.enableZoom = controls.enablePan = true;
+      }
+      if (dragPointer !== null && dragPointer !== event.pointerId) return;
+      dragPointer = null;
       if (figureTouch?.pointerId === event.pointerId) {
         const still = Math.hypot(event.clientX - figureTouch.x, event.clientY - figureTouch.y) < 10;
         figureTouch = null;
@@ -5231,6 +5288,7 @@ export default function BuilderCanvas3D({
     let animFrameId: number;
     let lastFrameTime = performance.now();
     let shadowFrame = 0;
+    const fluidity = new FluidityMeter();
     /** Al pasar cerca, lo construido saluda. Después espera un rato para no cansar. */
     const greetEnergy = ({ state }: WalkRig, now: number) => {
       const { gridWidth, gridDepth } = activeScenarioRef.current;
@@ -5244,6 +5302,7 @@ export default function BuilderCanvas3D({
       const frameTime = performance.now();
       const elapsed = (frameTime - lastFrameTime) / 1000;
       lastFrameTime = frameTime;
+      if (!isArrivingRef.current && fluidity.feed(elapsed) !== null) refreshPictureRef.current?.();
       const lifeMoving = life.update(elapsed);
       const pieceMoving = snapMotionRef.current?.update(elapsed) || lifeMoving || isDraggingRef.current || !!groupDrag;
       if (viewCenterRef) {
@@ -5669,32 +5728,11 @@ export default function BuilderCanvas3D({
     
     const quality = QUALITY_PRESETS[activeQualityPresetId];
     const shadowsEnabled = quality.enableShadows && !diagnostics.disableShadows;
-
-    // Dynamically update renderer and directional light configurations to keep them reactive
-    const renderer = rendererRef.current;
-    if (renderer) {
-      if (renderer.shadowMap) {
-        renderer.shadowMap.enabled = shadowsEnabled;
-      }
-      const cap = quality.pixelRatioCap;
-      const deviceRatio = window.devicePixelRatio || 1.0;
-      if (typeof renderer.setPixelRatio === 'function') {
-        renderer.setPixelRatio(Math.min(deviceRatio, cap));
-      }
-    }
-
-    const dirLight = scene.getObjectByName('dir_light') as THREE.DirectionalLight;
-    if (dirLight) {
-      dirLight.castShadow = shadowsEnabled;
-      if (dirLight.shadow) {
-        if (dirLight.shadow.mapSize.width !== quality.shadowMapSize) {
-          dirLight.shadow.mapSize.width = quality.shadowMapSize;
-          dirLight.shadow.mapSize.height = quality.shadowMapSize;
-          dirLight.shadow.dispose();
-          (dirLight.shadow as any).map = null;
-        }
-      }
-    }
+    refreshPictureRef.current = () => {
+      applyPicture(rendererRef.current, scene.getObjectByName('dir_light') as THREE.DirectionalLight, quality, diagnostics.disableShadows);
+      shadowsStaleRef.current = true;
+    };
+    refreshPictureRef.current();
 
     instancedStuds.castShadow = false; // Disable castShadow completely on studs to eliminate shimmering as per instruction
     instancedStuds.receiveShadow = true;
@@ -8607,7 +8645,7 @@ export default function BuilderCanvas3D({
       </button>
 
       {/* Educational XYZ Axis Compass Widget - Fully optimized with refs */}
-      <div style={technicalOverlayStyle} className="absolute bottom-3 right-3 bg-white/90 backdrop-blur-md px-4 py-3 rounded-2xl shadow-xl border border-indigo-50/50 hidden md:flex [@media(max-height:480px)]:hidden flex-col items-center pointer-events-none gap-1 select-none">
+      <div style={technicalOverlayStyle} className="absolute bottom-3 right-3 bg-white/90 backdrop-blur-md px-4 py-3 rounded-2xl shadow-xl border border-indigo-50/50 hidden md:flex [@media(max-height:480px)]:hidden pointer-coarse:hidden! flex-col items-center pointer-events-none gap-1 select-none">
         <span className="text-[10px] font-black text-indigo-900/60 uppercase tracking-wider">Ejes X/Y/Z</span>
         <svg width="90" height="90" className="overflow-visible">
           {/* Subtle circular grid guides */}

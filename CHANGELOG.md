@@ -1,6 +1,22 @@
 # Cambios
 
-Todo lo de abajo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 31-12-2026. `main` no lo incluye.
+La [web pública](https://orbi-blocks-kids.vercel.app) incluye desde «Héroes vivos y vecinos» hacia abajo. `main` no lo incluye.
+
+## App para tabletas, versión 1 (0.1), en prueba
+
+### Añadido
+- **App Android**, hecha como para Google Play: se instala, funciona sin internet, no pide ningún permiso y ocupa toda la pantalla. Se arma con `android/build.sh`.
+- **Ícono nuevo:** el nombre como en la portada, en 3D, sobre maxi bloques.
+- **Botón Atrás de Android:** cierra lo que esté abierto y después vuelve a la portada.
+- **La calidad se ajusta sola.** Si a la tableta le cuesta, el juego baja la nitidez y al final las sombras, y lo recuerda. En la zona de adultos, «Este aparato» permite elegirla y muestra los datos del equipo.
+- La portada muestra la versión.
+
+### Cambiado
+- En pantallas táctiles crecen los botones de arriba del taller completo y ya no aparece el cuadro «Ejes X/Y/Z».
+
+### Corregido
+- **Con la palma apoyada en la pantalla ya se puede construir.** Antes se soltaba la pieza y la cámara giraba sin control. Solo dos dedos que se mueven a la vez mueven la cámara.
+- La última pieza se guarda también al salir con el botón de inicio, y nada sigue sonando con el juego escondido.
 
 ## Héroes vivos y vecinos, 31-12-2026
 

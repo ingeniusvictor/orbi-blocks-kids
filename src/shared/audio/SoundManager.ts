@@ -62,6 +62,8 @@ class SoundManager {
   private lastVariation = -1;
   private soundEnabled = true;
   private voicesEnabled = true;
+  /** Con el juego fuera de la vista no suena nada, ni siquiera lo que ya estaba programado. */
+  private isAway = false;
   private musicEnabled = false; // default music off, toggleable in adults panel
   private ambientInterval: number | null = null;
   private motor: { osc: OscillatorNode; filter: BiquadFilterNode; gain: GainNode } | null = null;
@@ -109,6 +111,13 @@ class SoundManager {
     if (!enabled) this.stopMotor();
   }
 
+  /** El juego quedó escondido (otra app, pantalla apagada) o volvió. */
+  setAway(away: boolean) {
+    this.isAway = away;
+    if (away) void this.ctx?.suspend?.();
+    else if (this.ctx?.state === 'suspended') void this.ctx.resume();
+  }
+
   /** Las voces de los héroes. Con el sonido apagado tampoco se oyen. */
   setVoicesEnabled(enabled: boolean) {
     this.voicesEnabled = enabled;
@@ -121,7 +130,7 @@ class SoundManager {
   /** Por dónde sale una voz grabada. `null` si el aparato no puede reproducirla. */
   openVoice(): { ctx: AudioContext; output: AudioNode } | null {
     this.init();
-    if (!this.ctx) return null;
+    if (!this.ctx || this.isAway) return null;
     if (this.ctx.state === 'suspended') void this.ctx.resume();
     return { ctx: this.ctx, output: this.output(this.ctx) };
   }
@@ -151,7 +160,7 @@ class SoundManager {
     gainStart: number = 0.15,
     channelEnabled: boolean = this.soundEnabled
   ) {
-    if (!this.ctx || !channelEnabled) return;
+    if (!this.ctx || !channelEnabled || this.isAway) return;
 
     // Resume context if suspended (browser security)
     if (this.ctx.state === 'suspended') {
