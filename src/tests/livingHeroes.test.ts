@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FIGURES } from '../features/figures/figures';
 import { PATTERNS } from '../features/heroes/energyShow';
 import { getHeroNews } from '../features/heroes/heroNews';
-import { chooseSpot, HeightMap, isWellPlaced } from '../features/heroes/heroPlaces';
+import { chooseSpot, findStage, HeightMap, isWellPlaced } from '../features/heroes/heroPlaces';
 import { blendPose, HeroMotion, lookAt, MotionName, MOTIONS, Pose, STANDING } from '../features/heroes/heroPose';
 import { BrickRobotBody, RiggedBody } from '../features/heroes/heroBody';
 import { FLY_SIZE, HeroCompany, HeroMoment, HeroScene, LivingHero } from '../features/heroes/livingHero';
@@ -102,6 +102,21 @@ describe('Dónde se pone a mirar', () => {
       expect(isWellPlaced(spot, sight, camera)).toBe(true);
     });
     expect(isWellPlaced(new THREE.Vector3(0, 9, 16), { at: new THREE.Vector3(), radius: 1 }, camera)).toBe(false);
+  });
+});
+
+describe('Desde dónde enseña', () => {
+  const home = new THREE.Vector3(11, 7, -24);
+  const from = new THREE.Vector3(11, 7, 10);
+  it('en su pedestal si se lo ve; si le construyeron delante, más cerca y del mismo tamaño en la pantalla', () => {
+    expect(findStage(home, from, 6, () => 0)).toMatchObject({ size: 1 });
+    const wall = (_x: number, z: number, reach: number) => (Math.abs(z + 6) < 1 + reach ? 12 : 0);
+    const { at, size } = findStage(home, from, 6, wall);
+    expect(at.z).toBeGreaterThan(-5);
+    expect(size).toBeCloseTo(at.distanceTo(from) / home.distanceTo(from));
+    // Un muro bajo solo tapa los pies, y ahí va la ventana
+    expect(findStage(home, from, 6, (_x, z, reach) => (Math.abs(z + 6) < 1 + reach ? 3 : 0)).size).toBe(1);
+    expect(findStage(home, from, 6, () => 99).size).toBe(0.2);
   });
 });
 
@@ -217,6 +232,21 @@ describe('Un héroe vivo', () => {
     hero.setLesson(null);
     run(3);
     expect(hero.group.getObjectByName('energy_show')!.visible).toBe(false);
+  });
+
+  it('si algo lo taparía, enseña flotando más cerca, y al terminar sigue volando', () => {
+    const wall = (_x: number, z: number, reach: number) => (Math.abs(z + 8) < 2 + reach ? 13 : 0);
+    const { hero, run } = create(wall as unknown as () => number);
+    run(3);
+    hero.setLesson(0, new THREE.Vector3(11, 7, 12));
+    run(5);
+    expect(hero.state).toBe('air');
+    expect(placeOf(hero).z).toBeGreaterThan(-7);
+    expect(hero.group.getObjectByName('energy_show')!.visible).toBe(true);
+    hero.setLesson(null);
+    run(6);
+    expect(hero.state).toBe('air');
+    expect(hero.group.children[0].scale.x).toBeCloseTo(FLY_SIZE, 1);
   });
 
   it('acompaña a ENERGY sin ponérsele encima', () => {

@@ -264,7 +264,7 @@ Encontrado por el director al jugar en la web publicada: la copa quedaba corrida
 
 **Voces:** un programa que transcribe audio entendió las frases con menos de 7 % de error en cada personaje revisado.
 
-**Encontrado y corregido durante la prueba:** en un teléfono el héroe quedaba fuera de la pantalla al hablar.
+**Encontrado y corregido durante la prueba:** al hablar, el héroe quedaba fuera de la pantalla en un teléfono y tapado si había un edificio delante.
 
 **Sin verificar:** cómo suenan las voces al oído, la fluidez en una tableta real y si un niño de 4 años sigue las lecciones.
 

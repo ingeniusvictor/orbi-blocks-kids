@@ -17,7 +17,7 @@
 - La lección de FOTON tiene una ventana más: la luz es lo más rápido que existe.
 
 ### Corregido
-- En un teléfono, al hablar con el héroe quedaba casi todo fuera de la pantalla.
+- Al hablar con el héroe, en un teléfono quedaba fuera de la pantalla y detrás de un edificio no se lo veía. Ahora siempre se le ve la cara.
 
 ## La ciudad cobra vida, 31-12-2026
 

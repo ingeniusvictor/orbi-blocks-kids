@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { EnergyShow } from './energyShow';
 import { HERO_HEIGHT, HeroBody } from './heroBody';
-import { chooseSpot, GetTop, isWellPlaced, Sight } from './heroPlaces';
+import { chooseSpot, findStage, GetTop, isWellPlaced, Sight } from './heroPlaces';
 import { HeroMotion, MotionName, Vec } from './heroPose';
 import { HeroTrail } from './heroTrail';
 
@@ -89,6 +89,8 @@ export class LivingHero {
   private works: HeroNews[] = [];
   private changedAt = 0;
   private lesson: number | null = null;
+  /** Dónde enseña. Tamaño 1: de pie en su pedestal. */
+  private stage: { at: THREE.Vector3; size: number };
   private turn = 0;
   private companySide = 1;
   private companySwap = 0;
@@ -99,9 +101,9 @@ export class LivingHero {
   constructor(worldId: string, color: string, home: THREE.Vector3, private readonly getTop: GetTop) {
     this.home = home.clone().setY(home.y + CENTER);
     this.at = this.home.clone();
+    this.stage = { at: this.home, size: 1 };
     this.trail = new HeroTrail(color);
     this.show = new EnergyShow(worldId);
-    this.show.mesh.position.copy(home);
     this.lean.rotation.order = 'YXZ';
     this.figure.add(this.lean);
     this.group.add(this.figure, this.trail.group, this.show.mesh);
@@ -149,11 +151,16 @@ export class LivingHero {
     if (this.mode === 'home') this.leaveAt = Math.min(this.leaveAt, this.clock + 1.5);
   }
 
-  /** La ventana de su lección que se ve, o `null` si no está enseñando. */
-  setLesson(page: number | null): void {
+  /** La ventana de su lección que se ve, o `null` si no está enseñando. `eye`: desde dónde se lo va a mirar. */
+  setLesson(page: number | null, eye?: THREE.Vector3): void {
     if (page === this.lesson) return;
     const starting = this.lesson === null;
     this.lesson = page;
+    if (starting && page !== null) {
+      this.stage = eye ? findStage(this.home, eye, CENTER, this.getTop) : { at: this.home, size: 1 };
+      // Le construyeron delante: se eleva para que se lo vea
+      if (this.stage.size < 1 && this.mode === 'home') this.leaveAt = 0;
+    }
     if (page === null) {
       this.leaveAt = this.clock + 5;
       this.gestureAt = this.clock + 1;
@@ -161,8 +168,8 @@ export class LivingHero {
       return;
     }
     this.spot = null;
-    if (this.mode !== 'home') return;
-    this.motion.play(starting ? 'wave' : page % 2 ? 'explain' : 'talk');
+    if (this.mode === 'home' && this.stage.size === 1) this.motion.play(starting ? 'wave' : page % 2 ? 'explain' : 'talk');
+    else if (this.isOnStage) this.motion.play(page % 2 ? 'explain' : 'talk');
   }
 
   update(elapsed: number, scene: HeroScene): void {
@@ -170,9 +177,11 @@ export class LivingHero {
     this.clock += time;
     if (!this.body) return;
     this.grown = scene.calm ? 1 : Math.min(1, this.grown + time / 0.5);
-    this.show.update(time, this.lesson !== null && this.mode === 'home', scene.calm);
-    this.show.mesh.scale.setScalar(Math.max(0.001, scene.home));
-    if (scene.calm) return this.stayStill(scene);
+    if (scene.calm) this.stayStill(scene);
+    this.show.update(time, this.lesson !== null && (this.isOnStage || scene.calm), scene.calm);
+    this.show.mesh.scale.setScalar(this.lesson === null ? Math.max(0.001, scene.home) : this.stage.size);
+    if (this.lesson !== null) this.show.mesh.position.copy(this.stage.at).setY(this.stage.at.y - CENTER * this.stage.size);
+    if (scene.calm) return;
     if (this.mode === 'home') this.beHome(scene);
     else if (this.mode === 'launch') this.takeOff(time);
     else if (this.mode === 'land') this.touchDown();
@@ -187,17 +196,24 @@ export class LivingHero {
     this.group.removeFromParent();
   }
 
+  /** Ya está donde enseña, y no volando hacia ahí. */
+  private get isOnStage(): boolean {
+    if (this.lesson === null) return false;
+    return this.stage.size === 1 ? this.mode === 'home' : this.mode === 'air' && this.at.distanceTo(this.stage.at) < 1;
+  }
+
   private stayStill(scene: HeroScene): void {
+    const { at, size } = this.lesson === null ? { at: this.home, size: 1 } : this.stage;
     this.mode = 'home';
-    this.at.copy(this.home);
+    this.at.copy(at);
     this.speed.set(0, 0, 0);
-    this.size = 1;
+    this.size = size;
     this.yaw = this.pitch = this.roll = 0;
     this.trail.clear();
     this.motion.play('stand', false);
     this.body!.apply(this.motion.update(1, [0, 0, 1]), 0);
     this.body!.setGlow(0);
-    this.arrange(scene.home);
+    this.arrange(size < 1 ? 1 : scene.home, false);
   }
 
   private say(moment: HeroMoment): void {
@@ -209,11 +225,11 @@ export class LivingHero {
 
   private beHome(scene: HeroScene): void {
     const { motion, clock } = this;
-    if (this.lesson !== null) {
+    if (this.lesson !== null && this.stage.size === 1) {
       if (motion.done) motion.play(this.lesson % 2 ? 'explain' : 'talk');
       return;
     }
-    if (scene.arriving || !this.greeted) {
+    if (this.lesson === null && (scene.arriving || !this.greeted)) {
       // De frente a quien llega, saludando con la mano
       if (!scene.arriving) this.greeted = true;
       if (motion.name !== 'wave' || motion.done) motion.play('wave');
@@ -250,20 +266,22 @@ export class LivingHero {
     else if (!this.motion.done) return;
     else this.motion.play('stand');
     this.mode = 'home';
-    this.leaveAt = this.clock + TIMES.rest;
+    this.leaveAt = this.lesson !== null && this.stage.size < 1 ? 0 : this.clock + TIMES.rest;
     this.gestureAt = this.clock + 1.5;
   }
 
   private beInTheAir(time: number, scene: HeroScene): void {
     const { at, home, clock } = this;
+    if (this.lesson !== null && this.stage.size < 1) {
+      this.steer(time, this.stage.at, HURRY, 7, true);
+      this.pose(scene, scene.camera.position);
+      return;
+    }
     const goingHome = this.lesson !== null || scene.arriving || (!scene.company && scene.home > 0.95 && clock - this.tookOffAt > TIMES.tour && !this.news);
     if (goingHome) {
       const flat = Math.hypot(at.x - home.x, at.z - home.z);
       // Llega por arriba y cae de pie
       const goal = home.clone().setY(home.y + Math.min(7, flat * 0.45));
-      // Si se construyó en su lugar, enseña flotando delante
-      if (scene.home < 0.05) goal.z += 7;
-      if (scene.home < 0.05) goal.y = Math.max(goal.y, this.getTop(goal.x, goal.z, 4) + CENTER + 0.8);
       this.steer(time, goal, this.lesson !== null ? HURRY : SPEED * 1.2, this.lesson !== null ? 7 : 3.2);
       if (at.distanceTo(home) < 1.1 && scene.home > 0.05) {
         at.copy(home);
@@ -346,7 +364,8 @@ export class LivingHero {
     this.pose(scene, at);
   }
 
-  private steer(time: number, goal: THREE.Vector3, most: number, grip: number): void {
+  /** `straight`: el lugar ya se eligió despejado, y no hace falta esquivar. */
+  private steer(time: number, goal: THREE.Vector3, most: number, grip: number, straight = false): void {
     const { at, speed } = this;
     const wanted = goal.clone().sub(at);
     const far = wanted.length();
@@ -357,7 +376,7 @@ export class LivingHero {
     at.addScaledVector(speed, time);
     // Mira un poco más adelante y sube antes de llegar a un techo
     const nearHome = Math.hypot(at.x - this.home.x, at.z - this.home.z) < 5 && goal.distanceTo(this.home) < 8;
-    if (nearHome) return;
+    if (nearHome || straight) return;
     const clear = Math.max(...[0, 0.3, 0.6].map(ahead => this.getTop(at.x + speed.x * ahead, at.z + speed.z * ahead, 1.6))) + CENTER * this.size + 0.9;
     if (at.y >= clear) return;
     at.y = THREE.MathUtils.damp(at.y, clear, 7, time);
@@ -376,7 +395,7 @@ export class LivingHero {
     const gesturing = motion.name !== 'fly' && motion.name !== 'loop' && !motion.done && motion.name !== 'hover' && motion.name !== 'watch';
     if (gesturing) return;
     if (this.lesson !== null) {
-      if (motion.name === 'fly' || motion.name === 'loop' || motion.done) motion.play('hover');
+      if (motion.name !== 'talk' && motion.name !== 'explain') motion.play(this.lesson % 2 ? 'explain' : 'talk');
       return;
     }
     if (motion.name === 'fly' || motion.name === 'loop' || motion.done) motion.play(look.distanceTo(this.at) < 16 && this.turn % 2 ? 'watch' : 'hover');
@@ -400,14 +419,16 @@ export class LivingHero {
     this.pitch = THREE.MathUtils.damp(this.pitch, flying ? THREE.MathUtils.clamp(LEAN - climb * 0.8, 0.2, 1.75) : 0, 5, time);
     this.roll = THREE.MathUtils.damp(this.roll, flying && time > 0 ? THREE.MathUtils.clamp(-turned / time * 0.32, -0.8, 0.8) : 0, 4, time);
     const airborne = this.mode === 'air';
-    const wanted = airborne ? (scene.company ? COMPANY[scene.company.kind].size : this.lesson !== null || scene.arriving ? 1 : FLY_SIZE) : 1;
-    this.size = THREE.MathUtils.damp(this.size, wanted, this.mode === 'land' ? 9 : 2.6, time);
+    const wanted = airborne ? (scene.company ? COMPANY[scene.company.kind].size : this.lesson !== null ? this.stage.size : scene.arriving ? 1 : FLY_SIZE) : 1;
+    this.size = THREE.MathUtils.damp(this.size, wanted, this.mode === 'land' || this.lesson !== null ? 9 : 2.6, time);
     if (this.mode === 'home') this.size = THREE.MathUtils.damp(this.size, 1, 9, time);
 
     const around = motion.name === 'loop' ? -easeOut(motion.progress) * Math.PI * 2 : 0;
     this.lean.rotation.set(this.pitch + (this.mode === 'air' ? around : 0), this.yaw, this.roll);
     const aim = this.getAim(this.mode === 'air' && this.spot?.sight ? this.spot.look : scene.camera.position);
-    this.body!.apply(motion.update(time, aim), time);
+    const now = motion.update(time, aim);
+    // En el aire siempre hay algo de fuego en los pies: nada flota porque sí
+    this.body!.apply(airborne && now.feet < 0.5 ? { ...now, feet: 0.5 } : now, time);
     // En el aire es chico: brilla un poco más para no perderse contra el suelo
     this.body!.setGlow(Math.max(this.getVoice(), this.mode === 'air' ? 0.4 : 0));
     // En su pedestal ocupa su lugar; en el aire ya no depende de que se vea
@@ -417,13 +438,13 @@ export class LivingHero {
     this.trail.update(time, thrusters, this.size * (airborne ? 1 : scene.home), speed.length(), at, ground, airborne ? 1 : 0);
   }
 
-  private arrange(shown: number): void {
+  private arrange(shown: number, standing = this.mode !== 'air'): void {
     const size = this.size * shown * easeOut(this.grown);
     this.figure.visible = size > 0.02;
     this.figure.scale.setScalar(Math.max(0.001, size));
     this.figure.position.copy(this.at);
     // Al achicarse en su lugar, los pies siguen en el pedestal
-    if (this.mode !== 'air') this.figure.position.y -= CENTER * (1 - size);
+    if (standing) this.figure.position.y -= CENTER * (1 - size);
   }
 
   /** Hacia dónde queda algo, visto por él. */

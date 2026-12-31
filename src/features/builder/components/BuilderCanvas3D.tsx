@@ -3277,14 +3277,20 @@ export default function BuilderCanvas3D({
         startTime: Date.now(), duration: calmRef.current ? 1 : 900, active: true, token: cameraTransitionTokenRef.current
       };
     };
+    // Al construir hay un tope para alejarse, y dejaría la cabeza del héroe fuera de la vista
+    const far = controls.maxDistance;
+    controls.maxDistance = Math.max(far, 60);
     // El mismo límite que en `index.css`: ahí la ventana pasa a un lado
     lookFrom(getTalkView(activeScenarioRef.current.id, box.clientWidth, box.clientHeight, window.innerHeight <= 520));
     return () => {
+      controls.maxDistance = far;
       if (landscapeRef.current === land) lookFrom(home);
     };
   }, [talking]);
   useEffect(() => {
-    if (landscapeRef.current instanceof WholeLandscape) landscapeRef.current.living.setLesson(talking ? lessonPage : null);
+    const [land, box] = [landscapeRef.current, containerRef.current];
+    if (!(land instanceof WholeLandscape) || !box) return;
+    land.living.setLesson(talking ? lessonPage : null, getTalkView(land.worldId, box.clientWidth, box.clientHeight, window.innerHeight <= 520).position);
   }, [talking, lessonPage]);
   const onHeroMomentRef = useRef(onHeroMoment);
   useEffect(() => { onHeroMomentRef.current = onHeroMoment; }, [onHeroMoment]);

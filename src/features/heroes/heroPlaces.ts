@@ -39,6 +39,24 @@ export function chooseSpot({ at, radius }: Sight, camera: THREE.Camera, getTop: 
   return best;
 }
 
+/**
+ * Dónde enseña alguien de medio alto `half` que vive en `home`, visto desde `eye`. Si algo construido
+ * lo taparía, se adelanta por la misma línea y se achica igual: en la pantalla queda en su lugar.
+ * `size` 1 es en su pedestal.
+ */
+export function findStage(home: THREE.Vector3, eye: THREE.Vector3, half: number, getTop: GetTop): { at: THREE.Vector3; size: number } {
+  const on = (s: number) => eye.clone().lerp(home, s);
+  const isClear = (size: number) => {
+    const stand = on(size);
+    if (getTop(stand.x, stand.z, 3 * size) > stand.y - half * size * 0.7) return false;
+    // Basta con que se vea de la mitad para arriba: abajo va la ventana
+    for (let s = 0.08; s < size; s += 0.03) { const { x, y, z } = on(s); if (getTop(x, z, 4.5 * s) > y) return false; }
+    return true;
+  };
+  for (let size = 1; size > 0.2; size -= 0.05) if (isClear(size)) return { at: on(size), size };
+  return { at: on(0.2), size: 0.2 };
+}
+
 /** ¿Sigue a la vista y sin ponerse delante de lo que se construye? */
 export function isWellPlaced(spot: THREE.Vector3, sight: Sight, camera: THREE.Camera): boolean {
   const { x, y, z } = spot.clone().project(camera);
