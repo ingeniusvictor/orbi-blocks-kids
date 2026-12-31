@@ -1,8 +1,8 @@
 # Cambios
 
-Desde «Casas por dentro» hacia abajo todo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 31-12-2026, salvo la app misma. `main` no lo incluye.
+Todo lo de abajo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 31-12-2026, salvo la app misma. `main` no lo incluye.
 
-## Guía y aprender, versión 3 (0.3), todavía sin publicar
+## Guía y aprender, versión 3 (0.3)
 
 ### Añadido
 - **ENERGY enseña a jugar.** La primera vez, una mano muestra seis cosas de a una: llevar una pieza a la mesa, cambiar de color, poner una encima de otra, mirar alrededor, abrir «Figuras» y llamar al héroe. Avanza cuando el niño lo hace, y se puede cerrar con la X.
