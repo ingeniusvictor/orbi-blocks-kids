@@ -7,7 +7,7 @@
  */
 
 import React from 'react';
-import { Check, CopyPlus, Magnet, Palette, RotateCw, Trash2, X } from 'lucide-react';
+import { Check, CopyPlus, Magnet, Palette, RotateCw, Star, Trash2, X } from 'lucide-react';
 import { Scope } from './useGroups';
 
 const ACTION = 'h-14 min-w-14 px-2 rounded-2xl flex flex-col items-center justify-center gap-0.5 font-display font-black text-[11px] leading-none whitespace-nowrap shadow-md active:scale-95 transition-transform cursor-pointer disabled:opacity-40 disabled:cursor-default';
@@ -68,6 +68,8 @@ interface SelectionBarProps {
   onDelete: () => void;
   /** Falta si lo elegido ya es una figura. */
   onJoin?: () => void;
+  /** Lleva lo elegido a «Mis figuras». Falta si es una pieza sola o una figura del estante. */
+  onKeep?: () => void;
   /** Falta si lo elegido no rueda ni vuela. */
   ride?: { flies: boolean; icon: string; onStart: () => void };
   /** Abre las energías, que en pantallas chicas están guardadas. Falta si lo elegido es una figura entera. */
@@ -100,6 +102,7 @@ export function SelectionBar(props: SelectionBarProps) {
         <Action icon={<RotateCw size={22} aria-hidden />} label="Girar" color="bg-sky-500 text-white" onClick={props.onTurn} />
         {props.onColors && <span className="contents xl:hidden"><Action icon={<Palette size={22} aria-hidden />} label="Energía" color="bg-indigo-600 text-white" onClick={props.onColors} /></span>}
         <Action icon={<CopyPlus size={22} aria-hidden />} label="Otra igual" color="bg-amber-400 text-amber-950" onClick={props.onCopy} />
+        {props.onKeep && <Action icon={<Star size={22} fill="currentColor" aria-hidden />} label="Guardar" color="bg-yellow-300 text-amber-950" onClick={props.onKeep} />}
         {props.onJoin && <Action icon={<Magnet size={22} aria-hidden />} label="Juntar" color="bg-violet-600 text-white" onClick={props.onJoin} />}
         <Action icon={<Trash2 size={22} aria-hidden />} label="Borrar" color="bg-rose-500 text-white" onClick={props.onDelete} />
         <Action icon={<Check size={24} strokeWidth={4} aria-hidden />} label="Listo" color="bg-slate-100 text-slate-700" onClick={props.onDone} />

@@ -47,7 +47,7 @@ const newStamp = () => Date.now().toString(36) + Math.random().toString(36).subs
 
 export function useGroups({ blocks, setBlocks, pushHistory, selectedId, setSelectedId, ground, viewCenter, say, onPlaced }: Options) {
   // ——— Figura en la mano ———
-  const [hand, setHand] = useState<{ pieces: BlockInstance[]; figureId: string | null; home: Point } | null>(null);
+  const [hand, setHand] = useState<{ pieces: BlockInstance[]; figureId: string | null; home: Point; name?: string } | null>(null);
   const [aim, setAim] = useState<Point | null>(null);
 
   const cornerFor = useCallback((pieces: BlockInstance[], point: Point): Point => {
@@ -63,7 +63,7 @@ export function useGroups({ blocks, setBlocks, pushHistory, selectedId, setSelec
     return { pieces: moveTo(hand.pieces, spot ?? { ...corner, z: 0 }), figureId: hand.figureId, fits: !!spot };
   }, [hand, aim, blocks, ground, cornerFor]);
 
-  const take = (pieces: Omit<BlockInstance, 'instanceId'>[], figureId: string | null, near?: Point) => {
+  const take = (pieces: Omit<BlockInstance, 'instanceId'>[], figureId: string | null, near?: Point, name?: string) => {
     soundManager.playPick();
     const loose = moveTo(pieces, { x: 0, y: 0, z: 0 }).map((piece, i): BlockInstance => ({
       ...piece, instanceId: `preview_p${i}_${piece.blockDefinitionId}`,
@@ -74,7 +74,7 @@ export function useGroups({ blocks, setBlocks, pushHistory, selectedId, setSelec
     const free = settleNear(loose, looking.x - w / 2, looking.y - d / 2, blocks, ground, 14);
     setSelectedId(null);
     setAim(null);
-    setHand({ pieces: loose, figureId, home: free ? { x: free.x + w / 2, y: free.y + d / 2 } : looking });
+    setHand({ pieces: loose, figureId, name, home: free ? { x: free.x + w / 2, y: free.y + d / 2 } : looking });
   };
 
   const letGo = () => { setHand(null); setAim(null); };
@@ -308,7 +308,18 @@ export function useGroups({ blocks, setBlocks, pushHistory, selectedId, setSelec
 
   const figure = getFigure(hand ? hand.figureId : scope === 'whole' ? selected?.starterBuildType : null);
 
+  /** Lo que se guardaría en «Mis figuras»: lo elegido o, si es una sola pieza, todo lo unido a ella. */
+  const keepable = useMemo(() => {
+    if (!selected) return [];
+    const wanted = new Set(isGroup ? ids : getWhole(selected));
+    const group = blocks.filter(block => wanted.has(block.instanceId));
+    // Las del estante ya están en el estante
+    const type = group[0]?.starterBuildType;
+    return group.length < 2 || (type && group.every(block => block.starterBuildType === type)) ? [] : group;
+  }, [selected, isGroup, ids, blocks, getWhole]);
+
   return {
+    heldName: hand?.name, keepable,
     held, take, letGo, turnHeld, nudgeHeld, place, aimAt: setAim,
     scope, ids, isGroup, isPicking, figure,
     /** ¿Tiene sentido ofrecer «toda» para lo que se eligió? */

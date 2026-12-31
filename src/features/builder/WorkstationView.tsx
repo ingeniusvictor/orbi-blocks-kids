@@ -51,10 +51,12 @@ import { getTubularConnections } from './utils/tubular';
 import { resolveBuildSurface, validateAllPlacedPiecesAgainstSurface } from './utils/buildSurface';
 import { resolveWorldProfile } from './worlds/energyWorlds/energyWorldRegistry';
 import { NUMBER_BLUEPRINTS, LETTER_BLUEPRINTS, normalizeLearnGhostInstance, LEARN_GHOST_CANONICAL_ROTATION } from './data/educationalCatalog';
-import { Figure } from '../figures/figures';
-import { FigureShelf, FigureWindow } from '../figures/FigureShelf';
+import { Party } from '../../components/Party';
+import { takePhoto } from '../figures/figurePhoto';
+import { FigureShelf, FigureWindow, ShelfFigure } from '../figures/FigureShelf';
 import { HeldBar, SelectionBar } from '../figures/GroupBar';
 import { GroupPanel } from '../figures/GroupPanel';
+import { createFigureId, keepFigure, loadOwnFigures, MOST_FIGURES, MOST_PIECES, nameFigure, toFigurePieces } from '../figures/ownFigures';
 import { Point, useGroups } from '../figures/useGroups';
 import { PieceFamilies, PieceFamily } from './components/PieceFamilies';
 import { COLORS, getColorById } from '../../data/colorCatalog';
@@ -93,6 +95,8 @@ import { usePlay } from '../livingBuilds/usePlay';
 import EnergyFace from '../explorer/EnergyFace';
 import WalkControls from '../explorer/WalkControls';
 import { HeroTalk } from '../heroTalk/HeroTalk';
+import { useWorldTalk } from '../heroTalk/useWorldTalk';
+import { WorldBubble } from '../heroTalk/WorldBubble';
 import { getLesson } from '../heroTalk/lessons';
 import { WORLD_ICONS } from '../multiverse/worldIcons';
 import { Landing } from './engine/snapMotion';
@@ -879,8 +883,10 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   // El héroe cuenta su energía. Construir va primero: no se abre con una pieza en la mano
   const lesson = getLesson(portal?.id);
   const [talking, setTalking] = useState(false);
+  const [lessonPage, setLessonPage] = useState(0);
   const [arriving, setArriving] = useState(false);
   useEffect(() => setTalking(false), [scenarioId]);
+  const { saying, onHeroMoment, onNeighbourSays } = useWorldTalk(portal?.id, blocks, talking || isDevModeActive);
   const HeroIcon = portal ? WORLD_ICONS[portal.id] : null;
   const play = usePlay({
     blocks, selectedId: selectedBlockId, worldId: scenarioId, reducedMotion, spark,
@@ -914,11 +920,29 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     say: setSurfaceNotification,
     onPlaced: ids => setLanding({ ids, still: reducedMotion })
   });
-  const handlePickFigure = (figure: Figure) => {
+  /** Lo inventado va al estante con su foto, para usarlo otra vez en cualquier mundo. */
+  const [keptFigure, setKeptFigure] = useState<{ name: string; photo: string } | null>(null);
+  const handleKeepFigure = async () => {
+    const group = groups.keepable;
+    if (group.length === 0) return;
+    const own = await loadOwnFigures();
+    if (group.length > MOST_PIECES || own.length >= MOST_FIGURES) {
+      soundManager.playError();
+      setSurfaceNotification(group.length > MOST_PIECES ? 'Es muy grande para el estante. ¡Prueba con una parte!' : 'El estante está lleno. Saca una figura que ya no uses.');
+      return;
+    }
+    const pieces = toFigurePieces(group);
+    const figure = { id: createFigureId(), name: nameFigure(pieces, own), pieces, photo: takePhoto({ pieces }), createdAt: Date.now() };
+    const saved = await keepFigure(figure);
+    soundManager.playSave();
+    setKeptFigure({ name: figure.name, photo: figure.photo });
+    if (!saved) setSurfaceNotification('Este dispositivo no pudo guardarla: dura hasta cerrar el juego.');
+  };
+  const handlePickFigure = (figure: ShelfFigure) => {
     setShowFigures(false);
     setMobileCatalogOpen(false);
     setPreviewBlock(null);
-    groups.take(figure.pieces, figure.id);
+    groups.take(figure.pieces, figure.own ? null : figure.id, undefined, figure.name);
   };
   // El taller completo se oculta sin desmontarse: la escena 3D y lo que se construye no se reinician
   const fullWorkshopStyle = playing || isLittle ? { display: 'none' } : undefined;
@@ -3389,6 +3413,14 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
               onTapPlace={isLittle ? handleLittleTapPlace : undefined}
               onTouchHero={canTalk ? handleTalk : undefined}
               talking={talking}
+              lessonPage={lessonPage}
+              onHeroMoment={onHeroMoment}
+              onNeighbourSays={onNeighbourSays}
+              hush={talking || !!saying || !!previewBlock || !!groups.held || groups.isPicking}
+              bubble={saying && portal && !talking && !arriving && (saying.who === 'hero' || !playing) ? {
+                who: saying.who,
+                content: <WorldBubble saying={saying} hex={saying.who === 'hero' ? portal.hex : '#fb923c'} onAgain={saying.again} />
+              } : undefined}
               onArriving={setArriving}
             />
 
@@ -3404,9 +3436,9 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                 <span className="absolute -bottom-1 -left-2 size-6 rounded-full rounded-tr-none bg-white text-indigo-900 font-black text-sm leading-6 text-center shadow" aria-hidden>…</span>
               </button>
             )}
-            {talking && portal && lesson && <HeroTalk world={portal} lesson={lesson} onClose={() => setTalking(false)} />}
+            {talking && portal && lesson && <HeroTalk world={portal} lesson={lesson} onPage={setLessonPage} onClose={() => setTalking(false)} />}
 
-            {mission && !playing && !isDevModeActive && activeCategory !== 'learn' && (
+            {mission && !playing && !talking && !isDevModeActive && activeCategory !== 'learn' && (
               <React.Fragment key={mission.id}>
                 <MissionCard
                   mission={mission}
@@ -3435,7 +3467,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                   />
                 )}
               </>
-            ) : isLittle ? (
+            ) : isLittle ? !talking && (
               <LittleActions
                 placing={!!previewBlock || !!groups.held}
                 hasTarget={!!previewBlock || !!groups.held || !!selectedBlockInstance}
@@ -3450,6 +3482,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                 onWalk={canWalk ? play.walk : undefined}
                 onExit={onBack}
                 onMorePieces={() => changeLevel('explorer')}
+                onKeep={groups.keepable.length > 0 && !previewBlock && !groups.held ? () => void handleKeepFigure() : undefined}
                 onFigures={() => {
                   soundManager.playPick();
                   setPreviewBlock(null);
@@ -3458,7 +3491,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
               />
             ) : hasBar && (groups.held || previewBlock) ? (
               <HeldBar
-                name={previewBlock ? pieceName(previewBlock.blockDefinitionId) : groups.figure?.name ?? 'tu copia'}
+                name={previewBlock ? pieceName(previewBlock.blockDefinitionId) : groups.heldName ?? groups.figure?.name ?? 'tu copia'}
                 fits={previewBlock ? isPreviewValid : groups.held!.fits}
                 onTurn={() => handleRotateAxis('Z', 90)}
                 onPlace={previewBlock ? handleConfirmPlacement : () => groups.place()}
@@ -3473,6 +3506,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                 onTurn={() => handleRotateAxis('Z', 90)}
                 onCopy={handleDuplicateSelected}
                 onDelete={handleDeleteSelected}
+                onKeep={groups.keepable.length > 0 ? () => void handleKeepFigure() : undefined}
                 onJoin={groups.isGroup && !isOneFigure ? groups.join : undefined}
                 ride={ride?.blockIds.includes(selectedBlockId!) ? { flies: ride.kind === 'fly', icon: getRideIcon(ride), onStart: () => play.board(ride) } : undefined}
                 onColors={groups.scope !== 'whole' ? () => { soundManager.playPick(); setMobileControlsOpen(true); } : undefined}
@@ -4142,6 +4176,9 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
         )}
       </AnimatePresence>
 
+      {keptFigure && (
+        <Party picture={<img src={keptFigure.photo} alt="" width={320} height={240} className="w-56 h-auto" />} onEnd={() => setKeptFigure(null)}>¡{keptFigure.name} está en el estante!</Party>
+      )}
       {showFigures && <FigureWindow onPick={handlePickFigure} onClose={() => setShowFigures(false)} />}
 
       {/* Floating Build Surface Adjustments Notification */}

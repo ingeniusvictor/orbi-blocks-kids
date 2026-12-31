@@ -71,12 +71,44 @@ html, body, #root {
 .orbi-sun-rays { animation: orbi-sun-rays 14s linear infinite; }
 .orbi-lamp-glow { transform-box: fill-box; transform-origin: center; animation: orbi-lamp-glow 2.4s ease-in-out infinite; }
 .orbi-speaking { animation: orbi-speaking 0.9s ease-in-out infinite; }
+.orbi-turn, .orbi-coin, .orbi-hop, .orbi-shrink, .orbi-sway { transform-box: fill-box; transform-origin: center; }
+.orbi-turn { animation: orbi-sun-rays 3.2s linear infinite; }
+.orbi-coin { animation: orbi-coin 1.6s ease-in-out infinite; }
+.orbi-hop { animation: orbi-hop 1.1s ease-in-out infinite; }
+.orbi-shrink { transform-origin: bottom; animation: orbi-shrink 4s ease-in-out infinite; }
+.orbi-sway { transform-origin: bottom; animation: orbi-sway 3s ease-in-out infinite; }
+.orbi-bob { animation: orbi-bob 2.4s ease-in-out infinite; }
+.orbi-bob:nth-child(even) { animation-delay: -1.1s; }
+.orbi-ride { animation: orbi-ride 1.8s ease-in-out infinite; }
+.orbi-pull { animation: orbi-pull 2.2s ease-in-out infinite; }
+.orbi-rise { animation: orbi-rise 2s ease-in-out infinite; }
+.orbi-rise:nth-child(even) { animation-delay: -1s; }
+.orbi-fall { animation: orbi-fall 1.6s ease-in infinite; }
+.orbi-electron { animation: orbi-electron 2.6s linear infinite; }
+.orbi-needle { animation: orbi-needle 3.4s ease-in-out infinite; }
+/* La punta del globo mira a quien habla */
+.orbi-bubble-tail { position: absolute; width: 1rem; height: 1rem; background: #fff; border-style: solid; border-width: 0 4px 4px 0; bottom: -0.65rem; left: calc(50% - 0.5rem); transform: rotate(45deg); }
+[data-side='left'] .orbi-bubble-tail { bottom: auto; top: 1rem; left: auto; right: -0.65rem; transform: rotate(-45deg); }
+[data-side='right'] .orbi-bubble-tail { bottom: auto; top: 1rem; left: -0.65rem; transform: rotate(135deg); }
+.orbi-bubble { animation: orbi-bubble 0.35s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
 @keyframes orbi-talk { from { transform: translateY(24px) scale(0.94); opacity: 0; } }
 @keyframes orbi-energy-flow { to { stroke-dashoffset: -15; } }
 @keyframes orbi-sun-rays { to { transform: rotate(360deg); } }
 @keyframes orbi-lamp-glow { 50% { transform: scale(1.15); opacity: 0.6; } }
 @keyframes orbi-speaking { 50% { transform: scale(1.1); } }
-@media (max-width: 480px) {
+@keyframes orbi-coin { 50% { transform: scaleX(0.08); } }
+@keyframes orbi-hop { 50% { transform: translateY(-16px); } }
+@keyframes orbi-shrink { 60%, 80% { transform: scale(1.12, 0.62); } }
+@keyframes orbi-sway { 50% { transform: rotate(4deg); } }
+@keyframes orbi-bob { 50% { transform: translateY(-6px); } }
+@keyframes orbi-ride { 50% { transform: translateX(7px); } }
+@keyframes orbi-pull { 60%, 80% { transform: translateX(-46px); } }
+@keyframes orbi-rise { from { transform: translateY(6px); opacity: 0.2; } 60% { opacity: 1; } to { transform: translateY(-8px); opacity: 0.2; } }
+@keyframes orbi-fall { from { transform: translateY(-8px); opacity: 0; } 40% { opacity: 1; } to { transform: translateY(14px); opacity: 0; } }
+@keyframes orbi-electron { to { stroke-dashoffset: -100; } }
+@keyframes orbi-needle { 0%, 100% { transform: rotate(9deg); } 50% { transform: rotate(-9deg); } }
+@keyframes orbi-bubble { from { transform: scale(0.6); opacity: 0; } }
+@media (max-width: 480px), (max-height: 640px) {
   .orbi-talk-picture { height: 6rem; }
 }
 /* En un celular acostado la ventana pasa a un lado y el héroe queda a la vista */
@@ -86,7 +118,9 @@ html, body, #root {
   .orbi-talk-picture { height: 5.5rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .orbi-talk, .orbi-energy-flow, .orbi-sun-rays, .orbi-lamp-glow, .orbi-speaking { animation: none; }
+  .orbi-talk, .orbi-energy-flow, .orbi-sun-rays, .orbi-lamp-glow, .orbi-speaking,
+  .orbi-turn, .orbi-coin, .orbi-hop, .orbi-shrink, .orbi-sway, .orbi-bob, .orbi-ride, .orbi-pull, .orbi-rise,
+  .orbi-fall, .orbi-electron, .orbi-needle, .orbi-bubble { animation: none; }
 }
 
 /* Al llegar a un mundo solo se ve el mundo; los botones vuelven al terminar o con un toque */

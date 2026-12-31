@@ -69,3 +69,14 @@
 | 65 | De noche alumbra FOTON y no una pieza especial | Enseña qué es cada energía con lo que ya está construido | Las demás energías tengan su efecto |
 | 66 | De noche hay tres luces de verdad, junto a lo que se mira; el resto solo brilla | Iluminar con todas frenaría una tableta | Mundos con otra iluminación |
 | 67 | Las voces de las figuras son tonos cortos hechos por el juego | No hay grabaciones que licenciar y todas suenan parejas | Se graben sonidos |
+| 68 | Un solo juego de movimientos para todos los héroes, escrito como direcciones y no como giros | Se escribe una vez y sirve para cada modelo, aunque se haya esculpido en otra postura | Un héroe necesite uno propio |
+| 69 | En su pedestal el héroe es gigante y volando es chico | Así acompaña sin tapar lo que se construye. Se pone siempre al fondo y a un lado | Pruebas con niños |
+| 70 | El héroe comenta poco: como mucho una frase por minuto, y nunca con la lección abierta | Construir va primero. Un personaje que habla todo el tiempo cansa | Pruebas con niños |
+| 71 | Las voces se graban una vez con un modelo abierto y viajan con el juego. **Reemplaza a la 54** | Suenan igual en todos los aparatos y nada sale a internet. La voz del aparato queda de respaldo | El director grabe voces humanas |
+| 72 | El brazo derecho de KINETRIX es el izquierdo reflejado | Se esculpió metido en el casco y al moverlo se estiraba | Llegue un modelo con los brazos separados |
+| 73 | GAIA sigue siendo una chispa de bloques, que ahora también vuela y enseña | Nadie inventa el diseño de los personajes del director | Llegue su modelo |
+| 74 | Los vecinos viven solo donde hay una casa con puerta, ocho como máximo | Es la recompensa natural de construir una casa. Más gente frenaría una tableta | Pruebas en tabletas reales |
+| 75 | Un pedido no tiene reloj, premio ni castigo; se va solo si nadie lo hace | Es una idea, no una tarea | Nunca |
+| 76 | «Mis figuras» se guarda en una base aparte de las creaciones | Cambiar la base de las creaciones impediría volver a una versión anterior del juego | No aplica |
+| 77 | El juego pone el nombre de lo guardado: «Mi auto», «Mi casa 2» | A los cuatro años nadie escribe | Los niños mayores lo piden |
+| 78 | Traer una copia solo agrega, y revisa cada campo del archivo | Nadie debe perder una creación por tocar un botón, y un archivo de fuera no es de fiar | No aplica |

@@ -1,24 +1,40 @@
 # Héroes de los mundos
 
-Cada mundo tiene un héroe gigante de su energía junto a su lugar especial. Nueve usan ya los modelos GLB del director. **Falta GAIA**, que sigue con una figura de bloques.
+Cada mundo tiene un héroe de su energía. Nueve usan los modelos GLB del director, Block City tiene a ENERGY hecho de bloques y **falta GAIA**, que sigue siendo una chispa.
 
-## Qué hace falta
+## Qué hacen
+
+- **En su pedestal** son gigantes: saludan, piensan, bailan y miran a quien juega.
+- **Vuelan por el mundo**, más chicos, para mirar lo que se construye. Se ponen al fondo y a un lado, por encima de los techos.
+- **Acompañan a ENERGY** cuando pasea, conduce o vuela.
+- **Enseñan** si se los toca: cuatro ventanas, con su energía dibujada alrededor. La cuarta propone la idea de su mundo.
+- Con movimiento reducido se quedan de pie, y enseñan igual.
+
+## Qué hace falta para añadir uno
 
 | Tema | Lo que sirve |
 |---|---|
-| Archivos | Un `.glb` por energía: foton, hydro, aero, termo, magne, aton, kinetrix, h2nova, quantum y gaia. Block City puede llevar a ENERGY |
-| Compresión | GLB normal, con sus texturas dentro. Sin Draco, Meshopt ni KTX2 |
-| Tamaño | Mejor unos pocos MB por archivo: se descarga al entrar al mundo |
-| Medida y posición | Cualquiera. El juego lo apoya en el suelo, lo centra y lo deja con el alto de los demás |
-| Animación | Opcional. Si trae una cuyo nombre contiene «idle», se repite |
+| Archivo | Un `.glb` normal, con sus texturas dentro. Sin Draco, Meshopt ni KTX2 |
+| Tamaño | Mejor menos de 4 MB: se descarga al entrar al mundo |
+| Postura | De pie, con los brazos separados del cuerpo y de la cabeza. Si dos partes se tocan, al moverse se estiran |
+| Huesos y animación | No hacen falta: se los pone el paso siguiente |
 
 **Importante:** el repositorio y la web son públicos. Cualquiera podrá descargar los modelos que se publiquen.
 
-## Cómo se añade uno
+## Cómo se añade
 
-1. Copiar el archivo a `public/heroes/`, por ejemplo `public/heroes/gaia.glb`.
-2. Registrarlo en `src/features/wholeWorld/heroes.ts`: `gaia: { file: 'gaia.glb' }`. Si mira hacia otro lado, `turn` lo gira en radianes. Si su animación tiene otro nombre, va en `clip`.
+1. Poner los huesos con `scripts/heroes/rig.py` (Python con numpy y scipy). En `HEROES` se anota dónde tiene los hombros, codos, manos, caderas, rodillas y pies; el archivo explica cada medida. `python3 rig.py <carpeta con los originales> <carpeta de salida>`.
+2. Copiar el resultado a `public/heroes/`, por ejemplo `public/heroes/gaia.glb`.
+3. Registrarlo en `src/features/wholeWorld/heroes.ts`: `gaia: { file: 'gaia.glb' }`. Con `straight: true` si se esculpió corriendo.
 
-Mientras el modelo carga, su pedestal está vacío. Si falla, sale la figura de bloques.
+Todos los movimientos funcionan sin escribir nada más. Mientras el modelo carga, su pedestal está vacío. Si falla o no tiene huesos, sale la figura de bloques.
 
 El juego rebaja el metal de los modelos y los hace brillar un poco con sus propios colores: los mundos no tienen reflejos y sin eso se verían casi negros.
+
+## Las voces
+
+Todo lo que dicen está en `src/features/heroTalk/lessons.ts`, y lo de los vecinos en `src/features/neighbours/wishes.ts`. Las grabaciones están en `public/voces`, una carpeta por personaje.
+
+- **Cambiar una frase:** editarla y ejecutar `python3 scripts/voces/grabar.py <carpeta del modelo>`. Solo graba lo que cambió. Mientras tanto esa frase la dice la voz del aparato, y una prueba avisa.
+- **Cambiar una voz:** ajustar su línea en `VOICES`, dentro de ese archivo (mezcla, velocidad y tono), y grabar con `--todo`.
+- **Usar una voz humana:** reemplazar los `.mp3` con el mismo nombre. No hay que tocar nada más.

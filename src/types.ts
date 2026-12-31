@@ -231,6 +231,8 @@ export interface BuildProject {
 export interface AdultSettings {
   soundEnabled: boolean;
   musicEnabled: boolean;
+  /** Las voces de los héroes. Sin anotar, encendidas. */
+  heroVoices?: boolean;
   reducedMotion: boolean;
 }
 

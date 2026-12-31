@@ -19,8 +19,8 @@ import { createFlight, findPlots, getArrivalView, getStage, WholeLandscape } fro
 import { createTouchGround, WholeFloor } from '../features/wholeWorld/WholeFloor';
 import { getHeart, isWholeWorld, WORLD_COLUMNS, WORLD_ROWS } from '../features/wholeWorld/wholeWorld';
 import { getWorldFloor, isSmoothCell } from '../features/wholeWorld/worldFloor';
-import { HERO_HEIGHT, HERO_MODELS } from '../features/wholeWorld/heroes';
-import { disposeModel, lightUp, standUp, WorldHero } from '../features/wholeWorld/WorldHero';
+import { HERO_MODELS } from '../features/wholeWorld/heroes';
+import { disposeModel, lightUp, WorldHero } from '../features/wholeWorld/WorldHero';
 import { BlockInstance } from '../types';
 
 const WORLDS = PORTAL_WORLDS.map(world => world.worldId);
@@ -275,15 +275,6 @@ describe('Mirar un mundo tan grande', () => {
 });
 
 describe('Héroes', () => {
-  it('cualquier modelo queda de pie, centrado y con el mismo alto', () => {
-    const model = new THREE.Mesh(new THREE.BoxGeometry(1, 3, 1).translate(5, 40, -2));
-    const box = new THREE.Box3().setFromObject(standUp(model, HERO_HEIGHT));
-    expect(box.min.y).toBeCloseTo(0);
-    expect(box.max.y).toBeCloseTo(HERO_HEIGHT);
-    expect(box.getCenter(new THREE.Vector3()).x).toBeCloseTo(0);
-    expect(box.getCenter(new THREE.Vector3()).z).toBeCloseTo(0);
-  });
-
   it('cada modelo anotado existe, es un GLB sin compresión especial y es de un mundo', () => {
     for (const [id, model] of Object.entries(HERO_MODELS)) {
       expect(PORTAL_WORLDS.some(world => world.id === id)).toBe(true);
@@ -312,7 +303,7 @@ describe('Héroes', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const hero = new WorldHero(PORTAL_WORLDS[0], { file: 'no-existe.glb' });
     await vi.waitFor(() => expect(warn).toHaveBeenCalled());
-    expect(hero.root.children.every(child => child.visible)).toBe(true);
+    expect(hero.living.isVisible).toBe(true);
     hero.dispose();
     warn.mockRestore();
   });

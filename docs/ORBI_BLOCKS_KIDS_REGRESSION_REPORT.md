@@ -251,3 +251,20 @@ Encontrado por el director al jugar en la web publicada: la copa quedaba corrida
 **Pruebas:** 832, todas pasan. 12 nuevas: en cada mundo el vuelo empieza viéndolo entero, no atraviesa edificios ni héroes y termina donde debe. Ninguna anterior modificada.
 
 **Sin verificar:** una tableta real.
+
+## Héroes vivos y vecinos
+
+**HECHO VERIFICADO** en Chrome, con cero errores de consola, en pantallas de 390x780 a 1280x720:
+
+- Los héroes despegan, vuelan, miran, acompañan al pasear y al volar, y vuelven a enseñar al tocarlos. En una prueba de 90 segundos simulados estuvo a la vista el 97 % del tiempo que pasó en el aire.
+- Se vieron ocho de las once lecciones con su héroe hablando, y los 33 dibujos. En la compilación de producción sonaron las grabaciones, sin ninguna conexión externa.
+- Una casa trae un vecino; pidió un árbol, se puso desde el estante y dio las gracias.
+- En una ciudad de 3.429 piezas, el héroe y los vecinos usan menos de 0,1 ms por cuadro, sin contar el dibujo.
+- Un camión hecho a mano se guardó en «Mis figuras», siguió ahí al recargar y se pudo volver a poner.
+
+**Voces:** un programa que transcribe audio entendió las frases con menos de 7 % de error en cada personaje revisado.
+
+**Encontrado y corregido durante la prueba:** en un teléfono el héroe quedaba fuera de la pantalla al hablar.
+
+**Sin verificar:** cómo suenan las voces al oído, la fluidez en una tableta real y si un niño de 4 años sigue las lecciones.
+

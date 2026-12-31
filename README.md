@@ -17,9 +17,13 @@ Un constructor 3D de maxi bloques para jugar en familia, inspirado en las creaci
 - **¡A volar!:** aviones, helicópteros y cohetes despegan sin poder chocar, y el cohete llega al espacio. ENERGY se sube y se baja de todos.
 - **Una ciudad con vida:** las figuras responden al tocarlas y hay día y noche.
 - **27 figuras listas:** casas, vehículos, un castillo o un dinosaurio, para poner donde se quiera, mover enteras o desarmar.
+- **Mis figuras:** lo que el niño inventa se guarda en el estante y se usa en cualquier mundo.
+- **Héroes vivos:** el de cada energía vuela por su mundo, acompaña a ENERGY y enseña con dibujos y su propia voz.
+- **Vecinos:** se mudan a las casas con puerta, pasean y a veces piden algo con un dibujo.
+- **Copia de seguridad:** un adulto guarda todo en un archivo y lo lleva a otro dispositivo.
 - Guías para números y letras, galería con miniaturas y zona de adultos.
 
-**Todavía no incluye** mecanismos, otros personajes ni sonido grabado. Ver la [hoja de ruta](docs/ORBI_BLOCKS_KIDS_PREMIUM_ROADMAP.md).
+**Todavía no incluye** mecanismos ni música grabada. Ver la [hoja de ruta](docs/ORBI_BLOCKS_KIDS_PREMIUM_ROADMAP.md).
 
 ## Empezar
 
@@ -60,13 +64,13 @@ React 19, TypeScript, Three.js, Vite, Tailwind CSS, IndexedDB y Web Audio.
 | [Seguridad infantil](docs/ORBI_BLOCKS_KIDS_CHILD_SAFETY.md) | Requisitos y riesgos |
 | [Hoja de ruta](docs/ORBI_BLOCKS_KIDS_PREMIUM_ROADMAP.md) | Próximos módulos |
 | [Benchmark](docs/ORBI_BLOCKS_KIDS_QUALITY_BENCHMARK.md) | 21 categorías de calidad |
-| [Héroes](docs/HEROES.md) | Cómo añadir los modelos de los personajes |
+| [Héroes](docs/HEROES.md) | Qué hacen, cómo añadir un modelo y cómo grabar sus voces |
 | [Regresión](docs/ORBI_BLOCKS_KIDS_REGRESSION_REPORT.md) | Antes y después |
 | [Decisiones](docs/DECISIONES.md) · [Cambios](CHANGELOG.md) | Registro del proyecto |
 
 ## Privacidad
 
-Sin servidor propio, cuentas, publicidad ni telemetría. Ninguna conexión externa: las fuentes de texto (licencia OFL, en `public/licencias/`) vienen con el juego.
+Sin servidor propio, cuentas, publicidad ni telemetría. Ninguna conexión externa: las fuentes de texto (licencia OFL) y las voces grabadas vienen con el juego. Las licencias están en `public/licencias/`.
 
 ## 🎨 Créditos y Declaraciones de Propiedad
 

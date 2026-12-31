@@ -8,8 +8,7 @@
 
 import React, { useRef } from 'react';
 import {
-  Atom, Castle, Check, Droplet, Flame, Heart, House, Infinity as InfinityIcon, LayoutGrid, Magnet, Play,
-  RotateCw, Sparkles, Sun, Trash2, Undo2, Wind, Zap
+  Atom, Castle, Check, Droplet, Flame, Heart, House, Infinity as InfinityIcon, LayoutGrid, Magnet, Play, RotateCw, Sparkles, Star, Sun, Trash2, Undo2, Wind, Zap
 } from 'lucide-react';
 import EnergyFace from '../explorer/EnergyFace';
 import { ENERGY_COLORS } from '../../data/energyColorCatalog';
@@ -127,6 +126,8 @@ interface LittleActionsProps {
   onExit: () => void;
   onMorePieces: () => void;
   onFigures?: () => void;
+  /** Lleva lo tocado a «Mis figuras». Falta si no hay nada que guardar. */
+  onKeep?: () => void;
 }
 
 export function LittleActions(props: LittleActionsProps) {
@@ -153,6 +154,13 @@ export function LittleActions(props: LittleActionsProps) {
         <LayoutGrid size={24} aria-hidden />
         <span className="hidden sm:inline">Más piezas</span>
       </button>
+
+      {props.onKeep && (
+        <button type="button" aria-label="Guardar en mis figuras" onClick={props.onKeep} className="absolute bottom-28 left-1/2 -translate-x-1/2 z-20 h-14 px-4 rounded-full bg-yellow-300 border-4 border-white shadow-xl text-amber-950 font-display font-black text-base flex items-center gap-2 active:scale-95 transition-transform cursor-pointer">
+          <Star size={26} fill="currentColor" aria-hidden />
+          <span>Guardar</span>
+        </button>
+      )}
 
       {/* Los botones no cambian de sitio: así se aprenden con la mano, sin leer */}
       <div className="absolute bottom-3 inset-x-0 z-20 flex items-end justify-center gap-2.5 max-[400px]:gap-1 pointer-events-none [&>button]:pointer-events-auto [&>button]:shrink-0 max-[355px]:[&>button]:!size-14">

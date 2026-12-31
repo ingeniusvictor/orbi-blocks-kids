@@ -12,6 +12,8 @@ import { readStorage, writeStorage } from '../../shared/persistence/safeStorage'
 import { areDevToolsEnabled } from '../../shared/devTools';
 import { LITTLE_BUILDER_ENABLED, readBuilderLevel, writeBuilderLevel } from '../littleBuilder/builderLevel';
 import { BLOCKS } from '../../data/blockCatalog';
+import { forgetAllFigures } from '../figures/ownFigures';
+import { BackupPanel } from './BackupPanel';
 
 interface AdultsViewProps {
   onBack: () => void;
@@ -20,6 +22,7 @@ interface AdultsViewProps {
 export default function AdultsView({ onBack }: AdultsViewProps) {
   const [soundEnabled, setSoundEnabled] = useState(soundManager.getSoundEnabled());
   const [musicEnabled, setMusicEnabled] = useState(soundManager.getMusicEnabled());
+  const [heroVoices, setHeroVoices] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [devTools, setDevTools] = useState(areDevToolsEnabled);
   const [littleBuilder, setLittleBuilder] = useState(() => readBuilderLevel() === 'little');
@@ -34,6 +37,7 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
       try {
         const settings = JSON.parse(settingsStr);
         setReducedMotion(!!settings.reducedMotion);
+        setHeroVoices(settings.heroVoices !== false);
       } catch (e) {
         // ignore
       }
@@ -57,6 +61,13 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
     saveSettings(soundEnabled, nextVal, reducedMotion);
   };
 
+  const handleToggleVoices = () => {
+    const nextVal = !heroVoices;
+    setHeroVoices(nextVal);
+    soundManager.setVoicesEnabled(nextVal);
+    saveSettings(soundEnabled, musicEnabled, reducedMotion, nextVal);
+  };
+
   const handleToggleReducedMotion = () => {
     const nextVal = !reducedMotion;
     setReducedMotion(nextVal);
@@ -76,14 +87,14 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
     if (writeStorage('orbi_dev_tools', nextVal ? '1' : '0')) setDevTools(nextVal);
   };
 
-  const saveSettings = (s: boolean, m: boolean, rm: boolean) => {
-    const settings = { soundEnabled: s, musicEnabled: m, reducedMotion: rm };
+  const saveSettings = (s: boolean, m: boolean, rm: boolean, voices = heroVoices) => {
+    const settings = { soundEnabled: s, musicEnabled: m, reducedMotion: rm, heroVoices: voices };
     writeStorage('orbi_blocks_adult_settings', JSON.stringify(settings));
   };
 
   const handleResetData = async () => {
     soundManager.playDelete();
-    const cleared = await clearAllProjects();
+    const cleared = await clearAllProjects() && await forgetAllFigures();
     setShowClearConfirm(false);
     setClearFailed(!cleared);
     setShowClearedToast(true);
@@ -134,6 +145,24 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
                   onClick={handleToggleSound}
                   className={`w-14 h-8 rounded-full transition-colors flex items-center p-1 cursor-pointer ${
                     soundEnabled ? 'bg-emerald-500 justify-end' : 'bg-gray-300 justify-start'
+                  }`}
+                >
+                  <span className="w-6 h-6 bg-white rounded-full shadow-md" />
+                </button>
+              </div>
+
+              {/* Hero voices */}
+              <div className="flex items-center justify-between p-3.5 bg-violet-50 rounded-2xl border border-violet-100">
+                <div>
+                  <h3 className="font-display font-bold text-base text-violet-950">Voces de los Héroes</h3>
+                  <p className="text-xs text-violet-800">Cuentan su energía y comentan lo que se construye. Están grabadas: nada sale a internet.</p>
+                </div>
+                <button
+                  onClick={handleToggleVoices}
+                  aria-label="Voces de los héroes"
+                  aria-pressed={heroVoices}
+                  className={`w-14 h-8 shrink-0 rounded-full transition-colors flex items-center p-1 cursor-pointer ${
+                    heroVoices ? 'bg-emerald-500 justify-end' : 'bg-gray-300 justify-start'
                   }`}
                 >
                   <span className="w-6 h-6 bg-white rounded-full shadow-md" />
@@ -267,6 +296,8 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
             </div>
           </div>}
 
+          <BackupPanel />
+
           {/* Reset Storage */}
           <div>
             <h2 className="font-display font-bold text-xl text-amber-900 border-b-2 border-amber-100 pb-2 mb-4 flex items-center gap-2">
@@ -277,7 +308,7 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
             {showClearConfirm ? (
               <div className="bg-red-50 p-4 rounded-2xl border border-red-200">
                 <p className="font-bold text-red-950 text-sm mb-3">
-                  ⚠️ ¿Seguro que deseas borrar todas las creaciones del dispositivo? Esta acción no se puede deshacer.
+                  ⚠️ ¿Seguro que deseas borrar todas las creaciones y figuras propias del dispositivo? Esta acción no se puede deshacer.
                 </p>
                 <div className="flex gap-2.5">
                   <OrbiKidsButton color="coral_rojo" size="sm" onClick={handleResetData}>

@@ -33,6 +33,7 @@ export default function App() {
         const settings = JSON.parse(settingsStr);
         soundManager.setSoundEnabled(settings.soundEnabled !== false);
         soundManager.setMusicEnabled(settings.musicEnabled === true);
+        soundManager.setVoicesEnabled(settings.heroVoices !== false);
       } catch (e) {
         // use default settings
         soundManager.setSoundEnabled(true);

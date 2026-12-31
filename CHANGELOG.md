@@ -1,6 +1,23 @@
 # Cambios
 
-Todo lo de abajo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 31-12-2026. `main` no lo incluye.
+«Héroes vivos y vecinos» está en prueba, en la rama `feature/heroes-y-vecinos`. Todo lo demás está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 31-12-2026. `main` no incluye nada de esto.
+
+## Héroes vivos y vecinos, 31-12-2026 (en prueba)
+
+### Añadido
+- **Los héroes vuelan.** Despegan de su pedestal con fuego en manos y pies, recorren el mundo y miran lo que se construye: señalan, piensan, aplauden. Al pasear, conducir o volar acompañan a ENERGY. Si se los toca, vuelven a su pedestal y enseñan.
+- **Los once enseñan su energía**, en cuatro ventanas cortas con dibujos que se mueven. Tres se tocan: el imán se da vuelta, la moneda gira y la luz se apaga. Alrededor del héroe se ve su energía: rayos, agua, imanes, electrones, moléculas.
+- **Cada héroe tiene su propia voz**, grabada y distinta. Mientras vuelan comentan poco: saludan, felicitan una figura nueva, cuentan algo de su energía o proponen la idea del mundo. Un adulto puede apagar solo las voces.
+- **Vecinos.** Quien construye una casa con puerta ve llegar a alguien a vivir ahí. Pasean, conversan, saludan y se hacen a un lado si viene un auto. Cada tanto uno pide algo con un dibujo. Vale la figura lista o la hecha a mano, y si nadie lo hace no pasa nada.
+- **Mis figuras.** «Guardar» lleva lo inventado al estante, con su foto y un nombre, para usarlo en cualquier mundo.
+- **Copia de seguridad** en la zona de adultos: todas las creaciones y figuras propias en un archivo. Traerla de vuelta solo agrega; nunca borra ni reemplaza.
+
+### Cambiado
+- Los nueve modelos del director tienen ahora huesos. Su aspecto es el mismo, salvo el brazo derecho de KINETRIX: estaba esculpido dentro del casco y se reemplazó por el izquierdo, reflejado.
+- La lección de FOTON tiene una ventana más: la luz es lo más rápido que existe.
+
+### Corregido
+- En un teléfono, al hablar con el héroe quedaba casi todo fuera de la pantalla.
 
 ## La ciudad cobra vida, 31-12-2026
 

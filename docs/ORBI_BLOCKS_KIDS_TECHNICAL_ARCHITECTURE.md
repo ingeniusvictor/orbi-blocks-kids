@@ -50,9 +50,22 @@ shared/audio/SoundManager         Sonido sintetizado
 - `wholeWorld.ts` dice qué mundos son enteros y dónde está su centro, que conserva la medida de la mesa antigua. `resolveBuildSurface` devuelve 96x80 para ellos.
 - `moveToGround.ts` corre una creación de una medida a otra en casillas enteras. Devuelve `null` si no cabe; nunca recorta.
 - `worldFloor.ts` pinta el suelo casilla por casilla. `WholeFloor.ts` lo dibuja con una sola textura y añade botones con volumen solo cerca de la cámara. Una superficie que no se ve recibe los toques.
-- `WholeLandscape.ts` pone el cielo, los cerros, el paisaje y el héroe. Oculta lo que ocupa una pieza o tapa la vista.
+- `WholeLandscape.ts` pone el cielo, los cerros, el paisaje y el pedestal del héroe. Oculta lo que ocupa una pieza o tapa la vista.
 - `heroes.ts` registra los modelos y `WorldHero.ts` los carga al entrar. La política de seguridad permite `connect-src blob:` porque las texturas de un GLB se leen desde la memoria de la página.
 - Con el interruptor apagado los mundos vuelven a ser mesas, pero lo ya guardado a 96x80 se vería corrido.
+
+### Héroes vivos (`features/heroes`, `features/heroTalk`)
+
+- `heroPose.ts` tiene los movimientos. Una pose dice hacia dónde apunta cada hueso; `heroBody.ts` la aplica a un modelo con huesos, a ENERGY de bloques o a una chispa.
+- `livingHero.ts` decide qué hace: en casa, despegando, en el aire o aterrizando. `heroPlaces.ts` elige dónde ponerse a mirar y guarda un mapa de alturas para no atravesar techos.
+- `heroNews.ts` compara las piezas con las que el héroe ya conocía. El lienzo le avisa; el héroe nunca toca la creación.
+- `lessons.ts` tiene todos los textos y `heroVoice.ts` los dice. Una grabación solo se usa si su texto en `public/voces/frases.json` es idéntico al que se lee.
+- `useWorldTalk.ts` cuida que nunca hablen dos a la vez, sea un héroe o un vecino.
+
+### Vecinos (`features/neighbours`)
+
+- `neighbourhood.ts` es solo cálculo: qué casas hay, por dónde se camina y qué hace cada uno. `NeighbourCrowd.ts` los dibuja y `NeighbourTown.ts` maneja los pedidos.
+- `wishes.ts` cuenta lo pedido antes y después: se cumple con la figura lista o con una hecha a mano. No se guarda nada de los vecinos.
 
 ### Multiverso y misiones
 
@@ -76,6 +89,8 @@ shared/audio/SoundManager         Sonido sintetizado
 - `groupPlacement.ts` mueve, gira y apoya un grupo sin deformarlo. `riders.ts` decide qué viaja con él por estar encima.
 - `useGroups.ts` guarda la figura que está en la mano y lo elegido. El lienzo solo avisa dónde se tocó.
 - Las fotos están en `public/figuras` y su nombre lleva una huella de las piezas. Si una figura cambia, la prueba avisa que falta su foto; `figurePhoto.ts` explica cómo rehacerla.
+- `ownFigures.ts` guarda «Mis figuras» en su propia base, `OrbiBlocksKidsFigures`. La de las creaciones no cambia de versión.
+- `shared/persistence/backup.ts` escribe y lee la copia de seguridad. Lo que viene de un archivo se copia campo por campo: una creación con algo desconocido no entra.
 - `builder/engine/pieceBodies.ts` tiene los cuerpos de rampas, arcos, alas y fuselajes, que llenan su casilla exacta.
 
 ## Contratos que no deben romperse

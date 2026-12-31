@@ -12,7 +12,7 @@
 |---|---|---|
 | Imagina | 11 mundos completos y 86 piezas | Bandeja corta de piezas sugeridas |
 | Construye | Constructor 3D con encaje y giro de 45° | Tocar, arrastrar y soltar con una mano |
-| Dale vida | ¡A rodar! y ¡A volar!; las figuras responden al tocarlas; día y noche | Vecinos, mecanismos y más energías |
+| Dale vida | ¡A rodar! y ¡A volar!; las figuras responden al tocarlas; día y noche; vecinos en las casas | Mecanismos y más energías |
 | Juega y explora | Pasear y conducir por mundos completos, con cámara de seguimiento | Mundos con más cosas que hacer |
 | Mejora | Guardado y galería | Volver de jugar a construir en un toque |
 
@@ -42,10 +42,11 @@ Todas se logran con las ocho piezas del Pequeño constructor y de más de una ma
 
 - **Todo el suelo es para construir**, también las calles, los ríos y la lava. El paisaje se aparta donde se pone una pieza.
 - **Block City es el punto de partida.** No se ofrece ninguna mesa; las antiguas solo abren lo que se guardó en ellas.
-- **Un héroe gigante** de la energía recibe a quien llega. Nueve son los modelos del director; [falta GAIA](HEROES.md).
-- **FOTON explica su energía** al tocarlo, en tres ventanas con dibujo y voz. Es un piloto. **PROPUESTA:** que lo hagan los diez, con voces grabadas.
+- **Un héroe** de la energía recibe a quien llega, vuela por su mundo y mira lo que se construye. Nueve son los modelos del director; [falta GAIA](HEROES.md).
+- **Cada héroe enseña su energía** al tocarlo, en cuatro ventanas con dibujos y su propia voz.
+- **Los vecinos** llegan cuando hay una casa con puerta. Pasean y a veces piden algo con un dibujo, sin reloj ni premio.
 
-**Límites actuales:** el paisaje y los héroes no son sólidos, así que ENERGY y los autos los atraviesan. **PROPUESTA:** que cada héroe salude y proponga la idea de su mundo.
+**Límites actuales:** el paisaje y los héroes no son sólidos, así que ENERGY y los autos los atraviesan.
 
 ## Complejidad adaptable
 

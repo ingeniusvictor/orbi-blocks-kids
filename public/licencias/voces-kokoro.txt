@@ -1,0 +1,6 @@
+Las voces de los héroes y los vecinos se grabaron con Kokoro-82M, un modelo de voz abierto con
+licencia Apache 2.0, por medio de kokoro-onnx (licencia MIT):
+https://github.com/thewh1teagle/kokoro-onnx
+
+El modelo no viene con el juego: solo las grabaciones, en la carpeta «voces». No son la voz de
+ninguna persona. Se hacen con scripts/voces/grabar.py.

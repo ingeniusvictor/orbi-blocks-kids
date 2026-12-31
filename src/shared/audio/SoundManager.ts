@@ -61,6 +61,7 @@ class SoundManager {
   private voiceEnds: number[] = [];
   private lastVariation = -1;
   private soundEnabled = true;
+  private voicesEnabled = true;
   private musicEnabled = false; // default music off, toggleable in adults panel
   private ambientInterval: number | null = null;
   private motor: { osc: OscillatorNode; filter: BiquadFilterNode; gain: GainNode } | null = null;
@@ -106,6 +107,23 @@ class SoundManager {
   setSoundEnabled(enabled: boolean) {
     this.soundEnabled = enabled;
     if (!enabled) this.stopMotor();
+  }
+
+  /** Las voces de los héroes. Con el sonido apagado tampoco se oyen. */
+  setVoicesEnabled(enabled: boolean) {
+    this.voicesEnabled = enabled;
+  }
+
+  getVoicesEnabled(): boolean {
+    return this.soundEnabled && this.voicesEnabled;
+  }
+
+  /** Por dónde sale una voz grabada. `null` si el aparato no puede reproducirla. */
+  openVoice(): { ctx: AudioContext; output: AudioNode } | null {
+    this.init();
+    if (!this.ctx) return null;
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    return { ctx: this.ctx, output: this.output(this.ctx) };
   }
 
   setMusicEnabled(enabled: boolean) {

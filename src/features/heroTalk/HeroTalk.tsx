@@ -12,37 +12,41 @@ import { BuildThumbnail } from '../../components/BuildThumbnail';
 import { soundManager } from '../../shared/audio/SoundManager';
 import { WORLD_ICONS } from '../multiverse/worldIcons';
 import { PortalWorld } from '../multiverse/worlds';
-import { stopTalking, talk, useHeroVoice } from './heroVoice';
+import { prepareVoices, say, stopTalking, useCanSpeak } from './heroVoice';
 import { LessonPicture } from './LessonPicture';
-import { Lesson } from './lessons';
+import { getPageSpeech, Lesson } from './lessons';
 
 interface HeroTalkProps {
   world: Pick<PortalWorld, 'id' | 'hex' | 'textColor'>;
   lesson: Lesson;
   onClose: () => void;
+  /** Qué ventana se ve: el héroe acompaña con sus gestos. */
+  onPage?: (page: number) => void;
 }
 
 const ROUND = 'shrink-0 size-16 rounded-full border-4 border-white shadow-xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer';
 
-export function HeroTalk({ world, lesson, onClose }: HeroTalkProps) {
+export function HeroTalk({ world, lesson, onClose, onPage }: HeroTalkProps) {
   const [index, setIndex] = useState(0);
   const [showMore, setShowMore] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const nextRef = useRef<HTMLButtonElement>(null);
-  const deviceVoice = useHeroVoice();
-  const voice = soundManager.getSoundEnabled() ? deviceVoice : null;
+  const canSpeak = useCanSpeak(world.id);
   const page = lesson.pages[index];
   const isLast = index === lesson.pages.length - 1;
   const Icon = WORLD_ICONS[world.id];
 
-  const say = useCallback(() => {
-    if (voice) talk(`${page.title}${/[!?]$/.test(page.title) ? '' : '.'} ${page.text}`, voice, setSpeaking);
-  }, [voice, page]);
+  const tell = useCallback(() => {
+    void say(world.id, { key: `p${index + 1}`, text: getPageSpeech(page) }, setSpeaking);
+  }, [world.id, index, page]);
+
+  useEffect(() => prepareVoices(world.id, lesson.pages.map((each, i) => ({ key: `p${i + 1}`, text: getPageSpeech(each) }))), [world.id, lesson]);
+  useEffect(() => onPage?.(index), [index, onPage]);
 
   useEffect(() => {
-    say();
+    if (canSpeak) tell();
     return () => { stopTalking(); setSpeaking(false); };
-  }, [say]);
+  }, [tell, canSpeak]);
 
   useEffect(() => nextRef.current?.focus({ preventScroll: true }), [index]);
 
@@ -101,8 +105,8 @@ export function HeroTalk({ world, lesson, onClose }: HeroTalkProps) {
             ? <button type="button" aria-label="Volver" onClick={() => goTo(index - 1)} className={`${ROUND} bg-slate-200 text-indigo-900`}><ArrowLeft size={30} strokeWidth={4} aria-hidden /></button>
             : <button type="button" aria-label="Saber más, con un adulto" aria-pressed={showMore} onClick={() => { soundManager.playPick(); stopTalking(); setShowMore(!showMore); }} className={`${ROUND} bg-slate-200 text-indigo-900`}><BookOpen size={26} strokeWidth={3} aria-hidden /></button>}
           <div className="flex flex-col items-center gap-1.5">
-            {voice && (
-              <button type="button" aria-label="Escuchar otra vez" onClick={() => { setShowMore(false); say(); }} className={`h-12 px-5 rounded-full border-4 border-white shadow-lg bg-violet-600 text-white flex items-center active:scale-90 transition-transform cursor-pointer ${speaking ? 'orbi-speaking' : ''}`}>
+            {canSpeak && (
+              <button type="button" aria-label="Escuchar otra vez" onClick={() => { setShowMore(false); tell(); }} className={`h-12 px-5 rounded-full border-4 border-white shadow-lg bg-violet-600 text-white flex items-center active:scale-90 transition-transform cursor-pointer ${speaking ? 'orbi-speaking' : ''}`}>
                 <Volume2 size={26} strokeWidth={3} aria-hidden />
               </button>
             )}

@@ -13,9 +13,10 @@ import { getBlockDefinitionById } from '../../data/blockCatalog';
 import { getColorById } from '../../data/colorCatalog';
 import { createPhysicalVisualMesh } from '../builder/components/BuilderCanvas3D';
 import { getBlock3DDimensions, getRotated3DDimensions } from '../builder/engine/builderEngine3D';
+import { getRenderCenterHeight } from '../builder/engine/pieceTransform';
 import { Figure } from './figures';
 
-export function takePhoto(figure: Figure, width = 320, height = 240): string {
+export function takePhoto(figure: Pick<Figure, 'pieces'>, width = 320, height = 240): string {
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 2.1));
   const sun = new THREE.DirectionalLight(0xffffff, 2.2);
@@ -28,9 +29,11 @@ export function takePhoto(figure: Figure, width = 320, height = 240): string {
     const color = getColorById(piece.colorId);
     const material = new THREE.MeshStandardMaterial({ color: color.hex, roughness: 0.4 });
     const mesh = createPhysicalVisualMesh(def, dims, material, parseInt(color.hex.slice(1), 16), false, 0, color, undefined, [], false, undefined, piece.mirrored);
-    const { rw, rd } = getRotated3DDimensions(dims.w, dims.d, dims.h, piece.rotation);
-    mesh.position.set(piece.x + rw / 2, (piece.z || 0) + dims.h / 2, piece.y + rd / 2);
-    mesh.rotation.y = -THREE.MathUtils.degToRad(piece.rotation);
+    // El mismo lugar y los mismos giros que en el mundo
+    const [turnX, turnY] = [piece.rotationX || 0, piece.rotationY || 0];
+    const { rw, rd, rh } = getRotated3DDimensions(dims.w, dims.d, dims.h, piece.rotation, turnX, turnY);
+    mesh.position.set(piece.x + rw / 2, getRenderCenterHeight(dims, piece.z || 0, rh, piece.rotation, turnX, turnY), piece.y + rd / 2);
+    mesh.rotation.set(THREE.MathUtils.degToRad(turnX), -THREE.MathUtils.degToRad(piece.rotation), THREE.MathUtils.degToRad(turnY));
     scene.add(mesh);
   });
 

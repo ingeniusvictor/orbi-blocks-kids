@@ -76,6 +76,10 @@ import { getHeart, isWholeWorld } from '../../wholeWorld/wholeWorld';
 import { createTouchGround, WholeFloor } from '../../wholeWorld/WholeFloor';
 import { ARRIVAL_MS, CameraView, createFlight, FLIGHT_MS, getArrivalView, getTalkView, WholeLandscape } from '../../wholeWorld/WholeLandscape';
 import { getWorldFloor } from '../../wholeWorld/worldFloor';
+import { getHeroNews } from '../../heroes/heroNews';
+import { HeroCompany, HeroMoment } from '../../heroes/livingHero';
+import { NeighbourSaying, NeighbourTown } from '../../neighbours/NeighbourTown';
+import { getVoiceLevel } from '../../heroTalk/heroVoice';
 import { HeldFigure } from '../../figures/HeldFigure';
 import { getBox } from '../../figures/groupPlacement';
 
@@ -3063,6 +3067,35 @@ function getDecorationObstacles(scene: THREE.Scene, columns: number, rows: numbe
   });
 }
 
+/** Dónde va quien está jugando, para que el héroe lo acompañe. */
+function getCompany(rig: VehicleRig | FlightRig | WalkRig, columns: number, rows: number): HeroCompany {
+  const { state } = rig;
+  const high = rig instanceof FlightRig ? rig.state.alt : rig instanceof WalkRig ? rig.state.h : 0;
+  return {
+    kind: rig instanceof FlightRig ? 'fly' : rig instanceof WalkRig ? 'walk' : 'drive',
+    at: new THREE.Vector3(state.x - columns / 2, high, state.y - rows / 2)
+  };
+}
+
+/** El globo va sobre la cabeza de quien habla y nunca se sale de la pantalla. */
+function placeBubble(bubble: HTMLElement, box: HTMLElement, head: THREE.Vector3 | null, camera: THREE.Camera): void {
+  const { x, y, z } = head?.clone().project(camera) ?? { x: 0, y: 0, z: 2 };
+  const [width, height] = [box.clientWidth, box.clientHeight];
+  const [wide, high] = [bubble.offsetWidth, bubble.offsetHeight];
+  const shown = z < 1 && Math.abs(x) < 1.25 && Math.abs(y) < 1.4;
+  bubble.style.visibility = shown ? 'visible' : 'hidden';
+  if (!shown) return;
+  const [atX, atY] = [(x + 1) / 2 * width, (1 - y) / 2 * height];
+  // Arriba están los botones: si no cabe sobre la cabeza va a un lado, hacia el centro
+  const least = box.dataset.bar ? 96 : 60;
+  const above = atY - high - 10 >= least;
+  const side = above ? 'top' : atX > width / 2 ? 'left' : 'right';
+  bubble.dataset.side = side;
+  const left = THREE.MathUtils.clamp(above ? atX - wide / 2 : side === 'left' ? atX - wide - 46 : atX + 46, 8, Math.max(8, width - wide - 8));
+  const top = THREE.MathUtils.clamp(above ? atY - high - 10 : atY + 8, least, Math.max(least, height - high - 8));
+  bubble.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
+}
+
 interface BuilderCanvas3DProps {
   blocks: BlockInstance[];
   selectedBlockId: string | null;
@@ -3135,8 +3168,18 @@ interface BuilderCanvas3DProps {
   onTouchHero?: () => void;
   /** Avisa mientras se llega al mundo, para despejar la pantalla. */
   onArriving?: (arriving: boolean) => void;
-  /** El héroe está hablando: la cámara lo mira y después vuelve a donde estaba. */
+  /** El héroe está enseñando: la cámara lo mira y después vuelve a donde estaba. */
   talking?: boolean;
+  /** Qué ventana de su lección se ve. */
+  lessonPage?: number;
+  /** El héroe, volando por ahí, tiene algo que decir. */
+  onHeroMoment?: (moment: HeroMoment) => void;
+  /** Un vecino saluda, pide algo o da las gracias. `null`: ya no pide. */
+  onNeighbourSays?: (saying: NeighbourSaying | null) => void;
+  /** Hay algo en la mano o alguien habla: los vecinos no piden nada por ahora. */
+  hush?: boolean;
+  /** El globo de quien habla: va sobre su cabeza. */
+  bubble?: { who: 'hero' | 'neighbour'; content: React.ReactNode };
 }
 
 export default function BuilderCanvas3D({
@@ -3187,7 +3230,12 @@ export default function BuilderCanvas3D({
   onTapPlace,
   onTouchHero,
   onArriving,
-  talking = false
+  talking = false,
+  lessonPage = 0,
+  onHeroMoment,
+  onNeighbourSays,
+  hush = false,
+  bubble
 }: BuilderCanvas3DProps) {
   const hiddenWhilePlaying = playing ? { display: 'none' } : undefined;
   const technicalOverlayStyle = playing || simple || busy ? { display: 'none' } : undefined;
@@ -3229,13 +3277,29 @@ export default function BuilderCanvas3D({
         startTime: Date.now(), duration: calmRef.current ? 1 : 900, active: true, token: cameraTransitionTokenRef.current
       };
     };
-    land.setTalking(true);
-    lookFrom(getTalkView(activeScenarioRef.current.id, box.clientWidth, box.clientHeight));
+    // El mismo límite que en `index.css`: ahí la ventana pasa a un lado
+    lookFrom(getTalkView(activeScenarioRef.current.id, box.clientWidth, box.clientHeight, window.innerHeight <= 520));
     return () => {
-      land.setTalking(false);
       if (landscapeRef.current === land) lookFrom(home);
     };
   }, [talking]);
+  useEffect(() => {
+    if (landscapeRef.current instanceof WholeLandscape) landscapeRef.current.living.setLesson(talking ? lessonPage : null);
+  }, [talking, lessonPage]);
+  const onHeroMomentRef = useRef(onHeroMoment);
+  useEffect(() => { onHeroMomentRef.current = onHeroMoment; }, [onHeroMoment]);
+  const isArrivingRef = useRef(false);
+  isArrivingRef.current = isArriving;
+  const townRef = useRef<NeighbourTown | null>(null);
+  const onNeighbourSaysRef = useRef(onNeighbourSays);
+  useEffect(() => { onNeighbourSaysRef.current = onNeighbourSays; }, [onNeighbourSays]);
+  const hushRef = useRef(hush);
+  hushRef.current = hush;
+  const bubbleRef = useRef<HTMLDivElement | null>(null);
+  const speakerRef = useRef(bubble?.who);
+  speakerRef.current = bubble?.who;
+  /** Las piezas que el héroe ya conoce: solo va a mirar lo nuevo. */
+  const seenByHeroRef = useRef<{ worldId: string; ids: Set<string>; loose: number } | null>(null);
   /** Centro de la zona con sombra en un mundo entero. */
   const sunSpotRef = useRef<{ x: number; z: number } | null>(null);
   const gazeRef = useRef(new THREE.Vector3());
@@ -5267,10 +5331,23 @@ export default function BuilderCanvas3D({
         renderer.shadowMap.needsUpdate = true;
         shadowsStaleRef.current = false;
       }
-      landscapeRef.current?.update(
-        elapsed, camera, calmRef.current, controls.target, !!cameraTransitionRef.current?.active && !!cameraTransitionRef.current.flight
-      );
+      const { gridWidth, gridDepth } = activeScenarioRef.current;
+      const company = playRig ? getCompany(playRig, gridWidth, gridDepth) : null;
+      landscapeRef.current?.update(elapsed, camera, calmRef.current, controls.target, {
+        flying: !!cameraTransitionRef.current?.active && !!cameraTransitionRef.current.flight,
+        arriving: isArrivingRef.current,
+        company
+      });
       camera.updateMatrixWorld();
+      townRef.current?.update(elapsed, {
+        camera, calm: calmRef.current, quiet: hushRef.current || isArrivingRef.current || !!playRig,
+        visitor: company && company.at.y < 2 ? { x: company.at.x + gridWidth / 2, y: company.at.z + gridDepth / 2, wheels: company.kind !== 'walk' } : null
+      });
+      if (bubbleRef.current && containerRef.current) {
+        const living = landscapeRef.current instanceof WholeLandscape ? landscapeRef.current.living : null;
+        const head = speakerRef.current === 'neighbour' ? townRef.current?.getSpeaker() : living?.isVisible ? living.getHead() : null;
+        placeBubble(bubbleRef.current, containerRef.current, head ?? null, camera);
+      }
       toyRoomRef.current?.follow(camera);
       renderer.render(scene, camera);
 
@@ -5377,6 +5454,8 @@ export default function BuilderCanvas3D({
       toyRoomRef.current = null;
       landscapeRef.current?.dispose();
       landscapeRef.current = null;
+      townRef.current?.dispose();
+      townRef.current = null;
       wholeFloorRef.current?.floor.dispose();
       wholeFloorRef.current = null;
       renderer.dispose();
@@ -5486,9 +5565,20 @@ export default function BuilderCanvas3D({
     if (landscapeRef.current && (!landscapeWanted || landscapeRef.current.sceneryId !== sceneryId)) {
       landscapeRef.current.dispose();
       landscapeRef.current = null;
+      townRef.current?.dispose();
+      townRef.current = null;
     }
     if (landscapeWanted) {
       landscapeRef.current ??= whole ? new WholeLandscape(activeScenario.id) : new WorldLandscape(sceneryId, tableWidth, tableDepth);
+      if (landscapeRef.current instanceof WholeLandscape) {
+        landscapeRef.current.living.onMoment = moment => onHeroMomentRef.current?.(moment);
+        landscapeRef.current.living.getVoice = getVoiceLevel;
+      }
+      if (whole && !townRef.current) {
+        townRef.current = new NeighbourTown(activeScenario.id, activeScenario.gridWidth, activeScenario.gridDepth);
+        townRef.current.onSay = saying => onNeighbourSaysRef.current?.(saying);
+        scene.add(townRef.current.crowd.group);
+      }
       scene.add(landscapeRef.current.group);
       const horizon = new THREE.Color(landscapeRef.current.horizon);
       scene.background = horizon;
@@ -7637,12 +7727,20 @@ export default function BuilderCanvas3D({
   useEffect(() => {
     const { id, gridWidth, gridDepth } = activeScenario;
     if (!isWholeWorld(id)) return;
+    const tops: number[] = [];
     const areas = blocks.map(block => {
-      const { w, d } = getPlacementProfile(block.blockDefinitionId, block.rotation, block.rotationX || 0, block.rotationY || 0).dimensions;
+      const { w, d, h } = getPlacementProfile(block.blockDefinitionId, block.rotation, block.rotationX || 0, block.rotationY || 0).dimensions;
       const [x, z] = [block.x - gridWidth / 2, block.y - gridDepth / 2];
+      tops.push((block.z || 0) + h);
       return new THREE.Box2(new THREE.Vector2(x + 0.1, z + 0.1), new THREE.Vector2(x + w - 0.1, z + d - 0.1));
     });
-    if (landscapeRef.current instanceof WholeLandscape) landscapeRef.current.makeRoom(areas);
+    if (landscapeRef.current instanceof WholeLandscape) {
+      landscapeRef.current.makeRoom(areas, tops);
+      const seen = seenByHeroRef.current?.worldId === id ? seenByHeroRef.current : null;
+      const { news, works, loose } = getHeroNews(blocks, areas, tops, seen);
+      seenByHeroRef.current = { worldId: id, ids: new Set(blocks.map(block => block.instanceId)), loose };
+      landscapeRef.current.living.notice(news, works);
+    }
     sceneRef.current?.getObjectByName('scenario_group')?.children.forEach(item => {
       if (item.name !== 'decoration_item') return;
       item.userData.land ??= new THREE.Box3().setFromObject(item);
@@ -7650,6 +7748,9 @@ export default function BuilderCanvas3D({
       const land = new THREE.Box2(new THREE.Vector2(min.x, min.z), new THREE.Vector2(max.x, max.z));
       item.visible = !areas.some(area => area.intersectsBox(land));
     });
+    if (sceneRef.current && landscapeRef.current instanceof WholeLandscape) {
+      townRef.current?.settle(blocks, [...landscapeRef.current.getObstacles(), ...getDecorationObstacles(sceneRef.current, gridWidth, gridDepth)]);
+    }
     shadowsStaleRef.current = true;
   }, [blocks, activeScenario, activeQualityPresetId, diagnostics]);
 
@@ -7791,7 +7892,10 @@ export default function BuilderCanvas3D({
 
   return (
     <div className="relative w-full h-full rounded-2xl overflow-hidden bg-slate-300">
-      <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+      <div ref={containerRef} data-bar={simple ? undefined : 'worlds'} className="w-full h-full cursor-grab active:cursor-grabbing" />
+      {bubble && (
+        <div ref={bubbleRef} className="absolute left-0 top-0 z-10 pointer-events-none" style={{ visibility: 'hidden' }}>{bubble.content}</div>
+      )}
       {isArriving && <div data-testid="arrival" className="absolute inset-0" onPointerDown={finishArrival} />}
       
       {/* Top Floating Overlay Instructions */}

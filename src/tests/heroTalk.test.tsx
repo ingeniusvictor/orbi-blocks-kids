@@ -3,13 +3,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { readFileSync, statSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import * as THREE from 'three';
 import { isPlacementValid3D } from '../features/builder/engine/builderEngine3D';
 import { HeroTalk } from '../features/heroTalk/HeroTalk';
-import { pickVoice } from '../features/heroTalk/heroVoice';
-import { getLesson } from '../features/heroTalk/lessons';
+import { NEIGHBOURS, pickVoice, say } from '../features/heroTalk/heroVoice';
+import { getAllLines, getLesson, getLine } from '../features/heroTalk/lessons';
+import { LessonPicture } from '../features/heroTalk/LessonPicture';
+import { getNeighbourLines } from '../features/neighbours/wishes';
 import { getPortalByWorldId, PORTAL_WORLDS } from '../features/multiverse/worlds';
 import { getStage, getTalkView, WholeLandscape } from '../features/wholeWorld/WholeLandscape';
 import { WORLD_COLUMNS, WORLD_ROWS } from '../features/wholeWorld/wholeWorld';
@@ -23,6 +26,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   soundManager.setSoundEnabled(true);
+  soundManager.setVoicesEnabled(true);
 });
 
 const withVoices = (...voices: SpeechSynthesisVoice[]) => {
@@ -38,20 +42,48 @@ const open = () => {
 };
 
 describe('Lo que cuenta un héroe', () => {
-  it('por ahora solo FOTON, en tres ventanas con frases cortas', () => {
-    expect(PORTAL_WORLDS.filter(world => getLesson(world.id)).map(world => world.id)).toEqual(['foton']);
+  it('cada mundo tiene el suyo: cuatro ventanas con frases cortas y lo que un adulto debe saber', () => {
     expect(getLesson(undefined)).toBeUndefined();
-    expect(lesson.pages).toHaveLength(3);
-    lesson.pages.forEach(page => expect(page.text.split(' ').length).toBeLessThanOrEqual(20));
-    expect(lesson.more).toMatch(/nunca se mira directo al Sol/);
+    PORTAL_WORLDS.forEach(({ id }) => {
+      const { pages, more, lines } = getLesson(id)!;
+      expect(pages, id).toHaveLength(4);
+      pages.forEach(page => expect(page.text.split(' ').length, page.text).toBeLessThanOrEqual(20));
+      expect(more.length, id).toBeGreaterThan(80);
+      [lines.hello, lines.invite, ...lines.praise, ...lines.fact].forEach(text => expect(text.split(' ').length, text).toBeLessThanOrEqual(16));
+    });
   });
 
-  it('la casa que propone se puede construir pieza por pieza', () => {
-    const house = lesson.pages[2].picture;
-    if (typeof house === 'string') throw new Error('se esperaban piezas');
-    house.forEach((block, i) => expect(isPlacementValid3D(
-      '', block.blockDefinitionId, block.x, block.y, block.z!, block.rotation, house.slice(0, i), 0, 0, WORLD_COLUMNS, WORLD_ROWS, 'mesa-foton'
-    ), `${block.blockDefinitionId} ${block.x},${block.y},${block.z}`).toBe(true));
+  it('lo que puede ser peligroso se avisa a los adultos', () => {
+    const warnings = { foton: /nunca se mira directo al Sol/, hydro: /siempre con un adulto/, termo: /queman/, magne: /peligrosos si se tragan/, aton: /no se acerquen/, h2nova: /inflamable/, city: /no se tocan/ };
+    Object.entries(warnings).forEach(([id, warning]) => expect(getLesson(id)!.more, id).toMatch(warning));
+  });
+
+  it('lo que propone cada uno se puede construir pieza por pieza', () => {
+    PORTAL_WORLDS.forEach(({ id, worldId }) => {
+      const idea = getLesson(id)!.pages[3].picture;
+      if (typeof idea === 'string') throw new Error('se esperaban piezas');
+      idea.forEach((block, i) => expect(isPlacementValid3D(
+        '', block.blockDefinitionId, block.x, block.y, block.z!, block.rotation, idea.slice(0, i), 0, 0, WORLD_COLUMNS, WORLD_ROWS, worldId
+      ), `${id} ${block.blockDefinitionId} ${block.x},${block.y},${block.z}`).toBe(true));
+    });
+  });
+
+  it('todos los dibujos existen, y tres se pueden tocar', () => {
+    PORTAL_WORLDS.flatMap(({ id }) => getLesson(id)!.pages).forEach(({ picture }) => {
+      if (typeof picture !== 'string') return;
+      render(<LessonPicture name={picture} />);
+      expect(screen.getByTestId(`lesson-${picture}`).childNodes.length, picture).toBeGreaterThan(0);
+      cleanup();
+    });
+    render(<LessonPicture name="switch" />);
+    fireEvent.click(screen.getByLabelText('Apagar la luz'));
+    fireEvent.click(screen.getByLabelText('Encender la luz'));
+    expect(screen.getByLabelText('Apagar la luz')).toBeDefined();
+  });
+
+  it('las frases van cambiando', () => {
+    expect(new Set([0, 1, 2].map(turn => getLine(lesson, 'praise', turn).text)).size).toBe(3);
+    expect(getLine(lesson, 'invite', 5)).toEqual(getLine(lesson, 'invite', 6));
   });
 });
 
@@ -63,6 +95,7 @@ describe('Las ventanas', () => {
     expect(screen.getByTestId('lesson-panel')).toBeDefined();
     fireEvent.click(screen.getByLabelText('Volver'));
     expect(screen.getByTestId('lesson-sun')).toBeDefined();
+    fireEvent.click(screen.getByLabelText('Seguir'));
     fireEvent.click(screen.getByLabelText('Seguir'));
     fireEvent.click(screen.getByLabelText('Seguir'));
     expect(onClose).not.toHaveBeenCalled();
@@ -89,40 +122,77 @@ describe('La voz', () => {
     expect(pickVoice([voice('es-ES'), voice('es_US'), voice('es-MX'), voice('es-CL', false)])?.lang).toBe('es-MX');
   });
 
-  it('dice cada ventana, la repite si se pide y calla al cerrar', () => {
+  it('cada frase está grabada, con el mismo texto que se lee', () => {
+    const book = JSON.parse(readFileSync('public/voces/frases.json', 'utf8'));
+    const voices = { ...Object.fromEntries(PORTAL_WORLDS.map(({ id }) => [id, getAllLines(getLesson(id)!)])), [NEIGHBOURS]: getNeighbourLines() };
+    let bytes = 0;
+    Object.entries(voices).forEach(([who, lines]) => {
+      expect(Object.keys(book[who]).sort(), who).toEqual(lines.map(({ key }) => key).sort());
+      lines.forEach(({ key, text }) => {
+        expect(book[who][key], `${who}/${key}: falta grabarla de nuevo con scripts/voces/grabar.py`).toBe(text);
+        bytes += statSync(`public/voces/${who}/${key}.mp3`).size;
+      });
+    });
+    // Todas juntas pesan menos que dos héroes
+    expect(bytes).toBeLessThan(6_000_000);
+  });
+
+  it('sin grabación la dice el aparato: cada ventana, otra vez si se pide, y calla al cerrar', async () => {
     const synth = withVoices(voice('es-MX'));
     open();
+    await vi.waitFor(() => expect(synth.speak).toHaveBeenCalledOnce());
     expect(synth.speak.mock.calls[0][0].text).toMatch(/^¡Hola! Soy Fotón\. Soy la energía/);
     fireEvent.click(screen.getByLabelText('Escuchar otra vez'));
-    expect(synth.speak).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(synth.speak).toHaveBeenCalledTimes(2));
     synth.cancel.mockClear();
     cleanup();
     expect(synth.cancel).toHaveBeenCalled();
   });
 
-  it('sin voz, o con el sonido apagado por un adulto, queda en silencio y se entiende igual', () => {
+  it('sin voz, o apagada por un adulto, queda en silencio y se entiende igual', async () => {
     const synth = withVoices(voice('es-MX'));
-    soundManager.setSoundEnabled(false);
-    open();
-    expect(synth.speak).not.toHaveBeenCalled();
-    expect(screen.queryByLabelText('Escuchar otra vez')).toBeNull();
-    expect(screen.getByText(lesson.pages[0].text)).toBeDefined();
+    for (const turnOff of [() => soundManager.setSoundEnabled(false), () => { soundManager.setSoundEnabled(true); soundManager.setVoicesEnabled(false); }]) {
+      turnOff();
+      open();
+      await new Promise(done => setTimeout(done, 20));
+      expect(synth.speak).not.toHaveBeenCalled();
+      expect(screen.queryByLabelText('Escuchar otra vez')).toBeNull();
+      expect(screen.getByText(lesson.pages[0].text)).toBeDefined();
+      cleanup();
+    }
+  });
+
+  it('con grabación suena el archivo del héroe, y solo si dice lo mismo que se lee', async () => {
+    const synth = withVoices(voice('es-MX'));
+    const started: string[] = [];
+    const node = () => ({ connect: (to: unknown) => to, getByteTimeDomainData: () => {}, fftSize: 0 });
+    vi.spyOn(soundManager, 'openVoice').mockReturnValue({
+      ctx: {
+        createBufferSource: () => { const source = { buffer: null as unknown as { path: string }, playbackRate: { value: 1 }, onended: null, connect: (to: unknown) => to, start: () => { started.push(source.buffer.path); }, stop: () => {} }; return source; },
+        createAnalyser: node, decodeAudioData: async (data: unknown) => data
+      } as unknown as AudioContext, output: node() as unknown as AudioNode
+    });
+    const line = getAllLines(lesson)[1];
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => ({ ok: true, json: async () => ({ foton: { [line.key]: line.text } }), arrayBuffer: async () => ({ path }) })));
+    const heard = vi.fn();
+    await say('foton', line, heard);
+    await say('foton', { ...line, text: 'Otra cosa' }, heard);
+    expect(started).toEqual(['voces/foton/p2.mp3']);
+    expect(synth.speak.mock.calls.map(([said]) => said.text)).toEqual(['Otra cosa']);
+    expect(heard).toHaveBeenCalledWith(true);
+    vi.restoreAllMocks();
   });
 });
 
 describe('Tocar al héroe', () => {
-  it('responde donde está de pie, pero no si se construyó en su lugar', () => {
-    const land = new WholeLandscape('mesa-foton');
-    const { hero } = getStage('mesa-foton');
-    const { position, target } = getTalkView('mesa-foton', 1024, 768);
+  it('responde donde esté: de pie en su pedestal, y no donde no hay nadie', () => {
+    // GAIA no espera a que baje un modelo
+    const land = new WholeLandscape('mesa-gaia');
+    const { hero } = getStage('mesa-gaia');
+    const { position, target } = getTalkView('mesa-gaia', 1024, 768);
     const ray = new THREE.Ray(position, target.clone().sub(position).normalize());
     expect(land.isHeroTouched(ray)).toBe(true);
     expect(land.isHeroTouched(new THREE.Ray(new THREE.Vector3(hero.x + 20, 8, hero.z + 20), new THREE.Vector3(0, 0, -1)))).toBe(false);
-    const camera = new THREE.PerspectiveCamera();
-    camera.position.copy(position);
-    land.makeRoom([new THREE.Box2(new THREE.Vector2(hero.x, hero.z), new THREE.Vector2(hero.x + 2, hero.z + 2))]);
-    land.update(0.1, camera, true, target);
-    expect(land.isHeroTouched(ray)).toBe(false);
     land.dispose();
   });
 });

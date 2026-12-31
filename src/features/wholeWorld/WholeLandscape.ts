@@ -14,6 +14,8 @@ import { getPortalByWorldId } from '../multiverse/worlds';
 import { drawHill, getSceneryId, SCENERY } from '../multiverse/WorldLandscape';
 import { getHeart, WORLD_COLUMNS, WORLD_ROWS } from './wholeWorld';
 import { getWorldFloor } from './worldFloor';
+import { HeroCompany, LivingHero } from '../heroes/livingHero';
+import { HeightMap } from '../heroes/heroPlaces';
 import { WorldHero } from './WorldHero';
 
 const SKY_RADIUS = 420;
@@ -31,6 +33,15 @@ const HERO_TOP = 14.5;
 const TALLEST = 9;
 
 export interface Spot { x: number; z: number }
+/** Lo que pasa mientras se mira el mundo. */
+export interface WorldMoment {
+  /** Se está llegando volando: nada se aparta. */
+  flying?: boolean;
+  /** Se está llegando: el héroe espera para saludar. */
+  arriving?: boolean;
+  company?: HeroCompany | null;
+}
+
 interface Plot extends Spot { group: THREE.Group; halfX: number; halfZ: number; top: number; built: boolean; shown: number }
 
 /** Dónde van el lugar emblemático y el héroe: al fondo, a los lados de la mirada. */
@@ -82,13 +93,13 @@ export function getArrivalView(worldId: string, aspect: number): { position: THR
   return { position: new THREE.Vector3(x, 8, hero.z + 27), target: new THREE.Vector3(x, 6.5, hero.z) };
 }
 
-/** Para conversar: el héroe arriba y sitio abajo para su ventana. En un celular acostado, a un lado. */
-export function getTalkView(worldId: string, width: number, height: number): { position: THREE.Vector3; target: THREE.Vector3 } {
+/** Para conversar: el héroe arriba y sitio abajo para su ventana. `sideways`, en un celular acostado: a un lado. */
+export function getTalkView(worldId: string, width: number, height: number, sideways = false): { position: THREE.Vector3; target: THREE.Vector3 } {
   const { hero } = getStage(worldId);
-  if (height <= 520) return { position: new THREE.Vector3(hero.x - 7, 8, hero.z + 24), target: new THREE.Vector3(hero.x - 7, 7, hero.z) };
-  // Más alta que ancha: se aleja para que quepan los brazos y las alas, y se mira más abajo porque la ventana ocupa más
+  if (sideways) return { position: new THREE.Vector3(hero.x - 7, 8, hero.z + 24), target: new THREE.Vector3(hero.x - 7, 7, hero.z) };
+  // Más alta que ancha: se aleja para que quepan los brazos y las alas. Con poco alto la ventana tapa casi todo: queda su cara
   const away = 34 * Math.max(1, 0.85 / (width / height));
-  const low = width < 480 ? -1.4 : 2.2;
+  const low = height < 600 ? 1 : width < 480 ? -1.4 : 2.2;
   return { position: new THREE.Vector3(hero.x, 7, hero.z + away), target: new THREE.Vector3(hero.x, low, hero.z) };
 }
 
@@ -130,6 +141,7 @@ export class WholeLandscape {
   private readonly plots: Plot[] = [];
   private seconds = 0;
   private settled = false;
+  private readonly heights = new HeightMap(WORLD_COLUMNS, WORLD_ROWS);
 
   constructor(readonly worldId: string) {
     this.sceneryId = getSceneryId(worldId);
@@ -144,7 +156,8 @@ export class WholeLandscape {
     const random = createRandom(41 + this.sceneryId.length * 7 + this.sceneryId.charCodeAt(0));
     const { landmark, hero } = getStage(worldId);
     const portal = getPortalByWorldId(worldId)!;
-    this.hero = new WorldHero(portal);
+    this.hero = new WorldHero(portal, undefined, hero, this.heights.getTop);
+    this.group.add(this.hero.living.group);
     this.addPlot(hero, 4.5, 3.5, this.hero.root);
     this.addPlot(landmark, 7.5, 6, this.draw(kit => kit.at(0, 0, 0, 1.4, 0, LANDMARKS[this.sceneryId])));
     findPlots(worldId).forEach(spot => this.addPlot(spot, PLOT.x, PLOT.z, this.draw(kit =>
@@ -161,6 +174,12 @@ export class WholeLandscape {
       drawHill(hills, x * away, z * away, size, scenery.hills[Math.floor(random() * scenery.hills.length)]);
     }
     this.group.add(this.bricks.build(hills));
+    this.makeRoom([]);
+  }
+
+  /** El héroe, con todo lo que sabe hacer. */
+  get living(): LivingHero {
+    return this.hero.living;
   }
 
   private draw(paint: (kit: BrickKit) => void): THREE.Group {
@@ -178,14 +197,21 @@ export class WholeLandscape {
     this.plots.push({ x, z, halfX, halfZ, top, group, built: false, shown: 1 });
   }
 
-  /** `areas` es lo que ocupan las piezas en la escena: `x` es lo ancho e `y` lo profundo. */
-  makeRoom(areas: THREE.Box2[]): void {
+  /** `areas` es lo que ocupan las piezas en la escena: `x` es lo ancho e `y` lo profundo. `tops`, hasta dónde llegan. */
+  makeRoom(areas: THREE.Box2[], tops: number[] = []): void {
     this.plots.forEach(plot => {
       const land = new THREE.Box2(
         new THREE.Vector2(plot.x - plot.halfX, plot.z - plot.halfZ), new THREE.Vector2(plot.x + plot.halfX, plot.z + plot.halfZ)
       );
       plot.built = areas.some(area => area.intersectsBox(land));
     });
+    // Su propio pedestal no le estorba
+    this.heights.fill([
+      ...areas.map((box, i) => ({ box, top: tops[i] ?? 0 })),
+      ...this.plots.filter(({ built, group }) => !built && group !== this.hero.root).map(({ x, z, halfX, halfZ, top }) => ({
+        box: new THREE.Box2(new THREE.Vector2(x - halfX, z - halfZ), new THREE.Vector2(x + halfX, z + halfZ)), top
+      }))
+    ]);
   }
 
   /** Lo que hay que esquivar volando, en casillas. Lo que cedió su lugar a una construcción no cuenta. */
@@ -198,10 +224,10 @@ export class WholeLandscape {
   }
 
   /** `target`: lo que se está mirando. Solo se aparta lo que queda delante de eso, y nada mientras se llega volando. */
-  update(elapsed: number, camera: THREE.Camera, calm: boolean, target: THREE.Vector3, flying = false): void {
+  update(elapsed: number, camera: THREE.Camera, calm: boolean, target: THREE.Vector3, { flying = false, arriving = false, company = null }: WorldMoment = {}): void {
     if (!calm) this.seconds += elapsed;
     this.bricks.animate(this.seconds);
-    this.hero.update(elapsed, this.seconds, calm);
+    this.hero.update(this.seconds);
     const { x, y, z } = camera.position;
     const reach = Math.hypot(target.x - x, target.z - z) || 1e-6;
     const [dx, dz] = [(target.x - x) / reach, (target.z - z) / reach];
@@ -218,23 +244,18 @@ export class WholeLandscape {
       plot.group.scale.setScalar(Math.max(0.001, plot.shown));
     });
     this.settled = true;
+    const home = this.plots.find(({ group }) => group === this.hero.root)!.shown;
+    this.living.update(elapsed, { camera, target, calm, home: home > 0.02 ? home : 0, arriving, company });
   }
 
-  /** Si el dedo toca al héroe. No cuenta cuando se apartó porque se construyó en su lugar. */
+  /** Si el dedo toca al héroe, esté donde esté. */
   isHeroTouched(ray: THREE.Ray): boolean {
-    if (!this.hero.root.visible) return false;
-    const { x, z } = this.hero.root.position;
-    const body = new THREE.Box3(new THREE.Vector3(x - 4.5, 0, z - 3), new THREE.Vector3(x + 4.5, 14.5, z + 3));
-    return ray.intersectsBox(body);
+    return this.living.isTouched(ray);
   }
 
   /** El suelo lejano no recibe luz, así que se oscurece aparte. `dark` va de 0 a 1. */
   setDark(dark: number): void {
     (this.farGround.material as THREE.MeshBasicMaterial).color.setRGB(1 - 0.96 * dark, 1 - 0.94 * dark, 1 - 0.82 * dark);
-  }
-
-  setTalking(talking: boolean): void {
-    this.hero.setTalking(talking);
   }
 
   dispose(): void {
