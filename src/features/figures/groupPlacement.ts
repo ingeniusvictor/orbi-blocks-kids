@@ -87,25 +87,35 @@ function restsOn(pieces: BlockInstance[], under: BlockInstance[]): boolean {
     && validatePhysicalConnection(piece, [...under, piece]).success);
 }
 
+export interface SettleOptions {
+  /** Apoyado a esta altura como máximo: adentro de una casa no se pone en el techo. */
+  limit?: number;
+  /** Piezas apartadas para ver adentro. No sirven de apoyo, pero siguen ahí: tampoco se atraviesan. */
+  hidden?: ReadonlySet<string>;
+}
+
 /** El lugar donde el grupo queda apoyado si se suelta con su esquina en (`x`, `y`), o `null` si no cabe. */
-export function settle(pieces: BlockInstance[], x: number, y: number, others: BlockInstance[], ground: Ground): Spot | null {
+export function settle(
+  pieces: BlockInstance[], x: number, y: number, others: BlockInstance[], ground: Ground, { limit = Infinity, hidden }: SettleOptions = {}
+): Spot | null {
   const box = { ...getBox(pieces), x, y, z: 0 };
   const flat = moveTo(pieces, box);
   if (!isOnGround(flat, ground)) return null;
 
   const near = others.filter(other => touches(box, boxOf(other)));
-  const heights = [...new Set([0, ...near.map(other => (other.z || 0) + profileOf(other).dimensions.h)])].sort((a, b) => b - a);
+  const under = hidden?.size ? near.filter(other => !hidden.has(other.instanceId)) : near;
+  const heights = [...new Set([0, ...under.map(other => (other.z || 0) + profileOf(other).dimensions.h)])].filter(z => z <= limit).sort((a, b) => b - a);
   for (const z of heights) {
     const raised = z === 0 ? flat : flat.map(piece => ({ ...piece, z: (piece.z || 0) + z }));
     if (raised.some(piece => near.some(other => overlap(piece, other)))) continue;
-    if (z === 0 || restsOn(raised, near)) return { x, y, z };
+    if (z === 0 || restsOn(raised, under)) return { x, y, z };
   }
   return null;
 }
 
 /** El lugar libre más cercano a (`x`, `y`): una figura grande rara vez cae justo donde cabe. */
 export function settleNear(
-  pieces: BlockInstance[], x: number, y: number, others: BlockInstance[], ground: Ground, reach: number
+  pieces: BlockInstance[], x: number, y: number, others: BlockInstance[], ground: Ground, reach: number, options?: SettleOptions
 ): Spot | null {
   const { w, d } = getBox(pieces);
   const [cx, cy] = [Math.max(0, Math.min(ground.columns - w, Math.round(x))), Math.max(0, Math.min(ground.rows - d, Math.round(y)))];
@@ -117,7 +127,7 @@ export function settleNear(
   const area: Box = { x: cx - reach, y: cy - reach, z: 0, w: w + reach * 2, d: d + reach * 2, h: 0 };
   const near = others.filter(other => touches(area, boxOf(other)));
   for (const cell of cells) {
-    const spot = settle(pieces, cell.x, cell.y, near, ground);
+    const spot = settle(pieces, cell.x, cell.y, near, ground, options);
     if (spot) return spot;
   }
   return null;

@@ -52,6 +52,21 @@ export function NightButton({ night, onToggle, className }: { night: boolean; on
   );
 }
 
+/** Aparta los techos para ver y amoblar las casas por dentro, como en una casa de muñecas. */
+export function HousesButton({ open, onToggle, className }: { open: boolean; onToggle: () => void; className: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-label={open ? 'Cerrar las casas' : 'Ver las casas por dentro'}
+      aria-pressed={open}
+      className={`absolute z-20 size-14 rounded-full border-4 border-white shadow-xl text-2xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer select-none ${open ? 'bg-amber-300' : 'bg-emerald-400'} ${className}`}
+    >
+      <span aria-hidden>{open ? '🏠' : '🛋️'}</span>
+    </button>
+  );
+}
+
 /** Cerca del centro del disco no pasa nada: apoyar el dedo no es pedir moverse. */
 const DEAD_ZONE = 0.18;
 

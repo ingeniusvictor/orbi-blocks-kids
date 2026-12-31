@@ -1,6 +1,18 @@
 # Cambios
 
-Todo lo de abajo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 31-12-2026, salvo la app misma. `main` no lo incluye.
+La [web pública](https://orbi-blocks-kids.vercel.app) incluye desde «App para tabletas» hacia abajo, salvo la app misma. `main` no lo incluye.
+
+## Casas por dentro, versión 2 (0.2), en prueba
+
+### Añadido
+- **Ver las casas por dentro.** Un botón aparta los techos, como en una casa de muñecas, y se construye adentro. Funciona con las casas listas y con las hechas a mano.
+- **Muebles:** cama, mesa, sillón, cocina, tele, libros, tina y lamparita, y una casa ya amueblada. Al elegir un mueble las casas se abren solas, y al tocarlo responde.
+- **Construir paseando.** Con el martillo, ENERGY lleva un bloque o un mueble y lo pone delante de él. Si justo ahí no cabe, encuentra el hueco libre más cercano, nunca detrás de una pared. Se apila hasta donde alcanza, y flotando se llega más arriba.
+- **Al entrar a una casa** el techo se aparta y se la ve desde arriba.
+
+### Corregido
+- Las fotos de «Mis figuras» salían con todos los pisos aplastados. Las ya guardadas se sacan de nuevo solas.
+- Al pasear ya no se esconde lo que está detrás de ENERGY.
 
 ## App para tabletas, versión 1 (0.1), en prueba
 

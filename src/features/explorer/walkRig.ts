@@ -13,7 +13,11 @@ import { findNearRide, RideSpot } from '../livingBuilds/rides';
 import { SparkEvent, SparkHunt } from '../sparks/sparkHunt';
 import { EnergyFigure, STRIDE } from './energyFigure';
 import { BODY_HEIGHT, createWalkState, createWalkStateNear, STEP, stepWalk, WalkCommand, WalkEvent, WalkState } from './walkSimulation';
-import { createWalkWorld, isBlocked, WalkWorld } from './walkWorld';
+import { addPieces, createWalkWorld, isBlocked, WalkWorld } from './walkWorld';
+import { Ground, Spot } from '../figures/groupPlacement';
+import { HeldFigure } from '../figures/HeldFigure';
+import { findRooms, isInside, Room } from '../interiors/rooms';
+import { carryTo, findSpotAhead } from '../walkBuild/buildAhead';
 
 /** `right` y `forward` son relativos a la pantalla, de -1 a 1. */
 export interface WalkInput {
@@ -24,6 +28,10 @@ export interface WalkInput {
   look: number;
   /** Se pidió una pista para encontrar la chispa. */
   hint: boolean;
+  /** Lo que ENERGY lleva para poner, o `null` si va con las manos libres. */
+  hand: BlockInstance[] | null;
+  /** Se pidió ponerlo. */
+  place: boolean;
 }
 
 export interface WalkSession {
@@ -43,12 +51,20 @@ export interface WalkSession {
   rides?: RideSpot[];
   /** Cambió lo que tiene al lado para subirse: su `id`, o `null`. */
   onNearRide?: (id: string | null) => void;
+  /** Medidas del mundo. Sin ellas no se construye paseando. */
+  ground?: Ground;
+  /** Puso lo que llevaba: las piezas ya en su lugar. */
+  onBuild?: (pieces: BlockInstance[]) => void;
+  /** ¿Lo que lleva cabe donde está mirando? */
+  onCanBuild?: (can: boolean) => void;
+  /** Entró o salió de una casa. */
+  onIndoors?: (indoors: boolean) => void;
   /** Energía cuya chispa se esconde en este paseo. */
   spark?: Pick<PortalWorld, 'id' | 'hex'>;
   onEvent: (event: WalkEvent | SparkEvent | 'step' | 'door') => void;
 }
 
-export const createWalkInput = (): WalkInput => ({ right: 0, forward: 0, jump: false, look: 0, hint: false });
+export const createWalkInput = (): WalkInput => ({ right: 0, forward: 0, jump: false, look: 0, hint: false, hand: null, place: false });
 
 interface Door { id: string; x: number; y: number; h: number; open: number; side: number }
 
@@ -65,6 +81,15 @@ const OPEN_WORLD_TILT = 0.24;
 const OPEN_WORLD_LIFT = 1.3;
 /** Desde dónde se mira cuando hay que apartar lo que tapa. */
 const OPEN_TILT = 0.75;
+/** Al construir se mira más desde arriba: ENERGY no debe tapar lo que pone. */
+const BUILD_TILTS = [0.62, 0.85, 1.05];
+const BUILD_LIFT = -0.9;
+/** Y desde un poco más lejos, para que quepa lo que va creciendo. */
+const BUILD_DISTANCE = 1.25;
+/** Dentro de una casa, como en una casa de muñecas. */
+const ROOM_TILT = 0.95;
+/** Para salir hay que cruzar la puerta entera: en el umbral el techo no parpadea. */
+const ROOM_EXIT = 0.95;
 /** Lo apartado tarda un poco en volver: así no parpadea al pasar junto a una pared. */
 const COVERED_TIME = 0.4;
 
@@ -75,7 +100,7 @@ export class WalkRig {
   shadowsStale = false;
   readonly hunt: SparkHunt | null = null;
   private readonly figure: EnergyFigure;
-  private readonly doors: Door[] = [];
+  private doors: Door[] = [];
   private readonly focus = new THREE.Vector3();
   private readonly place = new THREE.Vector3();
   private readonly gaze = new THREE.Vector3();
@@ -87,8 +112,16 @@ export class WalkRig {
   private greeting = true;
   private nearRide: string | null = null;
   private covered = 0;
+  private lift: number;
   private aside = new Set<string>();
   private readonly boxes = new Map<string, THREE.Box3>();
+  private blocks: BlockInstance[];
+  private rooms: Room[];
+  private room: Room | null = null;
+  private ghost: HeldFigure | null = null;
+  private spot: Spot | null = null;
+  private aimed: { key: string; hand: BlockInstance[] | null } = { key: '', hand: null };
+  private canBuild = false;
 
   constructor(
     private readonly session: WalkSession,
@@ -96,13 +129,17 @@ export class WalkRig {
     private readonly tableWidth: number,
     private readonly tableDepth: number,
     scene: THREE.Object3D,
-    camera: THREE.Camera
+    camera: THREE.Camera,
+    private readonly createGhost?: () => HeldFigure
   ) {
+    this.blocks = session.blocks;
+    this.rooms = findRooms(session.blocks);
     this.world = createWalkWorld(session.blocks, getPiece, session.cells, tableWidth, tableDepth, session.isSmooth);
     this.state = session.start ? createWalkStateNear(this.world, session.start) : createWalkState(this.world, session.blocks, {
       x: camera.position.x + tableWidth / 2, y: camera.position.z + tableDepth / 2
     });
     this.yaw = this.state.heading;
+    this.lift = session.openWorld ? OPEN_WORLD_LIFT : 0;
     this.tilts = session.openWorld ? [OPEN_WORLD_TILT, ...TILTS] : TILTS;
     if (session.spark) {
       const back = Math.cos(this.tilts[0]) * DISTANCE;
@@ -118,16 +155,43 @@ export class WalkRig {
     else this.state.heading += Math.PI;
     this.figure = new EnergyFigure(session.reducedMotion);
     scene.add(this.figure.root);
-    session.blocks.forEach(block => {
-      const piece = getPiece(block.instanceId);
+    this.noticePieces(session.blocks);
+  }
+
+  /** Aprende dónde está cada pieza y qué puertas se abren. */
+  private noticePieces(blocks: BlockInstance[]): void {
+    blocks.forEach(block => {
+      const piece = this.getPiece(block.instanceId);
       if (piece) this.boxes.set(block.instanceId, new THREE.Box3().setFromObject(piece));
       const leaf = piece && getDoorLeaf(piece);
       if (!leaf) return;
       const at = leaf.getWorldPosition(new THREE.Vector3());
       this.doors.push({
-        id: block.instanceId, x: at.x + tableWidth / 2, y: at.z + tableDepth / 2, h: at.y, open: 0, side: 1
+        id: block.instanceId, x: at.x + this.tableWidth / 2, y: at.z + this.tableDepth / 2, h: at.y, open: 0, side: 1
       });
     });
+  }
+
+  /** Cambió lo construido durante el paseo. Los dibujos ya tienen que estar en su lugar. */
+  setBlocks(blocks: BlockInstance[]): void {
+    if (blocks === this.blocks) return;
+    const kept = new Set(blocks.map(block => block.instanceId));
+    const added = blocks.filter(block => !this.boxes.has(block.instanceId));
+    if (this.blocks.every(block => kept.has(block.instanceId))) {
+      addPieces(this.world, added, this.getPiece, this.tableWidth, this.tableDepth);
+    } else {
+      // Se quitó algo: la chispa y ENERGY siguen usando el mismo mundo, con su contenido nuevo
+      const { cells, isSmooth } = this.world;
+      Object.assign(this.world, createWalkWorld(blocks, this.getPiece, cells, this.tableWidth, this.tableDepth, isSmooth));
+      [...this.boxes.keys()].filter(id => !kept.has(id)).forEach(id => this.boxes.delete(id));
+      this.doors = this.doors.filter(door => kept.has(door.id));
+    }
+    this.noticePieces(added);
+    this.blocks = blocks;
+    this.rooms = findRooms(blocks);
+    this.room = null;
+    this.aimed.key = '';
+    this.shadowsStale = true;
   }
 
   update(elapsed: number, camera: THREE.PerspectiveCamera, target: THREE.Vector3): void {
@@ -156,10 +220,50 @@ export class WalkRig {
     const near = findNearRide(this.session.rides ?? [], this.state);
     if (near !== this.nearRide) this.session.onNearRide?.(near);
     this.nearRide = near;
+    this.noticeRoom();
+    this.build();
     this.followWithCamera(time, camera, target, x, z);
     if (input.current.hint) this.hunt?.showHint();
     input.current.hint = false;
     this.hunt?.update(time, this.state, camera, onEvent);
+  }
+
+  private noticeRoom(): void {
+    const { x, y, h } = this.state;
+    const inside = this.room && isInside(this.room, x, y, h, ROOM_EXIT) ? this.room : this.rooms.find(room => isInside(room, x, y, h)) ?? null;
+    if (!!inside !== !!this.room) this.session.onIndoors?.(!!inside);
+    this.room = inside;
+  }
+
+  /** Muestra dónde caería lo que lleva y, si se pide, lo pone. */
+  private build(): void {
+    const { input, ground, onBuild, onCanBuild } = this.session;
+    const { hand, place } = input.current;
+    input.current.place = false;
+    if (hand && this.greeting) {
+      // Deja de saludar y se da vuelta: se construye hacia donde se mira
+      this.greeting = false;
+      this.state.heading = this.yaw;
+    }
+    const { x, y, h, heading } = this.state;
+    const key = [x * 4, y * 4, h * 3, heading * 5].map(Math.round).join();
+    if (hand !== this.aimed.hand || key !== this.aimed.key) {
+      this.aimed = { key, hand };
+      this.spot = hand && ground ? findSpotAhead(
+        hand, this.state, this.blocks, ground, (px, py) => !isBlocked(this.world, px, py, 0.1, h + 0.5, h + BODY_HEIGHT)
+      ) : null;
+      if (hand) this.ghost ??= this.createGhost?.() ?? null;
+      if (hand && this.spot) this.ghost?.update(carryTo(hand, this.spot), true, this.tableWidth, this.tableDepth);
+      this.ghost?.show(!!this.spot);
+    }
+    if (place && hand && this.spot) {
+      const pieces = carryTo(hand, this.spot);
+      // Hasta que el mundo tenga la pieza nueva no se puede poner otra en el mismo sitio
+      this.spot = null;
+      this.ghost?.show(false);
+      onBuild?.(pieces);
+    }
+    if (!!this.spot !== this.canBuild) onCanBuild?.(this.canBuild = !!this.spot);
   }
 
   private getCommand(): WalkCommand {
@@ -198,18 +302,21 @@ export class WalkRig {
     time: number, camera: THREE.PerspectiveCamera, target: THREE.Vector3, x: number, z: number
   ): void {
     // En pantallas verticales cabe menos a los lados: se mira desde más lejos
-    const distance = DISTANCE * Math.max(1, 1.05 / camera.aspect);
+    const distance = DISTANCE * Math.max(1, 1.05 / camera.aspect) * (this.session.input.current.hand ? BUILD_DISTANCE : 1);
     this.focus.set(x, this.state.h + BODY_HEIGHT * 0.8, z);
-    const clear = this.tilts.find(tilt => this.isViewClear(tilt, distance));
+    const tilts = this.session.input.current.hand ? BUILD_TILTS : this.tilts;
+    const clear = tilts.find(tilt => this.isViewClear(tilt, distance));
     this.covered = clear === undefined ? COVERED_TIME : Math.max(0, this.covered - time);
-    const open = this.covered > 0;
-    const tilt = open ? OPEN_TILT : clear!;
+    const open = this.covered > 0 || !!this.room;
+    const tilt = this.room ? ROOM_TILT : open ? OPEN_TILT : clear!;
     this.place.set(
       this.focus.x - Math.cos(this.yaw) * Math.cos(tilt) * distance,
       this.focus.y + Math.sin(tilt) * distance,
       this.focus.z - Math.sin(this.yaw) * Math.cos(tilt) * distance
     );
-    this.setAside(open ? this.getCovering() : new Set());
+    const aside = open ? this.getCovering() : new Set<string>();
+    this.room?.roof.forEach(id => aside.add(id));
+    this.setAside(aside);
 
     if (!this.ready) {
       this.ready = true;
@@ -222,7 +329,10 @@ export class WalkRig {
     camera.position.lerp(this.place, 1 - Math.exp(-time * 4));
     this.gaze.lerp(this.focus, 1 - Math.exp(-time * 7));
     target.copy(this.gaze);
-    camera.lookAt(this.gaze.x, this.gaze.y + (this.session.openWorld ? OPEN_WORLD_LIFT : 0), this.gaze.z);
+    // Con las piezas a la vista, ENERGY sube en la pantalla: no debe quedar detrás de los botones
+    const lift = this.session.input.current.hand ? BUILD_LIFT : this.session.openWorld && !this.room ? OPEN_WORLD_LIFT : 0;
+    this.lift += (lift - this.lift) * (this.session.reducedMotion ? 1 : 1 - Math.exp(-time * 5));
+    camera.lookAt(this.gaze.x, this.gaze.y + this.lift, this.gaze.z);
   }
 
   /** ¿Se ve a ENERGY desde ahí, sin piezas por delante? */
@@ -241,13 +351,17 @@ export class WalkRig {
   /** Piezas entre la cámara y ENERGY, en un cono que se abre hacia la cámara. */
   private getCovering(): Set<string> {
     const covering = new Set<string>();
-    const point = new THREE.Vector3();
+    const [point, near] = [new THREE.Vector3(), new THREE.Vector3()];
+    const toCamera = this.place.clone().sub(this.focus).normalize();
     const floor = this.state.h + 0.3;
     this.boxes.forEach((box, id) => {
       if (box.max.y <= floor) return;
       for (let t = 0; t <= 1; t += 1 / 16) {
         point.lerpVectors(this.focus, this.place, t);
-        if (box.distanceToPoint(point) > 0.6 + t * 0.8) continue;
+        // En una casa se mira casi desde arriba: tapan menos cosas
+        if (box.clampPoint(point, near).distanceTo(point) > (this.room ? 0.4 + t * 0.4 : 0.6 + t * 0.8)) continue;
+        // Lo que está detrás de ENERGY, como la cama que acaba de poner, no tapa nada
+        if (near.sub(this.focus).dot(toCamera) < 0.4) continue;
         covering.add(id);
         return;
       }
@@ -273,6 +387,7 @@ export class WalkRig {
 
   dispose(): void {
     this.figure.dispose();
+    this.ghost?.dispose();
     this.hunt?.dispose();
     this.setAside(new Set());
     this.doors.forEach(({ id }) => {

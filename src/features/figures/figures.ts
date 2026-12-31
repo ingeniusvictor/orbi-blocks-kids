@@ -7,11 +7,12 @@
  */
 
 import { piece, Piece, repeat, row } from './brickwork';
+import { bathtub, bed, bookcase, deskLamp, furnishedHouse, kitchen, sofa, table, television } from './furniture';
 import { quarterTurn } from './groupPlacement';
 import { ORBI_AVIATION_PLANE_STARTER_BLOCKS } from '../builder/data/aviationCatalog';
 import { ORBI_MOTION_TRAIN_STARTER_BLOCKS } from '../builder/data/motionStarterKit';
 
-export type FigureTheme = 'city' | 'wheels' | 'sky' | 'nature' | 'play' | 'friends';
+export type FigureTheme = 'city' | 'home' | 'wheels' | 'sky' | 'nature' | 'play' | 'friends';
 
 export interface Figure {
   id: string;
@@ -19,10 +20,13 @@ export interface Figure {
   emoji: string;
   theme: FigureTheme;
   pieces: Piece[];
+  /** Tiene lo mejor adentro: su foto se saca sin el techo. */
+  openPhoto?: boolean;
 }
 
 export const FIGURE_THEMES: { id: FigureTheme; name: string; emoji: string }[] = [
   { id: 'city', name: 'Ciudad', emoji: '🏙️' },
+  { id: 'home', name: 'Para la casa', emoji: '🛋️' },
   { id: 'wheels', name: 'Ruedas', emoji: '🚗' },
   { id: 'sky', name: 'Cielo y mar', emoji: '✈️' },
   { id: 'nature', name: 'Naturaleza', emoji: '🌳' },
@@ -269,6 +273,15 @@ export const FIGURES: Figure[] = [
   { id: 'fountain', name: 'Fuente', emoji: '⛲', theme: 'city', pieces: fountain() },
   { id: 'traffic-light', name: 'Semáforo', emoji: '🚦', theme: 'city', pieces: trafficLight() },
   { id: 'lamp', name: 'Farol', emoji: '💡', theme: 'city', pieces: lamp() },
+  { id: 'furnished-house', name: 'Casa con muebles', emoji: '🏡', theme: 'home', pieces: furnishedHouse(), openPhoto: true },
+  { id: 'bed', name: 'Cama', emoji: '🛏️', theme: 'home', pieces: bed() },
+  { id: 'table', name: 'Mesa', emoji: '🍎', theme: 'home', pieces: table() },
+  { id: 'sofa', name: 'Sillón', emoji: '🛋️', theme: 'home', pieces: sofa() },
+  { id: 'kitchen', name: 'Cocina', emoji: '🍳', theme: 'home', pieces: kitchen() },
+  { id: 'television', name: 'Tele', emoji: '📺', theme: 'home', pieces: television() },
+  { id: 'bookcase', name: 'Libros', emoji: '📚', theme: 'home', pieces: bookcase() },
+  { id: 'bathtub', name: 'Tina', emoji: '🛁', theme: 'home', pieces: bathtub() },
+  { id: 'desk-lamp', name: 'Lamparita', emoji: '💡', theme: 'home', pieces: deskLamp() },
   { id: 'orbi-train-starter', name: 'Tren', emoji: '🚂', theme: 'wheels', pieces: fromStarter(ORBI_MOTION_TRAIN_STARTER_BLOCKS) },
   { id: 'car', name: 'Auto', emoji: '🚗', theme: 'wheels', pieces: car() },
   { id: 'bus', name: 'Bus', emoji: '🚌', theme: 'wheels', pieces: bus() },
@@ -292,11 +305,15 @@ export const FIGURES: Figure[] = [
   { id: 'robot', name: 'Robot', emoji: '🤖', theme: 'friends', pieces: robot() }
 ];
 
+/** Lo que se ve en su foto. */
+export const getPhotoPieces = ({ pieces, openPhoto }: Figure): Piece[] => (openPhoto ? pieces.filter(({ z = 0 }) => z < 3) : pieces);
+
 export const getFigure = (id?: string | null): Figure | undefined => FIGURES.find(figure => figure.id === id);
 
 /** Dirección de su foto. Lleva una huella de las piezas: si la figura cambia, la foto vieja no sirve. */
-export function getPhotoPath({ id, pieces }: Figure): string {
-  const text = JSON.stringify(pieces.map(({ blockDefinitionId, x, y, z, rotation, colorId }) => [blockDefinitionId, x, y, z, rotation, colorId]));
+export function getPhotoPath(figure: Figure): string {
+  const { id } = figure;
+  const text = JSON.stringify(getPhotoPieces(figure).map(({ blockDefinitionId, x, y, z, rotation, colorId }) => [blockDefinitionId, x, y, z, rotation, colorId]));
   let hash = 5381;
   for (let i = 0; i < text.length; i++) hash = (hash * 33 + text.charCodeAt(i)) >>> 0;
   return `figuras/${id}-${hash.toString(36)}.webp`;

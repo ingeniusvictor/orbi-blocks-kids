@@ -131,10 +131,17 @@ export function createWalkWorld(
   tableDepth: number,
   isSmooth?: WalkWorld['isSmooth']
 ): WalkWorld {
-  const columns = new Map<number, Span[]>();
+  const world: WalkWorld = { columns: new Map(), cells, top: 0, isSmooth };
+  addPieces(world, blocks, getPiece, tableWidth, tableDepth);
+  return world;
+}
+
+/** Suma piezas recién puestas: así, construir durante el paseo no obliga a leer todo de nuevo. */
+export function addPieces(
+  world: WalkWorld, blocks: BlockInstance[], getPiece: (id: string) => THREE.Object3D | undefined, tableWidth: number, tableDepth: number
+): void {
   // Muchas piezas son iguales: cada forma se lee una sola vez
   const shapes = new Map<string, Map<number, Span[]>>();
-  let top = 0;
   blocks.forEach(block => {
     const piece = getPiece(block.instanceId);
     if (!piece) return;
@@ -158,13 +165,12 @@ export function createWalkWorld(
     shape.forEach((spans, column) => {
       const at = column + cx * 4096 + cy;
       spans.forEach(([from, to]) => {
-        addSpan(columns, at, from + piece.position.y, to + piece.position.y);
-        top = Math.max(top, to + piece.position.y);
+        // Entre piezas distintas se conserva cualquier hueco: puede ser un techo bajo
+        addSpan(world.columns, at, from + piece.position.y, to + piece.position.y);
+        world.top = Math.max(world.top, to + piece.position.y);
       });
     });
   });
-  // Entre piezas distintas se conserva cualquier hueco: puede ser un techo bajo
-  return { columns, cells, top, isSmooth };
 }
 
 /** Recorre los tramos de las columnas que toca un círculo. Se detiene si `visit` responde `true`. */

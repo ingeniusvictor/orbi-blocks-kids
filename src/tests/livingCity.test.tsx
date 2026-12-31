@@ -210,7 +210,7 @@ describe('Volar los dibujos', () => {
 describe('Jugar sin salir del juego', () => {
   const blocks = [...figure('car', 40, 40), ...figure('helicopter', 20, 20)];
   const start = () => renderHook(() => usePlay({
-    blocks, selectedId: 'car-0', worldId: 'mesa-block-city', reducedMotion: false, onStart: () => {}
+    blocks, selectedId: 'car-0', worldId: 'mesa-block-city', reducedMotion: false, onStart: () => {}, onBuild: () => {}
   }));
 
   it('conducir, bajarse, caminar y volver a construir', () => {

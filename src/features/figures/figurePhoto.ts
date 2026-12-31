@@ -5,7 +5,7 @@
  * Foto de una figura con el mismo dibujo 3D del juego. Las fotos ya hechas están en
  * `public/figuras`, para no dibujarlas en cada tableta. Si una figura cambia, su foto cambia de
  * nombre y `figures.test.ts` avisa que falta. Para rehacerlas, con `npm run dev` abierto:
- *   (await import('/src/features/figures/figurePhoto.ts')).takePhoto(figure)
+ *   (await import('/src/features/figures/figurePhoto.ts')).takePhoto({ pieces: getPhotoPieces(figure) })
  */
 
 import * as THREE from 'three';
@@ -16,7 +16,8 @@ import { getBlock3DDimensions, getRotated3DDimensions } from '../builder/engine/
 import { getRenderCenterHeight } from '../builder/engine/pieceTransform';
 import { Figure } from './figures';
 
-export function takePhoto(figure: Pick<Figure, 'pieces'>, width = 320, height = 240): string {
+/** La figura armada, lista para la foto. */
+export function buildPhotoScene(figure: Pick<Figure, 'pieces'>): THREE.Scene {
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 2.1));
   const sun = new THREE.DirectionalLight(0xffffff, 2.2);
@@ -32,10 +33,15 @@ export function takePhoto(figure: Pick<Figure, 'pieces'>, width = 320, height = 
     // El mismo lugar y los mismos giros que en el mundo
     const [turnX, turnY] = [piece.rotationX || 0, piece.rotationY || 0];
     const { rw, rd, rh } = getRotated3DDimensions(dims.w, dims.d, dims.h, piece.rotation, turnX, turnY);
-    mesh.position.set(piece.x + rw / 2, getRenderCenterHeight(dims, piece.z || 0, rh, piece.rotation, turnX, turnY), piece.y + rd / 2);
+    mesh.position.set(piece.x + rw / 2, (piece.z || 0) + getRenderCenterHeight(dims, piece.z || 0, rh, piece.rotation, turnX, turnY), piece.y + rd / 2);
     mesh.rotation.set(THREE.MathUtils.degToRad(turnX), -THREE.MathUtils.degToRad(piece.rotation), THREE.MathUtils.degToRad(turnY));
     scene.add(mesh);
   });
+  return scene;
+}
+
+export function takePhoto(figure: Pick<Figure, 'pieces'>, width = 320, height = 240): string {
+  const scene = buildPhotoScene(figure);
 
   // Vista de frente y un poco desde arriba, encuadrada a la figura
   const box = new THREE.Box3().setFromObject(scene);

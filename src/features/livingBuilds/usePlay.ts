@@ -6,7 +6,7 @@
  * Nada de lo que se mueve aquí cambia la creación.
  */
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BlockInstance } from '../../types';
 import { soundManager } from '../../shared/audio/SoundManager';
 import { getTableFootprint } from '../builder/engine/builderEngine3D';
@@ -35,12 +35,18 @@ interface Options {
   spark?: PortalWorld;
   /** Deja el taller listo para jugar: sin nada elegido ni paneles abiertos. */
   onStart: () => void;
+  /** ENERGY puso algo durante el paseo. */
+  onBuild: (pieces: BlockInstance[]) => void;
 }
 
 /** Aire entre el auto y ENERGY al bajarse. */
 const STEP_ASIDE = 0.9;
 
-export function usePlay({ blocks, selectedId, worldId, reducedMotion, spark, onStart }: Options) {
+export function usePlay({ blocks, selectedId, worldId, reducedMotion, spark, onStart, onBuild }: Options) {
+  const latestBuild = useRef(onBuild);
+  useEffect(() => { latestBuild.current = onBuild; });
+  const [canBuild, setCanBuild] = useState(false);
+  const [indoors, setIndoors] = useState(false);
   const rides = useMemo(() => (LIVING_BUILDS_ENABLED ? findRides(blocks) : []), [blocks]);
   const [playing, setPlaying] = useState<PlaySession | null>(null);
   const [nearId, setNearId] = useState<string | null>(null);
@@ -50,8 +56,8 @@ export function usePlay({ blocks, selectedId, worldId, reducedMotion, spark, onS
   const riding = useRef<{ ride: Ride; save: () => void } | null>(null);
   const lastBump = useRef(0);
 
+  const surface = useMemo(() => resolveBuildSurface({ worldId }), [worldId]);
   const getCells = () => {
-    const surface = resolveBuildSurface({ worldId });
     return getTableFootprint(worldId, surface.columns, surface.rows).activeCellMask;
   };
   const blocksOf = (ids: string[]) => blocks.filter(block => ids.includes(block.instanceId));
@@ -106,6 +112,8 @@ export function usePlay({ blocks, selectedId, worldId, reducedMotion, spark, onS
     onStart();
     soundManager.playJump();
     setSparkFound(found);
+    setCanBuild(false);
+    setIndoors(false);
     setPlaying({
       kind: 'walk',
       blocks,
@@ -117,6 +125,10 @@ export function usePlay({ blocks, selectedId, worldId, reducedMotion, spark, onS
       start,
       rides: rides.map(ride => ({ id: ride.id, shapes: getRideShapes(ride, parked.current) })),
       onNearRide: setNearId,
+      ground: { columns: surface.columns, rows: surface.rows, worldId },
+      onBuild: pieces => latestBuild.current(pieces),
+      onCanBuild: setCanBuild,
+      onIndoors: setIndoors,
       spark: found ? undefined : spark,
       onEvent: event => {
         if (event === 'spark-found') {
@@ -161,7 +173,7 @@ export function usePlay({ blocks, selectedId, worldId, reducedMotion, spark, onS
 
   const canWalk = EXPLORER_ENABLED && blocks.length > 0;
   return {
-    playing, sparkFound, canWalk, stop,
+    playing, sparkFound, canWalk, stop, canBuild, indoors,
     driving: playing && !('kind' in playing) ? playing : null,
     flying: playing && 'kind' in playing && playing.kind === 'fly' ? playing : null,
     walking: playing && 'kind' in playing && playing.kind === 'walk' ? playing : null,

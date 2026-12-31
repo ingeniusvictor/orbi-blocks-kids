@@ -52,6 +52,7 @@ import { resolveBuildSurface, validateAllPlacedPiecesAgainstSurface } from './ut
 import { resolveWorldProfile } from './worlds/energyWorlds/energyWorldRegistry';
 import { NUMBER_BLUEPRINTS, LETTER_BLUEPRINTS, normalizeLearnGhostInstance, LEARN_GHOST_CANONICAL_ROTATION } from './data/educationalCatalog';
 import { Party } from '../../components/Party';
+import { readStorage, writeStorage } from '../../shared/persistence/safeStorage';
 import { takePhoto } from '../figures/figurePhoto';
 import { FigureShelf, FigureWindow, ShelfFigure } from '../figures/FigureShelf';
 import { HeldBar, SelectionBar } from '../figures/GroupBar';
@@ -89,9 +90,13 @@ import BuilderCanvas3D from './components/BuilderCanvas3D';
 import { StorageNotice } from '../../components/StorageNotice';
 import DriveControls from '../livingBuilds/DriveControls';
 import FlightControls from '../flight/FlightControls';
-import { NightButton } from '../livingBuilds/playControls';
+import { HousesButton, NightButton } from '../livingBuilds/playControls';
 import { getRideIcon } from '../livingBuilds/rides';
 import { usePlay } from '../livingBuilds/usePlay';
+import { getFigure } from '../figures/figures';
+import { findRooms } from '../interiors/rooms';
+import WalkBuild from '../walkBuild/WalkBuild';
+import { Tool } from '../walkBuild/tools';
 import { useBack } from '../../shared/device/back';
 import EnergyFace from '../explorer/EnergyFace';
 import WalkControls from '../explorer/WalkControls';
@@ -110,6 +115,8 @@ import { getPortalByWorldId, MULTIVERSE_ENABLED } from '../multiverse/worlds';
 import { findFriendlySpot } from '../littleBuilder/friendlySpot';
 import { LittleActions, LittleColors, LittleTray } from '../littleBuilder/LittleBuilder';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+
+const PHOTOS_REDONE = 'orbi_blocks_photos_redone';
 
 export function adjustColorBrightness(hex: string, percent: number): string {
   const num = parseInt(hex.replace('#', ''), 16);
@@ -889,12 +896,30 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   useEffect(() => setTalking(false), [scenarioId]);
   const { saying, onHeroMoment, onNeighbourSays } = useWorldTalk(portal?.id, blocks, talking || isDevModeActive);
   const HeroIcon = portal ? WORLD_ICONS[portal.id] : null;
+  // Casas por dentro: al construir se les abre el techo, y al pasear ENERGY pone cosas donde está
+  const rooms = React.useMemo(() => findRooms(blocks), [blocks]);
+  const [openHouses, setOpenHouses] = useState(false);
+  const hiddenIds = React.useMemo(() => new Set(openHouses ? rooms.flatMap(room => room.roof) : []), [openHouses, rooms]);
+  /** Donde se apoya lo nuevo: con las casas abiertas, los techos no cuentan. */
+  const visibleBlocks = React.useMemo(() => (hiddenIds.size > 0 ? blocks.filter(block => !hiddenIds.has(block.instanceId)) : blocks), [blocks, hiddenIds]);
+  const [building, setBuilding] = useState(false);
+  const [built, setBuilt] = useState(0);
+  const toolRef = useRef<Tool | null>(null);
+  const noticeTool = React.useCallback((tool: Tool | null) => { toolRef.current = tool; }, []);
   const play = usePlay({
     blocks, selectedId: selectedBlockId, worldId: scenarioId, reducedMotion, spark,
     onStart: () => {
       setSelectedBlockId(null);
       setMobileCatalogOpen(false);
       setMobileControlsOpen(false);
+      setOpenHouses(false);
+      setBuilding(false);
+      setBuilt(0);
+    },
+    onBuild: pieces => {
+      const figureId = toolRef.current?.kind === 'figure' ? toolRef.current.id : null;
+      groups.put(pieces, figureId ?? 'paseo', figureId);
+      setBuilt(count => count + 1);
     }
   });
   const { playing, driving, flying, walking, ride, canWalk } = play;
@@ -916,7 +941,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     [project?.columns, project?.rows, scenarioId]
   );
   const groups = useGroups({
-    blocks, setBlocks, pushHistory, selectedId: selectedBlockId, setSelectedId: setSelectedBlockId, ground,
+    blocks, setBlocks, pushHistory, selectedId: selectedBlockId, setSelectedId: setSelectedBlockId, ground, hidden: hiddenIds,
     viewCenter: viewCenterRef,
     say: setSurfaceNotification,
     onPlaced: ids => setLanding({ ids, still: reducedMotion })
@@ -939,10 +964,20 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     setKeptFigure({ name: figure.name, photo: figure.photo });
     if (!saved) setSurfaceNotification('Este dispositivo no pudo guardarla: dura hasta cerrar el juego.');
   };
+  // Las primeras fotos de «Mis figuras» salieron con los pisos aplastados: se sacan de nuevo, una sola vez
+  useEffect(() => {
+    if (readStorage(PHOTOS_REDONE)) return;
+    void loadOwnFigures().then(async own => {
+      for (const figure of own) await keepFigure({ ...figure, photo: takePhoto({ pieces: figure.pieces }) });
+      writeStorage(PHOTOS_REDONE, '1');
+    });
+  }, []);
   const handlePickFigure = (figure: ShelfFigure) => {
     setShowFigures(false);
     setMobileCatalogOpen(false);
     setPreviewBlock(null);
+    // Un mueble va adentro: las casas se abren solas
+    if (!figure.own && getFigure(figure.id)?.theme === 'home' && figure.id !== 'furnished-house') setOpenHouses(rooms.length > 0);
     groups.take(figure.pieces, figure.own ? null : figure.id, undefined, figure.name);
   };
   // El taller completo se oculta sin desmontarse: la escena 3D y lo que se construye no se reinician
@@ -962,7 +997,8 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   const [mobileControlsOpen, setMobileControlsOpen] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   // Atrás de Android cierra lo que esté más adelante; sin nada abierto, sale del taller
-  const closeFront = playing ? play.stop
+  const closeFront = playing && building ? () => setBuilding(false)
+    : playing ? play.stop
     : talking ? () => setTalking(false)
     : showFigures ? () => setShowFigures(false)
     : showCelebration ? () => setShowCelebration(false)
@@ -1459,7 +1495,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
       startGridY = bestY;
     }
 
-    const startZ = calculateSupportHeight('', definitionId, startGridX, startGridY, 0, blocks, 0, 0, cols, rws);
+    const startZ = calculateSupportHeight('', definitionId, startGridX, startGridY, 0, visibleBlocks, 0, 0, cols, rws);
 
     setPreviewBlock({
       blockDefinitionId: definitionId,
@@ -1522,7 +1558,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
           rotationY: ry,
           mirrored: (previewBlock as any).mirrored
         } as any,
-        nearbyPlacedPieces: blocks,
+        nearbyPlacedPieces: visibleBlocks,
         gridWidth: cols,
         gridDepth: rws,
         maxHorizontalSnap: pivotsOnStud ? 1 : undefined
@@ -1698,7 +1734,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
       if (manualZ) {
         nextZ = Math.max(0, nextZ + dz);
       } else {
-        nextZ = calculateSupportHeight('', previewBlock.blockDefinitionId, nextX, nextY, previewBlock.rotation, blocks, rx, ry, cols, rws);
+        nextZ = calculateSupportHeight('', previewBlock.blockDefinitionId, nextX, nextY, previewBlock.rotation, visibleBlocks, rx, ry, cols, rws);
       }
 
       const trunk = manualZ ? null : fitOnTrunk({
@@ -1837,7 +1873,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     newX = Math.max(0, Math.min(newX, cols - rw));
     newY = Math.max(0, Math.min(newY, rws - rd));
 
-    const newZ = calculateSupportHeight('', target.blockDefinitionId, newX, newY, target.rotation, blocks, rx, ry, cols, rws);
+    const newZ = calculateSupportHeight('', target.blockDefinitionId, newX, newY, target.rotation, visibleBlocks, rx, ry, cols, rws);
 
     const duplicated: BlockInstance = {
       instanceId: `instance_${Math.random().toString(36).substring(2, 11)}_${Date.now()}`,
@@ -1916,7 +1952,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
 
   const littleSpot = (definitionId: string, rotation: number, x: number, y: number, reach: number) =>
     findFriendlySpot({
-      definitionId, rotation, x, y, reach, blocks,
+      definitionId, rotation, x, y, reach, blocks: visibleBlocks,
       columns: project?.columns ?? 24, rows: project?.rows ?? 16, worldId: scenarioId
     });
 
@@ -3424,6 +3460,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
               viewCenterRef={viewCenterRef}
               busy={hasBar}
               playing={playing}
+              hiddenIds={hiddenIds}
               night={night}
               landing={landing}
               simple={isLittle}
@@ -3433,7 +3470,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
               lessonPage={lessonPage}
               onHeroMoment={onHeroMoment}
               onNeighbourSays={onNeighbourSays}
-              hush={talking || !!saying || !!previewBlock || !!groups.held || groups.isPicking}
+              hush={talking || !!saying || !!previewBlock || !!groups.held || groups.isPicking || building}
               bubble={saying && portal && !talking && !arriving && (saying.who === 'hero' || !playing) ? {
                 who: saying.who,
                 content: <WorldBubble saying={saying} hex={saying.who === 'hero' ? portal.hex : '#fb923c'} onAgain={saying.again} />
@@ -3475,6 +3512,19 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                   input={walking.input}
                   onExit={play.stop}
                   ride={play.nearRide ? { icon: getRideIcon(play.nearRide), onBoard: () => play.board(play.nearRide!) } : undefined}
+                />
+                <WalkBuild
+                  walking={walking}
+                  canBuild={play.canBuild}
+                  indoors={play.indoors}
+                  colorId={littleColorId}
+                  onColor={id => { soundManager.playPick(); setLittleColorId(id); }}
+                  built={built}
+                  onUndo={() => { handleUndo(); setBuilt(count => count - 1); }}
+                  isOpen={building}
+                  onOpen={setBuilding}
+                  onTool={noticeTool}
+                  renderPiece={(id, energyId) => <BlockIsometricThumbnail blockId={id} energyId={energyId ?? undefined} />}
                 />
                 {spark && (
                   <SparkBadge
@@ -3567,6 +3617,14 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                 night={night}
                 onToggle={() => { soundManager.playPick(); setNight(!night); }}
                 className={playing ? '!z-40 top-24 mt-1 right-3' : isLittle ? 'top-52 mt-2 right-3' : 'top-28 md:top-16 lg:top-28 right-3'}
+              />
+            )}
+
+            {rooms.length > 0 && !playing && !talking && !isDevModeActive && activeCategory !== 'learn' && (
+              <HousesButton
+                open={openHouses}
+                onToggle={() => { soundManager.playDoor(); setSelectedBlockId(null); setOpenHouses(!openHouses); }}
+                className={isLittle ? 'top-[17.75rem] right-3' : 'top-44 mt-2 md:top-32 md:mt-1 lg:top-44 lg:mt-2 right-3'}
               />
             )}
 

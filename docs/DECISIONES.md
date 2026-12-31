@@ -86,3 +86,7 @@
 | 82 | Una mano quieta no cuenta como segundo dedo | Los niños apoyan la palma al construir | Pruebas en tabletas reales |
 | 83 | Se baja la imagen solo si el juego va lento, por pasos, y se vuelve atrás si no ayudó | Una tableta sencilla necesita fluidez; una buena no debe verse peor | Pruebas en tabletas reales |
 | 84 | Sin toques durante cuatro minutos, la pantalla se apaga como siempre | Alcanza para escuchar una lección y no gasta la batería de una tableta olvidada | Pruebas con niños |
+| 85 | Una casa es cualquier espacio cerrado por paredes y con techo, no una figura especial | Lo hecho a mano vale lo mismo que lo listo | No aplica |
+| 86 | Abrir una casa aparta el techo solo de la vista | La creación no cambia: lo apartado sigue ahí y no se puede atravesar | Nunca |
+| 87 | Paseando se puede poner y deshacer, pero no borrar lo que ya estaba | Un niño no debe romper su ciudad por apretar un botón | Los niños mayores piden romper |
+| 88 | Un mueble busca solo dónde cabe | A los cuatro años no se calculan casillas | Pruebas con niños |

@@ -150,6 +150,17 @@ export const QUALITY_PRESETS: Record<string, QualityPreset> = {
   }
 };
 
+const NOTHING: ReadonlySet<string> = new Set();
+
+/** Dibujo translúcido de lo que está en la mano, en el taller y al pasear. */
+const createHeldFigure = (scene: THREE.Scene) => new HeldFigure(scene, (piece, material) => {
+  const color = getEnergyColorById(piece.colorId);
+  return createPhysicalVisualMesh(
+    getBlockDefinitionById(piece.blockDefinitionId), getBlock3DDimensions(piece.blockDefinitionId), material,
+    parseInt(color.hex.replace('#', '0x')), false, 0, color, CentralSpec, [], false, piece.jointValues, piece.mirrored
+  );
+}, colorId => getEnergyColorById(colorId).hex);
+
 /** Resolución y sombras según el preajuste y lo que aguante el aparato. */
 function applyPicture(renderer: THREE.WebGLRenderer | null, light: THREE.DirectionalLight | undefined, quality: QualityPreset, noShadows: boolean): void {
   const step = PICTURE_STEPS[getPictureStep()];
@@ -3178,6 +3189,8 @@ interface BuilderCanvas3DProps {
   night?: boolean;
   /** Piezas recién puestas: caen, se asientan y suenan al tocar. */
   landing?: Landing | null;
+  /** Techos apartados para ver adentro de las casas. No se ven, no se tocan ni sirven de apoyo. */
+  hiddenIds?: ReadonlySet<string>;
   /** Pequeño constructor: sin consejos escritos ni ejes X/Y/Z. */
   simple?: boolean;
   /** Si existe, la pieza en la mano sigue al dedo y se coloca al soltarla. */
@@ -3244,6 +3257,7 @@ export default function BuilderCanvas3D({
   playing = null,
   night = false,
   landing = null,
+  hiddenIds = NOTHING,
   simple = false,
   onTapPlace,
   onTouchHero,
@@ -3660,6 +3674,8 @@ export default function BuilderCanvas3D({
   } | null>(null);
 
   const blocksRef = useRef<BlockInstance[]>(blocks);
+  /** Lo que se ve: sin los techos apartados. Sobre esto se apoya lo nuevo. */
+  const visibleBlocksRef = useRef<BlockInstance[]>(blocks);
   const selectedBlockIdRef = useRef<string | null>(selectedBlockId);
   const previewBlockRef = useRef<any>(previewBlock);
   const onUpdateBlockRef = useRef(onUpdateBlock);
@@ -3702,9 +3718,10 @@ export default function BuilderCanvas3D({
 
   useEffect(() => {
     blocksRef.current = blocks;
+    visibleBlocksRef.current = hiddenIds.size > 0 ? blocks.filter(block => !hiddenIds.has(block.instanceId)) : blocks;
     selectedBlockIdRef.current = selectedBlockId;
     previewBlockRef.current = previewBlock;
-  }, [blocks, selectedBlockId, previewBlock]);
+  }, [blocks, selectedBlockId, previewBlock, hiddenIds]);
 
   useEffect(() => {
     onUpdateBlockRef.current = onUpdateBlock;
@@ -4425,7 +4442,7 @@ export default function BuilderCanvas3D({
       // Add all currently placed blocks
       const ownerOf = new Map<THREE.Object3D, string>();
       Object.entries(blockMeshesRef.current).forEach(([instanceId, grp]: [string, any]) => {
-        grp.traverse((child: THREE.Object3D) => {
+        if (grp.visible) grp.traverse((child: THREE.Object3D) => {
           if (child instanceof THREE.Mesh && child !== dragPlane && child.userData.isCollision) {
             targets.push(child);
             ownerOf.set(child, instanceId);
@@ -4477,7 +4494,7 @@ export default function BuilderCanvas3D({
           clampedGX,
           clampedGY,
           targetRotation,
-          blocksRef.current,
+          visibleBlocksRef.current,
           rx,
           ry,
           tableWidth,
@@ -4496,7 +4513,7 @@ export default function BuilderCanvas3D({
               rotationY: ry,
               mirrored: preview ? (preview as any).mirrored : false
             } as any,
-            nearbyPlacedPieces: blocksRef.current,
+            nearbyPlacedPieces: visibleBlocksRef.current,
             gridWidth: tableWidth,
             gridDepth: tableDepth
           });
@@ -4512,7 +4529,7 @@ export default function BuilderCanvas3D({
 
         return fitOnTrunk({
           definitionId: targetDefId, x: clampedGX, y: clampedGY, rotation: targetRotation, rotationX: rx, rotationY: ry,
-          blocks: blocksRef.current, columns: tableWidth, rows: tableDepth, worldId: activeScenarioRef.current.id
+          blocks: visibleBlocksRef.current, columns: tableWidth, rows: tableDepth, worldId: activeScenarioRef.current.id
         }) ?? { x: clampedGX, y: clampedGY, z: calculatedZ };
       }
       return null;
@@ -4526,7 +4543,7 @@ export default function BuilderCanvas3D({
         ((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1
       ), camera);
       const targets: THREE.Object3D[] = [tableMesh];
-      Object.values(blockMeshesRef.current).forEach((group: THREE.Group) => group.traverse(child => {
+      Object.values(blockMeshesRef.current).filter((group: THREE.Group) => group.visible).forEach((group: THREE.Group) => group.traverse(child => {
         if (child.userData.isCollision) targets.push(child);
       }));
       const hit = ray.intersectObjects(targets, true)[0];
@@ -4703,7 +4720,7 @@ export default function BuilderCanvas3D({
       raycaster.setFromCamera(new THREE.Vector2(mouseX, mouseY), camera);
 
       // Check intersection with our block groups
-      const blockMeshGroupList = Object.values(blockMeshesRef.current);
+      const blockMeshGroupList = Object.values(blockMeshesRef.current).filter((group: THREE.Group) => group.visible);
       const meshesToTest: THREE.Object3D[] = [];
       blockMeshGroupList.forEach((group: any) => {
         group.traverse((child: THREE.Object3D) => {
@@ -5111,7 +5128,7 @@ export default function BuilderCanvas3D({
           clampedGX,
           clampedGY,
           blockObj.rotation,
-          blocksRef.current,
+          visibleBlocksRef.current,
           rx,
           ry,
           tableWidth,
@@ -7709,13 +7726,7 @@ export default function BuilderCanvas3D({
       heldFigureRef.current = null;
       return;
     }
-    heldFigureRef.current ??= new HeldFigure(scene, (piece, material) => {
-      const color = getEnergyColorById(piece.colorId);
-      return createPhysicalVisualMesh(
-        getBlockDefinitionById(piece.blockDefinitionId), getBlock3DDimensions(piece.blockDefinitionId), material,
-        parseInt(color.hex.replace('#', '0x')), false, 0, color, CentralSpec, [], false, piece.jointValues, piece.mirrored
-      );
-    }, colorId => getEnergyColorById(colorId).hex);
+    heldFigureRef.current ??= createHeldFigure(scene);
     heldFigureRef.current.update(previewAssemblyBlocks, previewAssemblyFits, activeScenario.gridWidth, activeScenario.gridDepth);
   }, [previewAssemblyBlocks, previewAssemblyFits, activeScenario]);
   useEffect(() => () => {
@@ -7749,6 +7760,22 @@ export default function BuilderCanvas3D({
       });
     };
   }, [selectedGroupIds, isPicking, blocks, activeScenario]);
+
+  // ENERGY puso o quitó algo mientras pasea. Va antes del encaje, con las piezas en su lugar definitivo
+  useEffect(() => {
+    const rig = playRigRef.current;
+    if (!(rig instanceof WalkRig)) return;
+    snapMotionRef.current?.finish();
+    lifeRef.current?.stop();
+    rig.setBlocks(blocks);
+  }, [blocks]);
+
+  // Casas abiertas: el techo se aparta y vuelve igual que estaba
+  useEffect(() => {
+    if (playing) return;
+    Object.entries(blockMeshesRef.current).forEach(([id, piece]) => { (piece as THREE.Group).visible = !hiddenIds.has(id); });
+    shadowsStaleRef.current = true;
+  }, [hiddenIds, blocks, playing, activeScenario]);
 
   // Encaje: va después de colocar las piezas, porque mueve sus dibujos
   useEffect(() => {
@@ -7845,7 +7872,7 @@ export default function BuilderCanvas3D({
     }
     const landscape = landscapeRef.current;
     const rig = !('kind' in playing) ? new VehicleRig(playing, getPiece, gridWidth, gridDepth, scene, before.places)
-      : playing.kind === 'walk' ? new WalkRig(playing, getPiece, gridWidth, gridDepth, scene, camera)
+      : playing.kind === 'walk' ? new WalkRig(playing, getPiece, gridWidth, gridDepth, scene, camera, () => createHeldFigure(scene))
       : new FlightRig(playing, getPiece, gridWidth, gridDepth, scene, before.places,
         [...(landscape instanceof WholeLandscape ? landscape.getObstacles() : []), ...getDecorationObstacles(scene, gridWidth, gridDepth)]);
     playRigRef.current = rig;

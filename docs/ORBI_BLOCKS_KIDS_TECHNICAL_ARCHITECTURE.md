@@ -83,6 +83,13 @@ shared/audio/SoundManager         Sonido sintetizado
 - `livingBuilds/figureLife.ts` anima los dibujos de una figura y los deja exactamente donde estaban. `stop()` la interrumpe antes de arrastrar.
 - `livingBuilds/nightSky.ts` mezcla las luces de día guardadas en `userData.day` con la noche. Lo que brilla se marca en el prototipo de la pieza, porque las iguales comparten material.
 
+### Casas por dentro y construir paseando (`features/interiors`, `features/walkBuild`)
+
+- `rooms.ts` recorre desde afuera las casillas libres: lo que no alcanza y tiene algo encima es un interior. Devuelve qué piezas forman el techo.
+- En el taller, `hiddenIds` aparta esos techos: no se ven, no se tocan y no sirven de apoyo, pero `settle` y las reglas de colocación siguen impidiendo atravesarlos.
+- `buildAhead.ts` decide dónde cae lo que ENERGY lleva. `walkRig.ts` lo muestra, lo pide y, con `setBlocks`, suma la pieza nueva al mundo caminable sin releerlo entero.
+- `useGroups.put` es la única entrada de lo puesto paseando. `tools.ts` dice qué se puede llevar y `furniture.ts` tiene los muebles.
+
 ### El aparato (`shared/device`)
 
 - `back.ts`: pila de lo que está abierto. Cada ventana se anota con `useBack`; Atrás cierra la de más arriba.

@@ -16,7 +16,9 @@ Un constructor 3D de maxi bloques para jugar en familia, inspirado en las creaci
 - **¡A rodar!:** los autos y trenes construidos se conducen por el mundo, sin modificar la creación.
 - **¡A volar!:** aviones, helicópteros y cohetes despegan sin poder chocar, y el cohete llega al espacio. ENERGY se sube y se baja de todos.
 - **Una ciudad con vida:** las figuras responden al tocarlas y hay día y noche.
-- **27 figuras listas:** casas, vehículos, un castillo o un dinosaurio, para poner donde se quiera, mover enteras o desarmar.
+- **36 figuras listas:** casas, muebles, vehículos, un castillo o un dinosaurio, para poner donde se quiera, mover enteras o desarmar.
+- **Casas por dentro:** se les abre el techo para amoblarlas, y ENERGY entra caminando.
+- **Construir paseando:** ENERGY pone bloques y muebles delante de él, sin volver al taller.
 - **Mis figuras:** lo que el niño inventa se guarda en el estante y se usa en cualquier mundo.
 - **Héroes vivos:** el de cada energía vuela por su mundo, acompaña a ENERGY y enseña con dibujos y su propia voz.
 - **Vecinos:** se mudan a las casas con puerta, pasean y a veces piden algo con un dibujo.

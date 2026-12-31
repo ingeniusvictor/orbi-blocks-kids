@@ -264,6 +264,42 @@ describe('Pasear — en la escena', () => {
     return found!;
   };
 
+  it('construye sin dejar de pasear: lo puesto se pisa y se choca, y deshacer lo quita', () => {
+    const base = [piece('block_2x2', 2, 2)];
+    const wall = piece('block_alto_1x1', 12, 12);
+    const { scene, getPiece } = build([...base, wall]);
+    const camera = new THREE.PerspectiveCamera(45, 1);
+    camera.position.set(0, 10, 20);
+    const [onBuild, onCanBuild] = [vi.fn(), vi.fn()];
+    const session: WalkSession = {
+      kind: 'walk', blocks: base, cells: TABLE, input: { current: createWalkInput() }, reducedMotion: false, onEvent: vi.fn(),
+      ground: { columns: SIZE, rows: SIZE, worldId: 'mesa-classic' }, onBuild, onCanBuild, start: { x: 10, y: 10, heading: 0 }
+    };
+    const rig = new WalkRig(session, getPiece, SIZE, SIZE, scene, camera);
+    const run = (times: number) => { for (let i = 0; i < times; i++) rig.update(1 / 60, camera, new THREE.Vector3()); };
+    session.input.current.hand = [{ ...piece('block_2x2', 0, 0), instanceId: 'hand' }];
+    run(3);
+    expect(onCanBuild).toHaveBeenLastCalledWith(true);
+    session.input.current.place = true;
+    run(1);
+    expect(onBuild).toHaveBeenCalledOnce();
+    const [put] = onBuild.mock.calls[0][0];
+    expect(put.x).toBeGreaterThan(rig.state.x);
+    expect(put.z).toBe(0);
+    // Mantener el botón no pone dos en el mismo lugar
+    session.input.current.place = true;
+    run(1);
+    expect(onBuild).toHaveBeenCalledOnce();
+
+    const inside = () => isBlocked(rig.world, 12.5, 12.5, 0.5, 0.5, 1.5);
+    expect(inside()).toBe(false);
+    rig.setBlocks([...base, wall]);
+    expect(inside()).toBe(true);
+    rig.setBlocks(base);
+    expect(inside()).toBe(false);
+    rig.dispose();
+  });
+
   it('abre la puerta al acercarse y, al salir, todo queda como estaba', () => {
     const door = piece('orbi_marco_puerta_2x3', 11, 11);
     const { scene, getPiece, session, rig, run, onEvent, before } = start([door]);

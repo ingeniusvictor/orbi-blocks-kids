@@ -37,6 +37,8 @@ interface Options {
   selectedId: string | null;
   setSelectedId: (id: string | null) => void;
   ground: Ground;
+  /** Techos apartados: no sirven de apoyo mientras se ve adentro de las casas. */
+  hidden?: ReadonlySet<string>;
   /** Lo que se está mirando: ahí aparece la figura, y no en el centro de un mundo enorme. */
   viewCenter: React.RefObject<Point | null>;
   say: (message: string) => void;
@@ -45,7 +47,7 @@ interface Options {
 
 const newStamp = () => Date.now().toString(36) + Math.random().toString(36).substring(2, 6);
 
-export function useGroups({ blocks, setBlocks, pushHistory, selectedId, setSelectedId, ground, viewCenter, say, onPlaced }: Options) {
+export function useGroups({ blocks, setBlocks, pushHistory, selectedId, setSelectedId, ground, hidden, viewCenter, say, onPlaced }: Options) {
   // ——— Figura en la mano ———
   const [hand, setHand] = useState<{ pieces: BlockInstance[]; figureId: string | null; home: Point; name?: string } | null>(null);
   const [aim, setAim] = useState<Point | null>(null);
@@ -59,9 +61,9 @@ export function useGroups({ blocks, setBlocks, pushHistory, selectedId, setSelec
   const held = useMemo((): Held | null => {
     if (!hand) return null;
     const corner = cornerFor(hand.pieces, aim ?? hand.home);
-    const spot = settle(hand.pieces, corner.x, corner.y, blocks, ground);
+    const spot = settle(hand.pieces, corner.x, corner.y, blocks, ground, { hidden });
     return { pieces: moveTo(hand.pieces, spot ?? { ...corner, z: 0 }), figureId: hand.figureId, fits: !!spot };
-  }, [hand, aim, blocks, ground, cornerFor]);
+  }, [hand, aim, blocks, ground, hidden, cornerFor]);
 
   const take = (pieces: Omit<BlockInstance, 'instanceId'>[], figureId: string | null, near?: Point, name?: string) => {
     soundManager.playPick();
@@ -71,7 +73,7 @@ export function useGroups({ blocks, setBlocks, pushHistory, selectedId, setSelec
     }));
     const { w, d } = getBox(loose);
     const looking = near ?? viewCenter.current ?? { x: ground.columns / 2, y: ground.rows / 2 };
-    const free = settleNear(loose, looking.x - w / 2, looking.y - d / 2, blocks, ground, 14);
+    const free = settleNear(loose, looking.x - w / 2, looking.y - d / 2, blocks, ground, 14, { hidden });
     setSelectedId(null);
     setAim(null);
     setHand({ pieces: loose, figureId, name, home: free ? { x: free.x + w / 2, y: free.y + d / 2 } : looking });
@@ -96,29 +98,34 @@ export function useGroups({ blocks, setBlocks, pushHistory, selectedId, setSelec
   const place = (point?: Point) => {
     if (!hand) return;
     const corner = cornerFor(hand.pieces, point ?? hand.home);
-    const spot = settle(hand.pieces, corner.x, corner.y, blocks, ground)
-      ?? settleNear(hand.pieces, corner.x, corner.y, blocks, ground, REACH);
+    const spot = settle(hand.pieces, corner.x, corner.y, blocks, ground, { hidden })
+      ?? settleNear(hand.pieces, corner.x, corner.y, blocks, ground, REACH, { hidden });
     if (!spot) {
       soundManager.playError();
       say('Aquí no cabe. ¡Prueba en un lugar más despejado!');
       return;
     }
-    const assemblyId = `asm_${hand.figureId ?? 'copia'}_${newStamp()}`;
+    soundManager.playSave();
+    setSelectedId(put(moveTo(hand.pieces, spot), hand.figureId ?? 'copia', hand.figureId)[0].instanceId);
+    letGo();
+  };
+
+  /** Suma al mundo piezas que ya están en su lugar. Una sola queda suelta; varias, juntas como figura. */
+  const put = (pieces: BlockInstance[], name: string, figureId?: string | null): BlockInstance[] => {
+    const id = `asm_${name}_${newStamp()}`;
     const now = Date.now();
-    const placed = moveTo(hand.pieces, spot).map((piece, i): BlockInstance => ({
+    const placed = pieces.map((piece, i): BlockInstance => ({
       ...piece,
-      instanceId: `${assemblyId}_p${i}_${piece.blockDefinitionId}`,
-      assemblyId,
-      starterBuildType: hand.figureId ?? undefined,
+      instanceId: `${id}_p${i}_${piece.blockDefinitionId}`,
+      assemblyId: pieces.length > 1 ? id : undefined,
+      starterBuildType: figureId ?? undefined,
       createdAt: now,
       updatedAt: now
     }));
-    soundManager.playSave();
     pushHistory(blocks);
     setBlocks([...blocks, ...placed]);
     onPlaced(placed.map(piece => piece.instanceId));
-    setSelectedId(placed[0].instanceId);
-    letGo();
+    return placed;
   };
 
   // ——— Lo elegido ———
@@ -202,7 +209,7 @@ export function useGroups({ blocks, setBlocks, pushHistory, selectedId, setSelec
 
   const spotFor = (group: BlockInstance[], others: BlockInstance[], x: number, y: number): Spot | null => {
     const { w, d } = getBox(group);
-    return settle(group, Math.max(0, Math.min(ground.columns - w, x)), Math.max(0, Math.min(ground.rows - d, y)), others, ground);
+    return settle(group, Math.max(0, Math.min(ground.columns - w, x)), Math.max(0, Math.min(ground.rows - d, y)), others, ground, { hidden });
   };
 
   const drag = useRef<{ from: BlockInstance[]; group: BlockInstance[]; others: BlockInstance[]; moved: boolean } | null>(null);
@@ -320,7 +327,7 @@ export function useGroups({ blocks, setBlocks, pushHistory, selectedId, setSelec
 
   return {
     heldName: hand?.name, keepable,
-    held, take, letGo, turnHeld, nudgeHeld, place, aimAt: setAim,
+    held, take, letGo, turnHeld, nudgeHeld, place, put, aimAt: setAim,
     scope, ids, isGroup, isPicking, figure,
     /** ¿Tiene sentido ofrecer «toda» para lo que se eligió? */
     canChooseWhole: !!selected && (isGroup || getWhole(selected).length > 1),

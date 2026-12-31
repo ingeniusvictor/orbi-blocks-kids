@@ -53,6 +53,10 @@ export class HeldFigure {
     this.root.position.set(box.x - gridWidth / 2, box.z, box.y - gridDepth / 2);
   }
 
+  show(visible: boolean): void {
+    this.root.visible = visible;
+  }
+
   private addPiece(piece: BlockInstance, box: { x: number; y: number; z: number }): void {
     const { colorId, rotation, rotationX = 0, rotationY = 0 } = piece;
     let material = this.materials.get(colorId);
