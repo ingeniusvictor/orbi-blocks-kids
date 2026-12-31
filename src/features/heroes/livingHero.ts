@@ -86,6 +86,9 @@ export class LivingHero {
   private tookOffAt = 0;
   private spot: { at: THREE.Vector3; look: THREE.Vector3; sight: Sight | null; until: number; arrived: boolean; checkAt: number } | null = null;
   private news: HeroNews | null = null;
+  /** Lo que está armando con el niño: lo mira desde un lado, sin taparlo. */
+  private together: Sight | null = null;
+  private lookAgainAt = Infinity;
   private works: HeroNews[] = [];
   private changedAt = 0;
   private lesson: number | null = null;
@@ -139,6 +142,13 @@ export class LivingHero {
     const [wide, high] = [4.5 * this.size + (this.size < 0.7 ? 0.9 : 0), HERO_HEIGHT * 0.5 * this.size + (this.size < 0.7 ? 0.9 : 0.6)];
     const half = new THREE.Vector3(wide, high, this.mode === 'home' ? 3 : wide);
     return ray.intersectsBox(new THREE.Box3(this.at.clone().sub(half), this.at.clone().add(half)));
+  }
+
+  /** Lo que arma con el niño, o `null` al terminar. Mientras dura no se va a mirar otra cosa. */
+  watch(sight: Sight | null): void {
+    this.together = sight;
+    // La cámara se acomoda primero: el mejor lugar depende de desde dónde se mira
+    this.lookAgainAt = sight ? this.clock + 1 : Infinity;
   }
 
   /** Avisa lo nuevo, y todo lo que hay para ir a mirar. */
@@ -293,7 +303,7 @@ export class LivingHero {
       return;
     }
     if (scene.company) return this.accompany(time, scene, scene.company);
-    if (this.news || !this.spot || clock > this.spot.until || (this.spot.arrived && this.spot.sight && clock > this.spot.checkAt && !isWellPlaced(this.spot.at, this.spot.sight, scene.camera))) this.chooseNext(scene);
+    if (this.news || !this.spot || clock > this.lookAgainAt || clock > this.spot.until || (this.spot.arrived && this.spot.sight && clock > this.spot.checkAt && !isWellPlaced(this.spot.at, this.spot.sight, scene.camera))) this.chooseNext(scene);
     const spot = this.spot!;
     this.steer(time, spot.at, SPEED, 2.6);
     if (!spot.arrived && at.distanceTo(spot.at) < 1.6) {
@@ -326,6 +336,12 @@ export class LivingHero {
     this.turn++;
     const fresh = this.news;
     this.news = null;
+    this.lookAgainAt = Infinity;
+    if (this.together) {
+      const { at, radius } = this.together;
+      this.spot = { at: chooseSpot(this.together, camera, this.getTop, 0), look: at.clone(), sight: { at, radius, big: false } as Sight, until: clock + 25, arrived: false, checkAt: clock + 3 };
+      return;
+    }
     const ground: HeroNews = { at: target.clone().setY(1), radius: 2, big: false };
     let sight: HeroNews | null = fresh;
     // Cada tanto da una vuelta grande por el mundo antes de volver a mirar

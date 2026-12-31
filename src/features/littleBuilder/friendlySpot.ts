@@ -20,6 +20,8 @@ export interface FriendlySpotRequest {
   columns: number;
   rows: number;
   worldId: string;
+  /** Lugares que se dejan libres, porque ahí va algo que se está armando. */
+  keepFree?: readonly BlockInstance[];
   /** Hasta cuántas celdas de distancia se busca. */
   reach: number;
 }
@@ -39,7 +41,7 @@ function connects({ definitionId, rotation, x, y, blocks }: FriendlySpotRequest,
  * Un dedo pequeño rara vez acierta la celda exacta: se corrige en vez de rechazar.
  */
 export function findFriendlySpot(request: FriendlySpotRequest): { x: number; y: number; z: number } | null {
-  const { definitionId, rotation, blocks, columns, rows, worldId, reach } = request;
+  const { definitionId, rotation, blocks, columns, rows, worldId, reach, keepFree = [] } = request;
   const { w, d } = getPlacementProfile(definitionId, rotation, 0, 0).dimensions;
   const maxX = columns - w;
   const maxY = rows - d;
@@ -53,8 +55,10 @@ export function findFriendlySpot(request: FriendlySpotRequest): { x: number; y: 
     }
   }
   cells.sort((a, b) => a.distance - b.distance);
+  const kept = keepFree.map(piece => ({ x: piece.x, y: piece.y, ...getPlacementProfile(piece.blockDefinitionId, piece.rotation, 0, 0).dimensions }));
 
   for (const { x, y } of cells) {
+    if (kept.some(spot => spot.x < x + w && x < spot.x + spot.w && spot.y < y + d && y < spot.y + spot.d)) continue;
     const trunk = fitOnTrunk({ definitionId, x, y, rotation, blocks, columns, rows, worldId });
     if (trunk && connects({ ...request, x: trunk.x, y: trunk.y }, trunk.z)) return trunk;
     const z = calculateSupportHeight('', definitionId, x, y, rotation, blocks, 0, 0, columns, rows);

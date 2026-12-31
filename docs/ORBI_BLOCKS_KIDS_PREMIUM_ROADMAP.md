@@ -18,7 +18,7 @@ El automóvil conducible (F3) pasa **antes** que el pulido gráfico completo (F2
 | 🟡 | **F1 Block System** | Mover conjuntos y 36 figuras listas: hecho y VALIDADO en Chrome con mouse y toques simulados. Pendiente: ConstructionGraph y piezas por parámetros | 200 piezas; una torre se mueve entera. **Falta** que Máximo arme una ciudad con las figuras |
 | 6 | **F4 un mundo completo** | Un solo mundo rehecho a fondo; HYDRO es candidato por tener más base | Aprobación del director creativo |
 | 🟡 | **F5 exploración** | Paseo por la creación con ENERGY, diez chispas que buscar, volar, subirse a los vehículos, figuras que responden, noche, vecinos, casas por dentro y construir mientras se pasea: hecho y VALIDADO en Chrome con entradas simuladas | Recorrer una ciudad propia. **Falta** que Máximo lo haga sin ayuda |
-| 🟡 | **F6 aprender y familia** | Lecciones de las once energías, «Mis figuras» y copia de seguridad: hecho y VALIDADO. Pendiente: corregir números y letras, foto y turnos | Las 37 guías se pueden construir |
+| 🟡 | **F6 aprender y familia** | Lecciones de las once energías, primeros pasos con una mano que señala, 33 construcciones con los héroes, contar con bloques, 33 preguntas, «Mis figuras» y copia de seguridad: hecho y VALIDADO con toques simulados. Pendiente: corregir números y letras, foto y turnos | Las 37 guías de números y letras se pueden construir. **Falta** que Máximo haga los primeros pasos solo |
 | 9 | **F7 estudio creativo** | Reglas visuales y miniaventuras, siempre locales | Por definir tras F5 |
 | 10 | **F8 publicación** | Revisión legal, licencias, tabletas reales | Lista de verificación completa |
 

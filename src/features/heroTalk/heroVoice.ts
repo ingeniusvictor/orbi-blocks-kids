@@ -14,6 +14,10 @@ import { Line } from './lessons';
 const FOLDER = 'voces';
 /** Los vecinos comparten una grabación, más aguda o más grave según quién habla. */
 export const NEIGHBOURS = 'vecinos';
+/** ENERGY cuando enseña a jugar y cuenta: es la misma en todos los mundos. */
+export const GUIDE = 'guia';
+/** Frases listas a la vez: cada una ocupa memoria mientras no se suelta. */
+const MOST_READY = 60;
 const ACCENTS = ['es-cl', 'es-419', 'es-mx', 'es-us', 'es-ar', 'es-co', 'es-pe'];
 
 const getSynth = (): SpeechSynthesis | undefined =>
@@ -49,16 +53,24 @@ async function getRecording(heroId: string, { key, text }: Line): Promise<AudioB
     }).then(data => voice.ctx.decodeAudioData(data));
     recordings.set(path, recording);
     recording.catch(() => recordings.delete(path));
+    if (recordings.size > MOST_READY) recordings.delete(recordings.keys().next().value!);
   }
   return recording.catch(() => null);
 }
 
-/** Trae de antemano lo que se va a oír, para que no haya espera. Al cambiar de mundo suelta lo anterior. */
+/** Trae de antemano lo que se va a oír, para que no haya espera. */
 export function prepareVoices(heroId: string, lines: readonly Line[]): void {
-  const kept = [heroId, NEIGHBOURS].map(id => `${FOLDER}/${id}/`);
-  if (heroId !== NEIGHBOURS) recordings.forEach((_, path) => { if (!kept.some(start => path.startsWith(start))) recordings.delete(path); });
   if (soundManager.getVoicesEnabled()) lines.forEach(line => { void getRecording(heroId, line); });
 }
+
+/** Al cambiar de mundo se suelta lo que decía el héroe anterior. */
+export function forgetOtherVoices(heroId: string): void {
+  const kept = [heroId, NEIGHBOURS, GUIDE].map(id => `${FOLDER}/${id}/`);
+  recordings.forEach((_, path) => { if (!kept.some(start => path.startsWith(start))) recordings.delete(path); });
+}
+
+/** Lo que se tarda en leer en voz alta una frase, si nadie la dice. */
+export const getReadingTime = (text: string): number => 2200 + text.split(' ').length * 420;
 
 /** En mayúsculas, algunas voces deletrean los nombres. */
 const SPOKEN: Record<string, string> = {

@@ -45,6 +45,7 @@ export function NightButton({ night, onToggle, className }: { night: boolean; on
       type="button"
       onClick={onToggle}
       aria-label={night ? 'Hacer de día' : 'Hacer de noche'}
+      data-guide="night"
       className={`absolute z-20 size-14 rounded-full border-4 border-white shadow-xl text-2xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer select-none ${night ? 'bg-sky-300' : 'bg-indigo-900'} ${className}`}
     >
       <span aria-hidden>{night ? '☀️' : '🌙'}</span>
@@ -59,6 +60,7 @@ export function HousesButton({ open, onToggle, className }: { open: boolean; onT
       type="button"
       onClick={onToggle}
       aria-label={open ? 'Cerrar las casas' : 'Ver las casas por dentro'}
+      data-guide="houses"
       aria-pressed={open}
       className={`absolute z-20 size-14 rounded-full border-4 border-white shadow-xl text-2xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer select-none ${open ? 'bg-amber-300' : 'bg-emerald-400'} ${className}`}
     >

@@ -90,3 +90,12 @@
 | 86 | Abrir una casa aparta el techo solo de la vista | La creación no cambia: lo apartado sigue ahí y no se puede atravesar | Nunca |
 | 87 | Paseando se puede poner y deshacer, pero no borrar lo que ya estaba | Un niño no debe romper su ciudad por apretar un botón | Los niños mayores piden romper |
 | 88 | Un mueble busca solo dónde cabe | A los cuatro años no se calculan casillas | Pruebas con niños |
+| 89 | Se enseña mostrando con una mano sobre los botones de verdad, y se avanza al hacerlo | Máximo puso piezas sin parar porque nada le decía para qué servía cada cosa. Una lámina con texto no le sirve a quien no lee | Pruebas con niños |
+| 90 | La guía nunca bloquea: todo lo demás se puede tocar, y cerrarla o ignorarla está bien | Guiar sin frenar la creatividad | Nunca |
+| 91 | Al construir juntos importan la pieza y el lugar; el color es una sugerencia | El niño decide cómo se ve lo suyo | No aplica |
+| 92 | Si el niño tapa el lugar que falta, se termina la guía con «tu idea también me gusta» | Su idea va primero | Pruebas con niños |
+| 93 | Con guía, tocar un color no repinta lo que ya se puso | El color es para la pieza que viene; si no, el tronco terminaba verde | No aplica |
+| 94 | Mientras construye no se le habla: consejos y propuestas esperan a que descanse, y tras tres sin respuesta callan | Un juego que habla sin parar cansa, y más con la tableta sola en la mesa | Pruebas con niños |
+| 95 | ENERGY enseña y cuenta en todos los mundos; el héroe propone y habla de lo suyo | Una sola voz conocida para aprender a jugar, y cada energía con su personaje | Pruebas con niños |
+| 96 | Equivocarse en una pregunta solo aparta ese dibujo. No hay puntos, y las cantidades crecen al acertar | Es para descubrir, no un examen | Nunca |
+| 97 | Las torres que se comparan se dibujan todas a la misma escala | Si no, la de dos pisos se veía tan alta como la de cinco y enseñaba mal | No aplica |

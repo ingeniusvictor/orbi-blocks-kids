@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Star, X } from 'lucide-react';
+import { Check, Star, X } from 'lucide-react';
 import { BuildThumbnail } from '../../components/BuildThumbnail';
 import { Party } from '../../components/Party';
 import { soundManager } from '../../shared/audio/SoundManager';
@@ -18,9 +18,11 @@ interface MissionCardProps {
   mission: Mission;
   blocks: BlockInstance[];
   className?: string;
+  /** Hacerla con el héroe, paso a paso. */
+  onTogether?: () => void;
 }
 
-export function MissionCard({ mission, blocks, className = '' }: MissionCardProps) {
+export function MissionCard({ mission, blocks, className = '', onTogether }: MissionCardProps) {
   const [open, setOpen] = useState(false);
   const [party, setParty] = useState(false);
   const picture = useMemo(() => getMissionPicture(mission), [mission]);
@@ -66,6 +68,11 @@ export function MissionCard({ mission, blocks, className = '' }: MissionCardProp
           <BuildThumbnail blocks={picture} backgroundColor="#eaf6ff" />
           <p className="text-center font-display font-black text-lg leading-tight text-indigo-950">{mission.title}</p>
           {dots}
+          {onTogether && (
+            <button type="button" onClick={() => { soundManager.playSnap(); setOpen(false); onTogether(); }} className="mx-auto h-16 pl-4 pr-6 rounded-full border-4 border-white bg-emerald-500 text-white shadow-xl font-display font-black text-xl flex items-center gap-2 cursor-pointer active:scale-95 transition-transform">
+              <Check size={34} strokeWidth={4} aria-hidden />¡Vamos!
+            </button>
+          )}
           <button
             type="button"
             aria-label="Cerrar idea"

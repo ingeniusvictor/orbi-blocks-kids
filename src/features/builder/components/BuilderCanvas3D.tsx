@@ -81,6 +81,8 @@ import { HeroCompany, HeroMoment } from '../../heroes/livingHero';
 import { NeighbourSaying, NeighbourTown } from '../../neighbours/NeighbourTown';
 import { getVoiceLevel } from '../../heroTalk/heroVoice';
 import { HeldFigure } from '../../figures/HeldFigure';
+import { getMiddle, GuideGhost } from '../../guide/GuideGhost';
+import { getGuideBox, getGuideView, isInView } from '../../guide/guideView';
 import { getBox } from '../../figures/groupPlacement';
 import { RestingHand } from '../../../shared/device/restingHand';
 import { FluidityMeter, getPictureStep, PICTURE_STEPS } from '../../../shared/device/fluidity';
@@ -3179,7 +3181,7 @@ interface BuilderCanvas3DProps {
   getDragGroup?: (id: string) => string[];
   onDragGroup?: { start: (ids: string[]) => void; move: (dx: number, dy: number) => void; end: () => void };
   /** Aquí se anota la casilla que está al centro de la vista. */
-  viewCenterRef?: React.MutableRefObject<{ x: number; y: number } | null>;
+  viewCenterRef?: React.MutableRefObject<{ x: number; y: number; toward?: { x: number; y: number } } | null>;
   /** Hay una barra de herramientas abajo: los consejos le dejan el lugar. */
   busy?: boolean;
   /** Mientras existe, la mesa no se edita: el vehículo rueda y la cámara lo sigue. */
@@ -3209,6 +3211,10 @@ interface BuilderCanvas3DProps {
   onNeighbourSays?: (saying: NeighbourSaying | null) => void;
   /** Hay algo en la mano o alguien habla: los vecinos no piden nada por ahora. */
   hush?: boolean;
+  /** Lo que se está enseñando: dónde va la pieza que toca, o qué punto se señala. */
+  guide?: { ghost: BlockInstance | null; point: { x: number; y: number; z: number } | null; whole: readonly BlockInstance[] };
+  /** Aquí se anota dónde se ve ese lugar en la pantalla, o `null` si quedó fuera de la vista. */
+  guideSpotRef?: React.RefObject<{ x: number; y: number } | null>;
   /** El globo de quien habla: va sobre su cabeza. */
   bubble?: { who: 'hero' | 'neighbour'; content: React.ReactNode };
 }
@@ -3267,7 +3273,9 @@ export default function BuilderCanvas3D({
   onHeroMoment,
   onNeighbourSays,
   hush = false,
-  bubble
+  bubble,
+  guide,
+  guideSpotRef
 }: BuilderCanvas3DProps) {
   const hiddenWhilePlaying = playing ? { display: 'none' } : undefined;
   const technicalOverlayStyle = playing || simple || busy ? { display: 'none' } : undefined;
@@ -3697,6 +3705,9 @@ export default function BuilderCanvas3D({
   const figureRef = useRef({ held: false, selectedGroupIds, isPicking, onAimFigure, onPlaceFigure, getDragGroup, onDragGroup });
   figureRef.current = { held: !!previewAssemblyBlocks?.length, selectedGroupIds, isPicking, onAimFigure, onPlaceFigure, getDragGroup, onDragGroup };
   const heldFigureRef = useRef<HeldFigure | null>(null);
+  const guideRef = useRef(guide);
+  guideRef.current = guide;
+  const guideGhostRef = useRef<GuideGhost | null>(null);
 
   // Store lists of meshes for raycasting selection
   const blockMeshesRef = useRef<{ [instanceId: string]: THREE.Group }>({});
@@ -4430,6 +4441,15 @@ export default function BuilderCanvas3D({
       if (!renderer.domElement || !camera) return null;
 
       const rect = renderer.domElement.getBoundingClientRect();
+      // El lugar que brilla atrae a su pieza: con acercarse basta
+      const ghost = guideRef.current?.ghost;
+      if (ghost && previewBlockRef.current?.blockDefinitionId === ghost.blockDefinitionId) {
+        const seen = toScreen(getMiddle(ghost), camera, rect);
+        const side = toScreen({ ...getMiddle(ghost), z: (ghost.z || 0) + 3 }, camera, rect);
+        if (seen && side && Math.hypot(event.clientX - seen.x, event.clientY - seen.y) < Math.max(64, Math.hypot(side.x - seen.x, side.y - seen.y))) {
+          return { x: ghost.x, y: ghost.y, z: ghost.z || 0 };
+        }
+      }
       const mX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
       const mY = -((event.clientY - rect.top) / rect.height) * 2 + 1;
 
@@ -4550,6 +4570,14 @@ export default function BuilderCanvas3D({
       if (!hit) return null;
       const { gridWidth, gridDepth } = activeScenarioRef.current;
       return { x: hit.point.x + gridWidth / 2, y: hit.point.z + gridDepth / 2 };
+    };
+
+    /** Un punto del mundo, en casillas, visto en la pantalla. */
+    const toScreen = ({ x, y, z }: { x: number; y: number; z: number }, eye: THREE.Camera, rect: DOMRect): { x: number; y: number } | null => {
+      const { gridWidth, gridDepth } = activeScenarioRef.current;
+      const seen = new THREE.Vector3(x - gridWidth / 2, z, y - gridDepth / 2).project(eye);
+      if (seen.z > 1 || Math.abs(seen.x) > 0.98 || Math.abs(seen.y) > 0.98) return null;
+      return { x: rect.left + (seen.x + 1) / 2 * rect.width, y: rect.top + (1 - seen.y) / 2 * rect.height };
     };
 
     // Con una figura en la mano, un toque quieto la pone; arrastrar sigue moviendo la cámara
@@ -5324,7 +5352,9 @@ export default function BuilderCanvas3D({
       const pieceMoving = snapMotionRef.current?.update(elapsed) || lifeMoving || isDraggingRef.current || !!groupDrag;
       if (viewCenterRef) {
         const { gridWidth, gridDepth } = activeScenarioRef.current;
-        viewCenterRef.current = { x: controls.target.x + gridWidth / 2, y: controls.target.z + gridDepth / 2 };
+        const [dx, dy] = [camera.position.x - controls.target.x, camera.position.z - controls.target.z];
+        const far = Math.hypot(dx, dy) || 1;
+        viewCenterRef.current = { x: controls.target.x + gridWidth / 2, y: controls.target.z + gridDepth / 2, toward: { x: dx / far, y: dy / far } };
       }
       const playRig = playRigRef.current;
       if (playRig) playRig.update(elapsed, camera, controls.target);
@@ -5429,6 +5459,15 @@ export default function BuilderCanvas3D({
         const living = landscapeRef.current instanceof WholeLandscape ? landscapeRef.current.living : null;
         const head = speakerRef.current === 'neighbour' ? townRef.current?.getSpeaker() : living?.isVisible ? living.getHead() : null;
         placeBubble(bubbleRef.current, containerRef.current, head ?? null, camera);
+      }
+      guideGhostRef.current?.update(elapsed, calmRef.current);
+      if (guideRef.current && guideSpotRef) {
+        const { ghost, point } = guideRef.current;
+        const { gridWidth, gridDepth } = activeScenarioRef.current;
+        guideSpotRef.current = toScreen(
+          ghost ? getMiddle(ghost) : point ?? { x: controls.target.x + gridWidth / 2, y: controls.target.z + gridDepth / 2 + 2, z: 0 },
+          camera, renderer.domElement.getBoundingClientRect()
+        );
       }
       toyRoomRef.current?.follow(camera);
       renderer.render(scene, camera);
@@ -7729,6 +7768,40 @@ export default function BuilderCanvas3D({
     heldFigureRef.current ??= createHeldFigure(scene);
     heldFigureRef.current.update(previewAssemblyBlocks, previewAssemblyFits, activeScenario.gridWidth, activeScenario.gridDepth);
   }, [previewAssemblyBlocks, previewAssemblyFits, activeScenario]);
+
+  // El lugar que se señala, mientras no esté ya la pieza ahí
+  const guideGhost = guide?.ghost ?? null;
+  useEffect(() => {
+    const scene = sceneRef.current;
+    const hero = landscapeRef.current instanceof WholeLandscape ? landscapeRef.current.living : null;
+    if (!scene || !guideGhost) {
+      hero?.watch(null);
+      guideGhostRef.current?.dispose();
+      guideGhostRef.current = null;
+      return;
+    }
+    guideGhostRef.current ??= new GuideGhost(scene, () => createHeldFigure(scene));
+    guideGhostRef.current.show(guideGhost, activeScenario.gridWidth, activeScenario.gridDepth);
+    // Si no se alcanza a ver todo lo que van a armar, la cámara se acomoda
+    const [camera, controls, box, whole] = [cameraRef.current, controlsRef.current, containerRef.current?.getBoundingClientRect(), guideRef.current?.whole ?? []];
+    if (!camera || !controls || !box?.height || whole.length === 0 || playRigRef.current) return;
+    const area = getGuideBox(whole, activeScenario.gridWidth, activeScenario.gridDepth);
+    const { x, y, z } = area.getSize(new THREE.Vector3());
+    hero?.watch({ at: area.getCenter(new THREE.Vector3()).setY(y / 3), radius: Math.max(x, z) / 2 });
+    const panel = document.querySelector('[data-testid="guide-panel"]')?.getBoundingClientRect();
+    const viewport = { width: box.width, height: box.height, top: Math.min(box.height * 0.5, Math.max(150, (panel?.bottom ?? 0) - box.top + 6)), bottom: 100 };
+    if (isInView(area, camera, viewport)) return;
+    const view = getGuideView(area, { position: camera.position, target: controls.target }, viewport, camera.fov);
+    cameraTransitionTokenRef.current += 1;
+    cameraTransitionRef.current = {
+      startPos: camera.position.clone(), endPos: view.position, startTarget: controls.target.clone(), endTarget: view.target,
+      startTime: Date.now(), duration: calmRef.current ? 1 : 900, active: true, token: cameraTransitionTokenRef.current
+    };
+  }, [guideGhost, activeScenario]);
+  useEffect(() => () => {
+    guideGhostRef.current?.dispose();
+    guideGhostRef.current = null;
+  }, []);
   useEffect(() => () => {
     heldFigureRef.current?.dispose();
     heldFigureRef.current = null;

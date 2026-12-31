@@ -46,6 +46,7 @@ export function LittleTray({ activePieceId, colorId, onPick, onDragOut, renderPi
         <button
           key={id}
           type="button"
+          data-piece={id}
           aria-label={label}
           aria-pressed={activePieceId === id}
           onClick={() => onPick(id)}
@@ -91,6 +92,7 @@ export function LittleColors({ colorId, onColor, hidden }: LittleColorsProps) {
           <button
             key={energy.id}
             type="button"
+            data-color={energy.id}
             aria-label={energy.accessibilityLabel}
             aria-pressed={chosen}
             onClick={() => onColor(energy.id)}
@@ -126,6 +128,8 @@ interface LittleActionsProps {
   onExit: () => void;
   onMorePieces: () => void;
   onFigures?: () => void;
+  /** ENERGY muestra cómo se hace algo. */
+  onHelp?: () => void;
   /** Lleva lo tocado a «Mis figuras». Falta si no hay nada que guardar. */
   onKeep?: () => void;
 }
@@ -136,6 +140,11 @@ export function LittleActions(props: LittleActionsProps) {
       <button type="button" aria-label="Volver" onClick={props.onExit} className={`${ROUND} absolute top-3 left-3 z-20 bg-white text-indigo-700`}>
         <House size={32} aria-hidden />
       </button>
+      {props.onHelp && (
+        <button type="button" aria-label="Enséñame a jugar" onClick={props.onHelp} className="absolute top-4 left-[5.25rem] z-20 size-14 rounded-full border-4 border-white bg-violet-600 text-white font-display font-black text-3xl leading-none shadow-xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer max-[420px]:size-12 max-[420px]:left-[4.75rem]">
+          <span aria-hidden>?</span>
+        </button>
+      )}
       {props.onFigures && <button
         type="button"
         aria-label="Figuras"

@@ -11,6 +11,8 @@ import { clearAllProjects } from '../../shared/persistence/indexedDb';
 import { readStorage, writeStorage } from '../../shared/persistence/safeStorage';
 import { areDevToolsEnabled } from '../../shared/devTools';
 import { LITTLE_BUILDER_ENABLED, readBuilderLevel, writeBuilderLevel } from '../littleBuilder/builderLevel';
+import { GUIDE_ENABLED } from '../guide/useGuide';
+import { isGuideQuiet, setGuideQuiet, teachAgain } from '../guide/skills';
 import { BLOCKS } from '../../data/blockCatalog';
 import { forgetAllFigures } from '../figures/ownFigures';
 import { BackupPanel } from './BackupPanel';
@@ -28,6 +30,8 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
   const [reducedMotion, setReducedMotion] = useState(false);
   const [devTools, setDevTools] = useState(areDevToolsEnabled);
   const [littleBuilder, setLittleBuilder] = useState(() => readBuilderLevel() === 'little');
+  const [guideSpeaks, setGuideSpeaks] = useState(() => !isGuideQuiet());
+  const [willTeach, setWillTeach] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [showClearedToast, setShowClearedToast] = useState(false);
   const [clearFailed, setClearFailed] = useState(false);
@@ -82,6 +86,11 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
   const handleToggleLittleBuilder = () => {
     writeBuilderLevel(littleBuilder ? 'explorer' : 'little');
     setLittleBuilder(readBuilderLevel() === 'little');
+  };
+
+  const handleToggleGuide = () => {
+    setGuideQuiet(guideSpeaks);
+    setGuideSpeaks(!isGuideQuiet());
   };
 
   const handleToggleDevTools = () => {
@@ -219,6 +228,36 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
                     }`}
                   >
                     <span className="w-6 h-6 bg-white rounded-full shadow-md" />
+                  </button>
+                </div>
+              )}
+
+              {GUIDE_ENABLED && (
+                <div className="flex flex-col gap-2.5 p-3.5 bg-violet-50 rounded-2xl border border-violet-100">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-col">
+                      <span className="font-display font-bold text-base text-violet-950">ENERGY enseña y propone</span>
+                      <span className="text-xs text-violet-900">Muestra cómo se juega y propone cosas para construir, contar y descubrir. Apagado, solo habla si el niño toca «?» o al héroe.</span>
+                    </div>
+                    <button
+                      onClick={handleToggleGuide}
+                      role="switch"
+                      aria-checked={guideSpeaks}
+                      aria-label="ENERGY enseña y propone"
+                      className={`shrink-0 w-14 h-8 rounded-full transition-colors flex items-center p-1 cursor-pointer ${
+                        guideSpeaks ? 'bg-emerald-500 justify-end' : 'bg-gray-300 justify-start'
+                      }`}
+                    >
+                      <span className="w-6 h-6 bg-white rounded-full shadow-md" />
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={willTeach}
+                    onClick={() => { soundManager.playPick(); setWillTeach(teachAgain()); }}
+                    className="self-start min-h-12 px-4 rounded-full bg-violet-600 text-white font-display font-black text-sm cursor-pointer active:scale-95 transition-transform disabled:bg-emerald-600 disabled:cursor-default"
+                  >
+                    {willTeach ? 'Listo: la próxima vez empieza a enseñar' : 'Enseñar a jugar desde el principio'}
                   </button>
                 </div>
               )}

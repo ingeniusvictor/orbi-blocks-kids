@@ -53,6 +53,16 @@ export class HeldFigure {
     this.root.position.set(box.x - gridWidth / 2, box.z, box.y - gridDepth / 2);
   }
 
+  /** Un lugar señalado: se aclara y se oscurece despacio, para que se note sobre cualquier suelo. */
+  breathe(opacity: number, light: number): void {
+    this.materials.forEach(material => {
+      material.opacity = opacity;
+      material.emissive.setHex(0xffffff);
+      material.emissiveIntensity = light;
+    });
+    this.rug.visible = false;
+  }
+
   show(visible: boolean): void {
     this.root.visible = visible;
   }

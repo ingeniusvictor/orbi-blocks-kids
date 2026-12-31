@@ -7,7 +7,8 @@ Cada mundo tiene un héroe de su energía. Nueve usan los modelos GLB del direct
 - **En su pedestal** son gigantes: saludan, piensan, bailan y miran a quien juega.
 - **Vuelan por el mundo**, más chicos, para mirar lo que se construye. Se ponen al fondo y a un lado, por encima de los techos.
 - **Acompañan a ENERGY** cuando pasea, conduce o vuela.
-- **Enseñan** si se los toca: cuatro ventanas, con su energía dibujada alrededor. La cuarta propone la idea de su mundo.
+- **Hacen cosas con el niño** si se los toca: tres construcciones paso a paso, contar, preguntas y su lección de cuatro ventanas, con su energía dibujada alrededor.
+- **Proponen** cuando las manos descansan: un dibujo, su voz y «¡Vamos!».
 - Con movimiento reducido se quedan de pie, y enseñan igual.
 
 ## Qué hace falta para añadir uno
@@ -33,7 +34,7 @@ El juego rebaja el metal de los modelos y los hace brillar un poco con sus propi
 
 ## Las voces
 
-Todo lo que dicen está en `src/features/heroTalk/lessons.ts`, y lo de los vecinos en `src/features/neighbours/wishes.ts`. Las grabaciones están en `public/voces`, una carpeta por personaje.
+Lo que cuentan está en `src/features/heroTalk/lessons.ts`; lo que construyen, preguntan y enseñan a hacer, en `src/features/guide` (`builds.ts`, `questions.ts`, `maths.ts`, `skills.ts` y `guideLines.ts`), y lo de los vecinos en `src/features/neighbours/wishes.ts`. Las grabaciones están en `public/voces`, una carpeta por personaje.
 
 - **Cambiar una frase:** editarla y ejecutar `python3 scripts/voces/grabar.py <carpeta del modelo>`. Solo graba lo que cambió. Mientras tanto esa frase la dice la voz del aparato, y una prueba avisa.
 - **Cambiar una voz:** ajustar su línea en `VOICES`, dentro de ese archivo (mezcla, velocidad y tono), y grabar con `--todo`.

@@ -21,6 +21,7 @@ Un constructor 3D de maxi bloques para jugar en familia, inspirado en las creaci
 - **Construir paseando:** ENERGY pone bloques y muebles delante de él, sin volver al taller.
 - **Mis figuras:** lo que el niño inventa se guarda en el estante y se usa en cualquier mundo.
 - **Héroes vivos:** el de cada energía vuela por su mundo, acompaña a ENERGY y enseña con dibujos y su propia voz.
+- **Guía para empezar:** una mano muestra cómo se juega, paso a paso, y los héroes construyen con el niño, cuentan y hacen preguntas de su energía.
 - **Vecinos:** se mudan a las casas con puerta, pasean y a veces piden algo con un dibujo.
 - **Copia de seguridad:** un adulto guarda todo en un archivo y lo lleva a otro dispositivo.
 - Guías para números y letras, galería con miniaturas y zona de adultos.

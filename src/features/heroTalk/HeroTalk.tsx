@@ -20,13 +20,15 @@ interface HeroTalkProps {
   world: Pick<PortalWorld, 'id' | 'hex' | 'textColor'>;
   lesson: Lesson;
   onClose: () => void;
+  /** Empieza la idea de la última ventana, paso a paso. */
+  onBuild?: () => void;
   /** Qué ventana se ve: el héroe acompaña con sus gestos. */
   onPage?: (page: number) => void;
 }
 
 const ROUND = 'shrink-0 size-16 rounded-full border-4 border-white shadow-xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer';
 
-export function HeroTalk({ world, lesson, onClose, onPage }: HeroTalkProps) {
+export function HeroTalk({ world, lesson, onClose, onBuild, onPage }: HeroTalkProps) {
   const [index, setIndex] = useState(0);
   const [showMore, setShowMore] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -118,7 +120,7 @@ export function HeroTalk({ world, lesson, onClose, onPage }: HeroTalkProps) {
             ref={nextRef}
             type="button"
             aria-label={isLast ? '¡A construir!' : 'Seguir'}
-            onClick={() => { if (isLast) { soundManager.playSnap(); onClose(); } else goTo(index + 1); }}
+            onClick={() => { if (isLast) { soundManager.playSnap(); (onBuild ?? onClose)(); } else goTo(index + 1); }}
             className={`${ROUND} bg-emerald-500 text-white`}
           >
             {isLast ? <Hammer size={28} strokeWidth={3} aria-hidden /> : <ArrowRight size={32} strokeWidth={4} aria-hidden />}

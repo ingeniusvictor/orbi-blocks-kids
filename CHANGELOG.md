@@ -1,6 +1,22 @@
 # Cambios
 
-Todo lo de abajo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 31-12-2026, salvo la app misma. `main` no lo incluye.
+Desde «Casas por dentro» hacia abajo todo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 31-12-2026, salvo la app misma. `main` no lo incluye.
+
+## Guía y aprender, versión 3 (0.3), todavía sin publicar
+
+### Añadido
+- **ENERGY enseña a jugar.** La primera vez, una mano muestra seis cosas de a una: llevar una pieza a la mesa, cambiar de color, poner una encima de otra, mirar alrededor, abrir «Figuras» y llamar al héroe. Avanza cuando el niño lo hace, y se puede cerrar con la X.
+- **Consejos a su tiempo.** Pasear, manejar, girar, deshacer, mover, borrar, la noche, abrir las casas y guardar se enseñan cuando sirven y solo si aún no se usaron. El botón **«?»** enseña lo siguiente en cualquier momento.
+- **Construir juntos, paso a paso.** Al tocar al héroe se elige entre tres cosas de su energía: 33 en total, como un molino, una represa, un imán o un semáforo. Se ve brillar el lugar de cada pieza, la mano muestra el color y la pieza, se cuenta en voz alta y al final el héroe explica qué tiene que ver con su energía.
+- **Contar con bloques:** diez juegos en la mesa (poner tres, una torre de cuatro, una alta y una baja, buscar el triángulo), cuatro cosas para armar que muestran mitades, patrones, tamaños y simetría, y preguntas con dibujos que crecen de a poco hasta diez.
+- **33 preguntas de energía**, tres por héroe, que se responden tocando un dibujo.
+- **Los colores se presentan.** La primera vez que se elige uno, su héroe dice quién es.
+- **Los héroes proponen de verdad:** muestran un dibujo y un botón «¡Vamos!», y si se acepta empiezan juntos. La idea de cada mundo también se puede hacer así.
+- **Zona de adultos:** volver a enseñar desde el principio, o que ENERGY solo hable si le preguntan.
+- 419 grabaciones nuevas, hechas en el computador como las anteriores.
+
+### Cambiado
+- Tocar al héroe abre «¿Qué hacemos juntos?». Su lección está ahí mismo, con su dibujo.
 
 ## Casas por dentro, versión 2 (0.2)
 

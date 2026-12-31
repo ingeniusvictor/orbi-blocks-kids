@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import * as THREE from 'three';
 import { isPlacementValid3D } from '../features/builder/engine/builderEngine3D';
+import { getGuideLines, getHeroGuideLines, GUIDE } from '../features/guide/guideLines';
 import { HeroTalk } from '../features/heroTalk/HeroTalk';
 import { NEIGHBOURS, pickVoice, say } from '../features/heroTalk/heroVoice';
 import { getAllLines, getLesson, getLine } from '../features/heroTalk/lessons';
@@ -124,7 +125,10 @@ describe('La voz', () => {
 
   it('cada frase está grabada, con el mismo texto que se lee', () => {
     const book = JSON.parse(readFileSync('public/voces/frases.json', 'utf8'));
-    const voices = { ...Object.fromEntries(PORTAL_WORLDS.map(({ id }) => [id, getAllLines(getLesson(id)!)])), [NEIGHBOURS]: getNeighbourLines() };
+    const voices = {
+      ...Object.fromEntries(PORTAL_WORLDS.map(({ id }) => [id, [...getAllLines(getLesson(id)!), ...getHeroGuideLines(id)]])),
+      [NEIGHBOURS]: getNeighbourLines(), [GUIDE]: getGuideLines()
+    };
     let bytes = 0;
     Object.entries(voices).forEach(([who, lines]) => {
       expect(Object.keys(book[who]).sort(), who).toEqual(lines.map(({ key }) => key).sort());
@@ -133,8 +137,8 @@ describe('La voz', () => {
         bytes += statSync(`public/voces/${who}/${key}.mp3`).size;
       });
     });
-    // Todas juntas pesan menos que dos héroes
-    expect(bytes).toBeLessThan(6_000_000);
+    // Se descargan de a una, cuando se van a oír
+    expect(bytes).toBeLessThan(14_000_000);
   });
 
   it('sin grabación la dice el aparato: cada ventana, otra vez si se pide, y calla al cerrar', async () => {

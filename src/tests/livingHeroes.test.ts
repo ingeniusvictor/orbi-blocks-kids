@@ -206,6 +206,22 @@ describe('Un héroe vivo', () => {
     expect(said.length).toBeLessThanOrEqual(13);
   });
 
+  it('mientras arman algo juntos lo mira desde un lado, sin taparlo ni irse', () => {
+    const { hero, scene, run } = create();
+    const site = { at: new THREE.Vector3(2, 1, 3), radius: 3 };
+    hero.notice({ ...site, big: false }, []);
+    run(12);
+    hero.watch(site);
+    run(4);
+    run(40, () => {
+      const seen = placeOf(hero).project(scene.camera);
+      const place = site.at.clone().project(scene.camera);
+      expect(Math.abs(seen.x - place.x)).toBeGreaterThan(0.12);
+      expect(placeOf(hero).distanceTo(site.at)).toBeLessThan(18);
+    });
+    hero.watch(null);
+  });
+
   it('vuela por encima de lo que encuentra', () => {
     const wall = (x: number, z: number, reach: number) => (Math.abs(z + 12) < 2 + reach ? 14 : 0) + Math.abs(x) * 0;
     const { hero, run } = create(wall as unknown as () => number);

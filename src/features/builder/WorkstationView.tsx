@@ -69,7 +69,7 @@ import { saveProject, getProject, retryUnsavedProjects, CURRENT_SCHEMA_VERSION }
 import { areDevToolsEnabled } from '../../shared/devTools';
 import { OrbiConnectorSpec } from './specs/orbiConnectorSpec';
 import { CALIBRATION_BLOCKS, CALIBRATION_PREVIEW } from './specs/calibrationCases';
-import { Sliders, RefreshCw, Eye } from 'lucide-react';
+import { Sliders, RefreshCw, Eye, Star } from 'lucide-react';
 import { BlockInstance, BuildProject, LearnGhostInstance, LearnGhostRotation, GeometryTemplateKey } from '../../types';
 import {
   createBlockInstance3D,
@@ -100,6 +100,13 @@ import { Tool } from '../walkBuild/tools';
 import { useBack } from '../../shared/device/back';
 import EnergyFace from '../explorer/EnergyFace';
 import WalkControls from '../explorer/WalkControls';
+import { getIdeaBuild, getBuilds } from '../guide/builds';
+import { GuideHand } from '../guide/GuideHand';
+import { GuidePanel } from '../guide/GuidePanel';
+import { HeroMenu } from '../guide/HeroMenu';
+import { Quiz } from '../guide/Quiz';
+import { doneTogether, PlayView } from '../guide/skills';
+import { GUIDE_ENABLED, useGuide } from '../guide/useGuide';
 import { HeroTalk } from '../heroTalk/HeroTalk';
 import { useWorldTalk } from '../heroTalk/useWorldTalk';
 import { WorldBubble } from '../heroTalk/WorldBubble';
@@ -894,7 +901,9 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   const [lessonPage, setLessonPage] = useState(0);
   const [arriving, setArriving] = useState(false);
   useEffect(() => setTalking(false), [scenarioId]);
-  const { saying, onHeroMoment, onNeighbourSays } = useWorldTalk(portal?.id, blocks, talking || isDevModeActive);
+  // Quien enseña y quien comenta no hablan a la vez
+  const [guiding, setGuiding] = useState(false);
+  const { saying, onHeroMoment, onNeighbourSays } = useWorldTalk(portal?.id, blocks, talking || isDevModeActive || guiding);
   const HeroIcon = portal ? WORLD_ICONS[portal.id] : null;
   // Casas por dentro: al construir se les abre el techo, y al pasear ENERGY pone cosas donde está
   const rooms = React.useMemo(() => findRooms(blocks), [blocks]);
@@ -946,6 +955,24 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     say: setSurfaceNotification,
     onPlaced: ids => setLanding({ ids, still: reducedMotion })
   });
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
+  /** Lo que ENERGY y el héroe del mundo enseñan, construyen con el niño y le proponen. */
+  const [looks, setLooks] = useState(0);
+  const guideSpotRef = useRef<{ x: number; y: number } | null>(null);
+  const holding = previewBlock?.blockDefinitionId ?? null;
+  const playKind = walking ? 'walk' as const : driving ? 'drive' as const : flying ? 'fly' as const : null;
+  const playView = React.useMemo((): PlayView => ({
+    blocks, holding, holdingFigure: !!groups.held, colorId: littleColorId, selected: !!selectedBlockId, shelfOpen: showFigures,
+    playing: playKind, ride: ride?.kind ?? null, rooms: rooms.length, canUndo: historyPast.length > 0, looks
+  }), [blocks, holding, groups.held, littleColorId, selectedBlockId, showFigures, playKind, ride?.kind, rooms.length, historyPast.length, looks]);
+  const guide = useGuide({
+    worldId: portal?.id, now: playView, ground, viewCenter: viewCenterRef, isLittle, othersTalk: !!saying,
+    busy: talking || arriving || isDevModeActive || activeCategory === 'learn' || showFigures || showCelebration || showClearConfirm || building
+  });
+  useEffect(() => setGuiding(guide.active), [guide.active]);
+  /** Se está armando algo paso a paso. */
+  const isFollowing = !!guide.view?.steps;
+  useEffect(() => { if (isFollowing) setSelectedBlockId(null); }, [isFollowing]);
   /** Lo inventado va al estante con su foto, para usarlo otra vez en cualquier mundo. */
   const [keptFigure, setKeptFigure] = useState<{ name: string; photo: string } | null>(null);
   const handleKeepFigure = async () => {
@@ -989,17 +1016,18 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     setMobileCatalogOpen(false);
     setMobileControlsOpen(false);
     soundManager.playGiggle();
-    setTalking(true);
+    if (GUIDE_ENABLED && !talking) guide.openMenu();
+    else setTalking(true);
   };
 
   useEffect(() => () => soundManager.stopMotor(), []);
   const [mobileCatalogOpen, setMobileCatalogOpen] = useState(false);
   const [mobileControlsOpen, setMobileControlsOpen] = useState(false);
-  const [showClearConfirm, setShowClearConfirm] = useState(false);
   // Atrás de Android cierra lo que esté más adelante; sin nada abierto, sale del taller
   const closeFront = playing && building ? () => setBuilding(false)
     : playing ? play.stop
     : talking ? () => setTalking(false)
+    : guide.menu || guide.quiz ? guide.closeWindows
     : showFigures ? () => setShowFigures(false)
     : showCelebration ? () => setShowCelebration(false)
     : keptFigure ? () => setKeptFigure(null)
@@ -1517,7 +1545,9 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
         ...curr,
         x,
         y,
-        z
+        z,
+        // En el lugar que brilla, la pieza ya llega mirando para donde va
+        ...isGuidedSpot(curr.blockDefinitionId, x, y)
       };
     });
   };
@@ -1649,7 +1679,8 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     setBlocks((curr) => [...curr, newBlock]);
     setLanding({ ids: [newBlock.instanceId], still: reducedMotion });
     setPreviewBlock(null);
-    setSelectedBlockId(newBlock.instanceId); // Auto-select the newly added piece for immediate edit/tools
+    // Se elige lo recién puesto, para cambiarlo enseguida. Con guía no: lo que sigue es otra pieza
+    setSelectedBlockId(isFollowing ? null : newBlock.instanceId);
   };
 
   const handleCancelPlacement = () => {
@@ -1953,21 +1984,31 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   const littleSpot = (definitionId: string, rotation: number, x: number, y: number, reach: number) =>
     findFriendlySpot({
       definitionId, rotation, x, y, reach, blocks: visibleBlocks,
-      columns: project?.columns ?? 24, rows: project?.rows ?? 16, worldId: scenarioId
+      columns: project?.columns ?? 24, rows: project?.rows ?? 16, worldId: scenarioId, keepFree: guide.reserved
     });
 
-  const handleLittlePick = (definitionId: string) => {
+  /** El lugar que brilla, si es para esta pieza. */
+  const getGuidedSpot = (definitionId: string) => {
+    const { ghost } = guide;
+    return ghost?.blockDefinitionId === definitionId ? { x: ghost.x, y: ghost.y, z: ghost.z || 0, rotation: ghost.rotation } : null;
+  };
+  const isGuidedSpot = (definitionId: string, x: number, y: number) => {
+    const spot = getGuidedSpot(definitionId);
+    return spot && Math.abs(spot.x - x) < 0.01 && Math.abs(spot.y - y) < 0.01 ? spot : null;
+  };
+
+  const handleLittlePick = (definitionId: string, colorId?: string) => {
     const def = getBlockDefinitionById(definitionId);
     const cols = project?.columns ?? 24;
     const rws = project?.rows ?? 16;
     // Si la mesa está llena, la pieza queda igual en la mano para llevarla con el dedo
-    const spot = littleSpot(definitionId, 0, (cols - def.widthUnits) / 2, (rws - def.heightUnits) / 2, Math.max(cols, rws));
+    const spot = getGuidedSpot(definitionId) ?? littleSpot(definitionId, 0, (cols - def.widthUnits) / 2, (rws - def.heightUnits) / 2, Math.max(cols, rws));
     soundManager.playPick();
     groups.letGo();
     groups.clear();
     setPreviewBlock({
       blockDefinitionId: definitionId,
-      colorId: littleColorId ?? def.defaultColor,
+      colorId: colorId ?? littleColorId ?? def.defaultColor,
       rotation: 0,
       ...(spot ?? { x: 0, y: 0, z: 0 })
     });
@@ -1980,7 +2021,8 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
 
   const handleLittleTapPlace = (x: number, y: number) => {
     if (!previewBlock) return;
-    const spot = littleSpot(previewBlock.blockDefinitionId, previewBlock.rotation, x, y, 3);
+    const spot = isGuidedSpot(previewBlock.blockDefinitionId, x, y)
+      ?? littleSpot(previewBlock.blockDefinitionId, previewBlock.rotation, x, y, guide.reserved.length > 0 ? 9 : 3);
     if (spot) placeBlock({ ...previewBlock, ...spot });
     else soundManager.playError();
   };
@@ -2002,7 +2044,8 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
 
   const handleLittleColor = (colorId: string) => {
     setLittleColorId(colorId);
-    if (previewBlock || selectedBlockInstance?.colorId !== colorId) handleChangeColor(colorId);
+    // Con guía, el color es para la pieza que viene: lo ya puesto no se repinta
+    if (previewBlock || (!isFollowing && selectedBlockInstance?.colorId !== colorId)) handleChangeColor(colorId);
     else soundManager.playPick();
   };
 
@@ -3440,6 +3483,8 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
               cameraPosition={project?.cameraPosition}
               cameraTarget={project?.cameraTarget}
               onCameraChange={(pos, tgt) => {
+                const was = project?.cameraPosition;
+                if (!was || Math.hypot(pos.x - was.x, pos.y - was.y, pos.z - was.z) > 0.6) setLooks(count => count + 1);
                 setProject((prev) => {
                   if (!prev) return null;
                   return {
@@ -3468,9 +3513,11 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
               onTouchHero={canTalk ? handleTalk : undefined}
               talking={talking}
               lessonPage={lessonPage}
-              onHeroMoment={onHeroMoment}
+              onHeroMoment={GUIDE_ENABLED ? moment => { if (moment !== 'invite') onHeroMoment(moment); else guide.suggest(); } : onHeroMoment}
+              guide={guide}
+              guideSpotRef={guideSpotRef}
               onNeighbourSays={onNeighbourSays}
-              hush={talking || !!saying || !!previewBlock || !!groups.held || groups.isPicking || building}
+              hush={talking || guide.active || !!saying || !!previewBlock || !!groups.held || groups.isPicking || building}
               bubble={saying && portal && !talking && !arriving && (saying.who === 'hero' || !playing) ? {
                 who: saying.who,
                 content: <WorldBubble saying={saying} hex={saying.who === 'hero' ? portal.hex : '#fb923c'} onAgain={saying.again} />
@@ -3483,6 +3530,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                 type="button"
                 onClick={handleTalk}
                 aria-label={`Hablar con ${lesson.hero}`}
+                data-guide="hero"
                 className={`absolute z-20 size-14 rounded-full border-4 border-white shadow-xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer ${isLittle ? 'top-36 mt-1 right-3' : 'bottom-52 left-3'}`}
                 style={{ backgroundColor: portal.hex, color: portal.textColor }}
               >
@@ -3490,13 +3538,46 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                 <span className="absolute -bottom-1 -left-2 size-6 rounded-full rounded-tr-none bg-white text-indigo-900 font-black text-sm leading-6 text-center shadow" aria-hidden>…</span>
               </button>
             )}
-            {talking && portal && lesson && <HeroTalk world={portal} lesson={lesson} onPage={setLessonPage} onClose={() => setTalking(false)} />}
+            {talking && portal && lesson && <HeroTalk world={portal} lesson={lesson} onPage={setLessonPage} onClose={() => setTalking(false)} onBuild={GUIDE_ENABLED ? () => { setTalking(false); guide.startBuild(getBuilds(portal.id)[0], portal.id); } : undefined} />}
+            {guide.menu && portal && lesson && (
+              <HeroMenu
+                world={portal}
+                lesson={lesson}
+                done={doneTogether.read()}
+                onBuild={build => guide.startBuild(build, portal.id)}
+                onNumbers={guide.startNumbers}
+                onQuiz={() => guide.startQuiz('energy')}
+                onLesson={() => { guide.closeWindows(); setTalking(true); }}
+                onClose={guide.closeWindows}
+              />
+            )}
+            {guide.quiz && portal && <Quiz world={portal} kind={guide.quiz} narrator={guide.narrator} onClose={guide.closeWindows} />}
+            {guide.view && (
+              <GuidePanel
+                {...guide.view}
+                onAgain={guide.again}
+                onClose={guide.close}
+                piece={guide.view.piece && !previewBlock && (
+                  <button
+                    type="button"
+                    aria-label="Tomar la pieza"
+                    data-guide="piece"
+                    onClick={() => handleLittlePick(guide.view!.piece!.definitionId, guide.view!.piece!.colorId)}
+                    className="size-20 rounded-2xl border-4 border-amber-400 bg-amber-50 p-1 cursor-pointer active:scale-95 transition-transform"
+                  >
+                    <BlockIsometricThumbnail blockId={guide.view.piece.definitionId} energyId={guide.view.piece.colorId} />
+                  </button>
+                )}
+              />
+            )}
+            {guide.party && <Party low picture={<Star size={84} fill="#FFD83D" strokeWidth={1.2} aria-hidden />} onEnd={guide.endParty}>¡Lo hicimos!</Party>}
 
-            {mission && !playing && !talking && !isDevModeActive && activeCategory !== 'learn' && (
+            {mission && !playing && !talking && !guide.active && !isDevModeActive && activeCategory !== 'learn' && (
               <React.Fragment key={mission.id}>
                 <MissionCard
                   mission={mission}
                   blocks={blocks}
+                  onTogether={GUIDE_ENABLED && getIdeaBuild(mission.id) ? () => guide.startBuild(getIdeaBuild(mission.id)!, mission.id) : undefined}
                   className={isLittle ? 'absolute top-20 mt-2 left-3' : `absolute bottom-36 md:bottom-20 left-3 ${hasBar ? 'max-xl:hidden' : ''}`}
                 />
               </React.Fragment>
@@ -3548,6 +3629,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                 onDrive={() => { if (ride) play.board(ride); }}
                 onWalk={canWalk ? play.walk : undefined}
                 onExit={onBack}
+                onHelp={GUIDE_ENABLED && portal ? guide.help : undefined}
                 onMorePieces={() => changeLevel('explorer')}
                 onKeep={groups.keepable.length > 0 && !previewBlock && !groups.held ? () => void handleKeepFigure() : undefined}
                 onFigures={() => {
@@ -4254,6 +4336,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
       {keptFigure && (
         <Party picture={<img src={keptFigure.photo} alt="" width={320} height={240} className="w-56 h-auto" />} onEnd={() => setKeptFigure(null)}>¡{keptFigure.name} está en el estante!</Party>
       )}
+      {guide.view?.cue && <GuideHand cue={guide.view.cue} spotRef={guideSpotRef} />}
       {showFigures && <FigureWindow onPick={handlePickFigure} onClose={() => setShowFigures(false)} />}
 
       {/* Floating Build Surface Adjustments Notification */}

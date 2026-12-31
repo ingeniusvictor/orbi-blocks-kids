@@ -30,6 +30,7 @@ VOICES = {
     'vecinos':  ({'ef_dora': .6, 'af_nova': .15, 'em_alex': .25}, 1.02, 4.6, 1.14, ''),
     'city':     ({'em_alex': .6, 'ef_dora': .4}, 1.0, 5.0, 1.17, 'chorus=0.85:0.9:12:0.22:2.4:1.2'),
 }
+VOICES['guia'] = VOICES['city']  # ENERGY es la misma cuando enseña
 # Cómo se dicen los nombres
 SAID = [('H2NOVA', 'Hache dos Nova'), ('FOTON', 'Fotón'), ('HYDRO', 'Hidro'), ('AERO', 'Aero'), ('TERMO', 'Termo'), ('MAGNE', 'Magne'), ('ATON', 'Atón'),
         ('KINETRIX', 'Kinétrix'), ('QUANTUM', 'Cuántum'), ('GAIA', 'Gaya'), ('ENERGY', 'Énerlli'), ('LED', 'led')]
@@ -53,7 +54,7 @@ def record(kokoro, hero, text, path):
     for sentence in sentences:
         audio, rate = kokoro.create(sentence, voice=style, speed=speed * .94, lang='es-419')
         loud = np.flatnonzero(np.abs(audio) > .012)
-        if len(loud): audio = audio[max(0, loud[0] - 600):loud[-1] + 1400]
+        if len(loud): audio = audio[max(0, loud[0] - 1500):loud[-1] + 1400]
         parts += [audio, np.zeros(int(rate * .26), np.float32)]
     audio = np.concatenate([np.zeros(int(rate * .04), np.float32), *parts[:-1], np.zeros(int(rate * .12), np.float32)])
     with tempfile.NamedTemporaryFile(suffix='.wav') as raw:
@@ -62,7 +63,11 @@ def record(kokoro, hero, text, path):
         chain = [f'asetrate={rate * body:.0f}', f'aresample={rate}', f'rubberband=tempo={1 / body:.4f}:pitch={2 ** (tone / 12) / body:.4f}:formant=preserved:pitchq=quality']
         if effect: chain.append(effect)
         chain += ['highpass=f=85', 'treble=g=1.5:f=5200', 'loudnorm=I=-17:TP=-2:LRA=9', 'aresample=32000']
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', raw.name, '-af', ','.join(chain), '-ac', '1', '-c:a', 'libmp3lame', '-b:a', '56k', path], check=True)
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', raw.name, '-af', ','.join(chain), '-ac', '1', '-c:a', 'libmp3lame', '-b:a', '48k', path], check=True)
+
+
+def keep(done, book):
+    with open(book, 'w') as file: json.dump(done, file, ensure_ascii=False, indent=1, sort_keys=True)
 
 
 def main():
@@ -84,10 +89,11 @@ def main():
             if not every and done.get(hero, {}).get(key) == text and os.path.exists(path): continue
             record(kokoro, hero, text, path)
             done.setdefault(hero, {})[key] = text
+            keep(done, book)
         for extra in set(done.get(hero, {})) - set(lines):
             del done[hero][extra]
             if os.path.exists(os.path.join(OUT, hero, f'{extra}.mp3')): os.remove(os.path.join(OUT, hero, f'{extra}.mp3'))
-        json.dump(done, open(book, 'w'), ensure_ascii=False, indent=1, sort_keys=True)
+        keep(done, book)
         print(hero, len(lines), flush=True)
 
 

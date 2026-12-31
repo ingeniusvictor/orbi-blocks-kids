@@ -12,14 +12,11 @@ import { HeroMoment } from '../heroes/livingHero';
 import { getMission, getMissionProgress } from '../missions/missions';
 import { NeighbourSaying } from '../neighbours/NeighbourTown';
 import { getNeighbourLines, getWishPhoto } from '../neighbours/wishes';
-import { NEIGHBOURS, prepareVoices, say, stopTalking } from './heroVoice';
+import { forgetOtherVoices, getReadingTime, NEIGHBOURS, prepareVoices, say, stopTalking } from './heroVoice';
 import { getAllLines, getLine, getLesson, Line } from './lessons';
 import { Saying } from './WorldBubble';
 
 export interface WorldSaying extends Saying { who: 'hero' | 'neighbour'; /** Un pedido se queda hasta que se cumple o pasa. */ again?: () => void }
-
-/** Lo que se tarda en leer en voz alta un globo, si nadie lo dice. */
-const getReadingTime = (text: string) => 2200 + text.split(' ').length * 420;
 
 export function useWorldTalk(worldId: string | undefined, blocks: BlockInstance[], quiet: boolean): {
   saying: WorldSaying | null;
@@ -45,6 +42,7 @@ export function useWorldTalk(worldId: string | undefined, blocks: BlockInstance[
   useEffect(() => {
     const lesson = getLesson(worldId);
     if (worldId && lesson) {
+      forgetOtherVoices(worldId);
       prepareVoices(worldId, getAllLines(lesson).filter(({ key }) => !/^p\d/.test(key)));
       prepareVoices(NEIGHBOURS, getNeighbourLines());
     }

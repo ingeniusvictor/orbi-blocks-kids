@@ -311,10 +311,12 @@ export const getPhotoPieces = ({ pieces, openPhoto }: Figure): Piece[] => (openP
 export const getFigure = (id?: string | null): Figure | undefined => FIGURES.find(figure => figure.id === id);
 
 /** Dirección de su foto. Lleva una huella de las piezas: si la figura cambia, la foto vieja no sirve. */
-export function getPhotoPath(figure: Figure): string {
-  const { id } = figure;
-  const text = JSON.stringify(getPhotoPieces(figure).map(({ blockDefinitionId, x, y, z, rotation, colorId }) => [blockDefinitionId, x, y, z, rotation, colorId]));
+export const getPhotoPath = (figure: Figure): string => `figuras/${figure.id}-${getMark(getPhotoPieces(figure))}.webp`;
+
+/** Huella de unas piezas: cambia si cambia cualquiera. */
+export function getMark(pieces: readonly Piece[]): string {
+  const text = JSON.stringify(pieces.map(({ blockDefinitionId, x, y, z, rotation, colorId }) => [blockDefinitionId, x, y, z, rotation, colorId]));
   let hash = 5381;
   for (let i = 0; i < text.length; i++) hash = (hash * 33 + text.charCodeAt(i)) >>> 0;
-  return `figuras/${id}-${hash.toString(36)}.webp`;
+  return hash.toString(36);
 }

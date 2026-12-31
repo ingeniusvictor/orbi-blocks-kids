@@ -90,6 +90,17 @@ shared/audio/SoundManager         Sonido sintetizado
 - `buildAhead.ts` decide dónde cae lo que ENERGY lleva. `walkRig.ts` lo muestra, lo pide y, con `setBlocks`, suma la pieza nueva al mundo caminable sin releerlo entero.
 - `useGroups.put` es la única entrada de lo puesto paseando. `tools.ts` dice qué se puede llevar y `furniture.ts` tiene los muebles.
 
+### La guía (`features/guide`)
+
+- `useGuide.ts` es quien acompaña. Hace una sola cosa a la vez (`Activity`): enseñar un paso, construir juntos, un juego en la mesa, proponer o presentar un color. Mira el taller por `PlayView` y nunca cambia las piezas.
+- `skills.ts` tiene los primeros pasos y los consejos: qué se dice, qué se señala, cuándo sirve y cómo se sabe que ya se hizo. Los botones se señalan por su `aria-label` o `data-guide`: si uno cambia de nombre hay que cambiarlo ahí.
+- `builds.ts` tiene las construcciones como pasos. `followBuild.ts` busca un lugar libre y compara la mesa con lo que falta: si se mueve lo ya puesto, lo que falta lo sigue, y si se deshace, vuelve atrás.
+- `GuideGhost.ts` dibuja el lugar que brilla. En `BuilderCanvas3D` ese lugar atrae a su pieza midiendo en la pantalla, y `guideSpotRef` anota dónde se ve para que `GuideHand.tsx` lo señale. `findFriendlySpot` no ocupa lo que está en `keepFree`.
+- `maths.ts` inventa las preguntas de números y `questions.ts` tiene las de energía. `Quiz.tsx` muestra las dos.
+- `useNarrator.ts` dice varias frases seguidas. Mientras la guía está activa, `useWorldTalk` calla.
+- Las fotos de `public/juntos` se sacan con `takePhoto({ pieces: toBlocks(build) })` y llevan una huella de las piezas: si una construcción cambia, una prueba avisa.
+- En este aparato se guarda `orbi_blocks_known_skills` (lo que ya sabe hacer), `orbi_blocks_done_together` y `orbi_blocks_guide`. `GUIDE_ENABLED` en `false` devuelve el juego a como era.
+
 ### El aparato (`shared/device`)
 
 - `back.ts`: pila de lo que está abierto. Cada ventana se anota con `useBack`; Atrás cierra la de más arriba.
