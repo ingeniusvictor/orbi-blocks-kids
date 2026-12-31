@@ -1,8 +1,8 @@
 # Cambios
 
-«Héroes vivos y vecinos» está en prueba, en la rama `feature/heroes-y-vecinos`. Todo lo demás está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 31-12-2026. `main` no incluye nada de esto.
+Todo lo de abajo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 31-12-2026. `main` no lo incluye.
 
-## Héroes vivos y vecinos, 31-12-2026 (en prueba)
+## Héroes vivos y vecinos, 31-12-2026
 
 ### Añadido
 - **Los héroes vuelan.** Despegan de su pedestal con fuego en manos y pies, recorren el mundo y miran lo que se construye: señalan, piensan, aplauden. Al pasear, conducir o volar acompañan a ENERGY. Si se los toca, vuelven a su pedestal y enseñan.
