@@ -3482,9 +3482,9 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
               projectId={project?.projectId}
               cameraPosition={project?.cameraPosition}
               cameraTarget={project?.cameraTarget}
-              onCameraChange={(pos, tgt) => {
+              onCameraChange={(pos, tgt, byHand) => {
                 const was = project?.cameraPosition;
-                if (!was || Math.hypot(pos.x - was.x, pos.y - was.y, pos.z - was.z) > 0.6) setLooks(count => count + 1);
+                if (byHand && (!was || Math.hypot(pos.x - was.x, pos.y - was.y, pos.z - was.z) > 0.6)) setLooks(count => count + 1);
                 setProject((prev) => {
                   if (!prev) return null;
                   return {

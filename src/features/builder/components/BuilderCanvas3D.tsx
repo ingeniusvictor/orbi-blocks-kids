@@ -3160,7 +3160,8 @@ interface BuilderCanvas3DProps {
   projectId?: string;
   cameraPosition?: { x: number; y: number; z: number };
   cameraTarget?: { x: number; y: number; z: number };
-  onCameraChange?: (position: { x: number; y: number; z: number }, target: { x: number; y: number; z: number }) => void;
+  /** `byHand`: la movió quien juega, no el juego. */
+  onCameraChange?: (position: { x: number; y: number; z: number }, target: { x: number; y: number; z: number }, byHand?: boolean) => void;
   learnGhostInstances?: LearnGhostInstance[];
   interactionMode?: "build" | "learn-ghost-edit";
   onSelectGhostInstance?: (id: string | null) => void;
@@ -4264,7 +4265,8 @@ export default function BuilderCanvas3D({
         if (onCameraChangeRef.current) {
           onCameraChangeRef.current(
             { x: camera.position.x, y: camera.position.y, z: camera.position.z },
-            { x: controls.target.x, y: controls.target.y, z: controls.target.z }
+            { x: controls.target.x, y: controls.target.y, z: controls.target.z },
+            true
           );
         }
       }
