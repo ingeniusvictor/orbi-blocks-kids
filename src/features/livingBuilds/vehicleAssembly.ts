@@ -43,7 +43,8 @@ const SIDE_MOUNTED = new Set([
   'avi-04-wing-straight', 'avi-05-wing-curved', 'avi-06-vertical-tail', 'avi-07-propeller-front'
 ]);
 const FRONT_PIECE = 'motion-04-front-curved-2x2';
-const LOCOMOTIVE = 'motion-03-locomotive-chassis-2x4';
+/** Lo que distingue a una locomotora de un auto o un vagón. */
+const LOCOMOTIVE_PARTS = new Set(['motion-03-locomotive-chassis-2x4', 'motion-08-chimney-1x1']);
 /** Separación máxima entre dos chasis cuyos enganches se tocan. */
 const MAX_COUPLING_GAP = 1.01;
 
@@ -216,7 +217,7 @@ function describeVehicle(group: BlockInstance[]): Vehicle | null {
     couplers: chassis.length > 0
       ? { back: Math.min(...chassisAlong) - rear, front: Math.max(...chassisAlong) - rear }
       : null,
-    isLocomotive: chassis.some(b => b.blockDefinitionId === LOCOMOTIVE),
+    isLocomotive: chassis.length > 0 && group.some(b => LOCOMOTIVE_PARTS.has(b.blockDefinitionId)),
     wagons: []
   };
 }

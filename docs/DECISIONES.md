@@ -57,3 +57,9 @@
 | 53 | Con una pieza en la mano, tocar al héroe construye y no abre la ventana | Construir va primero | No aplica |
 | 54 | La voz de prueba es la del aparato y solo si funciona sin internet | Nada de lo que se dice sale del aparato. Suena distinto en cada uno | Se graben las voces |
 | 55 | El vuelo de llegada se ve una vez por mundo y sesión; después, el saludo corto | El director pidió mostrar lo grande que es cada mundo. Repetirlo siempre haría esperar | Pruebas con niños |
+| 56 | Toda figura lista se arma pieza por pieza con las reglas del taller, y una prueba lo comprueba | El director pidió figuras «con base real»: el niño puede desarmarlas y volver a hacerlas | Nunca |
+| 57 | El tren y el avión nuevos no reemplazan a los ya guardados | Nada de lo guardado debe moverse | No aplica |
+| 58 | Una figura se pone al tocar; una pieza suelta se acomoda y se confirma | La figura es grande y se ve bien dónde cae; la pieza pide más precisión | Pruebas con niños |
+| 59 | Al tocar una figura se elige entera; de ahí se pasa a una pieza o a varias | Mover la casa completa es lo más pedido, y desarmarla sigue a un toque | Pruebas con niños |
+| 60 | Las fotos de las figuras son archivos y no dibujos 3D en vivo | Veintisiete dibujos 3D al abrir el estante frenarían una tableta; las fotos pesan 132 KB en total | No aplica |
+| 61 | Los paneles laterales quedan guardados en pantallas de menos de 1.024 puntos, y el de edición hasta 1.280 | En una tableta tapaban casi todo el mundo | Pruebas con niños |

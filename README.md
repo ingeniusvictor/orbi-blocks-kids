@@ -14,7 +14,8 @@ Un constructor 3D de maxi bloques para jugar en familia, inspirado en las creaci
 - **Pasear con ENERGY:** el robot de ORBI camina, salta y flota por la creación, sube escaleras y entra por las puertas.
 - **Chispas escondidas:** una por energía, que ENERGY busca entre lo construido, con pistas de luz y sin reloj.
 - **¡A rodar!:** los autos y trenes construidos se conducen por el mundo, sin modificar la creación.
-- Tren y avión de ejemplo, guías para números y letras, galería con miniaturas y zona de adultos.
+- **27 figuras listas:** casas, vehículos, un castillo o un dinosaurio, para poner donde se quiera, mover enteras o desarmar.
+- Guías para números y letras, galería con miniaturas y zona de adultos.
 
 **Todavía no incluye** aviones que vuelen, mecanismos, otros personajes ni sonido grabado. Ver la [hoja de ruta](docs/ORBI_BLOCKS_KIDS_PREMIUM_ROADMAP.md).
 

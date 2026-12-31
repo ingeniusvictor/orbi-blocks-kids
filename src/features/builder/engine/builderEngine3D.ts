@@ -24,6 +24,9 @@ import {
 
 export const GRID_SIZE_3D = 12; // 12x12 square building board
 
+/** La trompa curva de los vehículos: baja como una rampa, pero su parte alta lleva botones. */
+export const NOSE_ID = 'motion-04-front-curved-2x2';
+
 export interface Block3DDimensions {
   w: number; // width along X
   d: number; // depth along Y (originally heightUnits in 2D)
@@ -252,8 +255,9 @@ function buildPlacementProfile(
   const baseSupport: { x: number; y: number; z: number }[] = [];
   const baseTopAttach: { x: number; y: number; z: number }[] = [];
 
+  const isNose = defId === NOSE_ID;
   const cannotStackOn =
-    template === 'StraightSlopeTemplate' ||
+    (template === 'StraightSlopeTemplate' && !isNose) ||
     template === 'CornerSlopeTemplate' ||
     template === 'WheelTemplate' ||
     template === 'RotorTemplate' ||
@@ -289,7 +293,7 @@ function buildPlacementProfile(
           baseOccupied.push({ x: lx, y: ly, z: lz });
         }
 
-        if (!cannotStackOn) {
+        if (!cannotStackOn && !(isNose && lx > 0)) {
           baseTopAttach.push({ x: lx, y: ly, z: h });
         }
       }
@@ -310,7 +314,7 @@ function buildPlacementProfile(
   const supportCells: { x: number; y: number; z: number }[] = [];
   const topAttachCells: { x: number; y: number; z: number }[] = [];
 
-  if (ed) {
+  if (ed || isNose) {
     supportCells.push(...baseSupport.map(rotateCellToProfile));
     if (!cannotStackOn) {
       topAttachCells.push(...baseTopAttach.map(rotateCellToProfile));
@@ -864,39 +868,6 @@ export function rotateBlock3D(
     return next;
   }
   return null;
-}
-
-/**
- * Gira un conjunto entero un cuarto de vuelta en torno a su centro, sin separar sus piezas.
- * Cada pieza se guarda por la esquina de su caja, así que lo que gira es la caja, no la esquina.
- */
-export function rotateAssemblyQuarterTurn(
-  assembly: BlockInstance[],
-  gridWidth: number,
-  gridDepth: number
-): BlockInstance[] {
-  if (assembly.length === 0) return [];
-  const boxes = assembly.map((block) => {
-    const { w, d } = getPlacementProfile(
-      block.blockDefinitionId, block.rotation || 0, block.rotationX || 0, block.rotationY || 0
-    ).dimensions;
-    return { block, w, d };
-  });
-  const minX = Math.min(...boxes.map(({ block }) => block.x));
-  const minY = Math.min(...boxes.map(({ block }) => block.y));
-  const width = Math.max(...boxes.map(({ block, w }) => block.x + w)) - minX;
-  const depth = Math.max(...boxes.map(({ block, d }) => block.y + d)) - minY;
-
-  // El conjunto girado mide depth x width; todas las piezas comparten el mismo desplazamiento
-  const newMinX = Math.max(0, Math.min(gridWidth - depth, minX + Math.trunc((width - depth) / 2)));
-  const newMinY = Math.max(0, Math.min(gridDepth - width, minY + Math.trunc((depth - width) / 2)));
-
-  return boxes.map(({ block, d }) => ({
-    ...block,
-    x: newMinX + depth - (block.y - minY + d),
-    y: newMinY + (block.x - minX),
-    rotation: stepRotationAngle(block.rotation || 0, 1, 90)
-  }));
 }
 
 /**

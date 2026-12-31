@@ -3,10 +3,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import * as THREE from 'three';
 import AdultsView from '../features/adults/AdultsView';
 import WorkstationView from '../features/builder/WorkstationView';
+import { quarterTurn } from '../features/figures/groupPlacement';
 import { ORBI_MOTION_TRAIN_STARTER_BLOCKS } from '../features/builder/data/motionStarterKit';
 import { ORBI_AVIATION_PLANE_STARTER_BLOCKS } from '../features/builder/data/aviationCatalog';
 import {
-  check3DCellOverlap, getPlacementProfile, getTableFootprint, isPlacementValid3D, isSupported3D, rotateAssemblyQuarterTurn, rotateBlock3D
+  check3DCellOverlap, getPlacementProfile, getTableFootprint, isPlacementValid3D, isSupported3D, rotateBlock3D
 } from '../features/builder/engine/builderEngine3D';
 import { validatePhysicalAssemblyIntegrity, validatePhysicalConnection } from '../features/builder/engine/physicalValidator';
 import { LITTLE_PIECES, readBuilderLevel, writeBuilderLevel } from '../features/littleBuilder/builderLevel';
@@ -120,14 +121,12 @@ describe('Pequeño constructor — girar', () => {
       };
       let turned = start;
       for (let turn = 1; turn <= 4; turn++) {
-        turned = rotateAssemblyQuarterTurn(turned, 48, 48);
+        turned = quarterTurn(turned);
         expect(overlaps(turned), `vuelta ${turn}`).toBe(overlaps(start));
         expect(validatePhysicalAssemblyIntegrity(turned).success, `vuelta ${turn}`).toBe(validatePhysicalAssemblyIntegrity(start).success);
         expect(new Set(turned.map((b, i) => (b.rotation - start[i].rotation + 360) % 360))).toEqual(new Set([(turn * 90) % 360]));
       }
-      const [dx, dy] = [turned[0].x - start[0].x, turned[0].y - start[0].y];
-      expect(Math.abs(dx) <= 1 && Math.abs(dy) <= 1).toBe(true);
-      turned.forEach((b, i) => expect([b.x - dx, b.y - dy, b.z]).toEqual([start[i].x, start[i].y, start[i].z]));
+      turned.forEach((b, i) => expect([b.x, b.y, b.z]).toEqual([start[i].x, start[i].y, start[i].z]));
     }
   );
 });

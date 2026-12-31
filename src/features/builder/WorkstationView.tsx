@@ -40,8 +40,7 @@ import {
   OrbiKidsIconButton,
   OrbiKidsCard,
   OrbiKidsModal,
-  SaveIndicator,
-  OrbiKidsSegmentedControl
+  SaveIndicator
 } from '../../components/OrbiKidsComponents';
 import { BLOCKS, getBlockDefinitionById } from '../../data/blockCatalog';
 import { quantizePlacementCoordinate, getFractionalAnchor, getPlacementStrategyForBlock } from './engine/coordinatePolicy';
@@ -53,9 +52,12 @@ import { getTubularConnections } from './utils/tubular';
 import { resolveBuildSurface, validateAllPlacedPiecesAgainstSurface } from './utils/buildSurface';
 import { resolveWorldProfile } from './worlds/energyWorlds/energyWorldRegistry';
 import { NUMBER_BLUEPRINTS, LETTER_BLUEPRINTS, normalizeLearnGhostInstance, LEARN_GHOST_CANONICAL_ROTATION } from './data/educationalCatalog';
-import { ORBI_MOTION_TRAIN_STARTER_BLOCKS } from './data/motionStarterKit';
-import { ORBI_AVIATION_PLANE_STARTER_BLOCKS } from './data/aviationCatalog';
-import { placeStarterBuildAdditively } from './engine/starterBuildManager';
+import { Figure } from '../figures/figures';
+import { FigureShelf, FigureWindow } from '../figures/FigureShelf';
+import { HeldBar, SelectionBar } from '../figures/GroupBar';
+import { GroupPanel } from '../figures/GroupPanel';
+import { Point, useGroups } from '../figures/useGroups';
+import { PieceFamilies, PieceFamily } from './components/PieceFamilies';
 import { COLORS, getColorById } from '../../data/colorCatalog';
 import { ENERGY_COLORS } from '../../data/energyColorCatalog';
 import { BACKGROUNDS, getBackgroundById } from '../../data/backgrounds';
@@ -71,14 +73,12 @@ import {
   createBlockInstance3D,
   moveBlock3D,
   rotateBlock3D,
-  rotateAssemblyQuarterTurn,
   calculateSupportHeight,
   getRotated3DDimensions,
   getBlock3DDimensions,
   isPlacementValid3D,
   getTableFootprint,
-  getPlacementProfile,
-  check3DCellOverlap
+  getPlacementProfile
 } from './engine/builderEngine3D';
 import { rotateBlock } from './engine/builderEngine';
 import { isFreeYaw } from './engine/pieceTransform';
@@ -97,7 +97,7 @@ import { WORLD_ICONS } from '../multiverse/worldIcons';
 import { createWalkInput, WalkSession } from '../explorer/walkRig';
 import { Landing } from './engine/snapMotion';
 import { createDriveWorld, MAX_SPEED } from '../livingBuilds/driveSimulation';
-import { findVehicles, pickVehicle } from '../livingBuilds/vehicleAssembly';
+import { findVehicles, getTravellingBlockIds, pickVehicle } from '../livingBuilds/vehicleAssembly';
 import { LIVING_BUILDS_ENABLED } from '../livingBuilds/featureFlag';
 import { BuilderLevel, LITTLE_BUILDER_ENABLED, writeBuilderLevel } from '../littleBuilder/builderLevel';
 import { MissionCard } from '../missions/MissionCard';
@@ -640,8 +640,6 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   // Placement Mode State (Ghost/Preview block)
   const [previewBlock, setPreviewBlock] = useState<PreviewBlock | null>(null);
 
-  const [previewAssemblyBlocks, setPreviewAssemblyBlocks] = useState<BlockInstance[] | null>(null);
-  const [previewAssemblyType, setPreviewAssemblyType] = useState<string | null>(null);
 
   // DEV Calibration states
   const [isDevModeActive, setIsDevModeActive] = useState(false);
@@ -667,7 +665,8 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   ]);
 
   // UI state
-  const [activeCategory, setActiveCategory] = useState<'basics' | 'tubular' | 'soft' | 'vehicles' | 'shapes' | 'special' | 'learn'>('basics');
+  const [activeCategory, setActiveCategory] = useState<PieceFamily>('basics');
+  const [showFigures, setShowFigures] = useState(false);
   const [activeMotionSubfilter, setActiveMotionSubfilter] = useState<'all' | 'chassis' | 'train' | 'cabs' | 'accessories'>('all');
   const [activeTubularSubfilter, setActiveTubularSubfilter] = useState<'all' | 'straight' | 'junction' | 'diagonal' | 'curve'>('all');
   const [activeSoftSubfilter, setActiveSoftSubfilter] = useState<'all' | 'lineal' | 'ancho'>('all');
@@ -895,6 +894,33 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   const HeroIcon = portal ? WORLD_ICONS[portal.id] : null;
   const playing = driving || walking;
   const [landing, setLanding] = useState<Landing | null>(null);
+
+  // Undo/Redo History
+  const [historyPast, setHistoryPast] = useState<BlockInstance[][]>([]);
+  const [historyFuture, setHistoryFuture] = useState<BlockInstance[][]>([]);
+  const pushHistory = (currentBlocksState: BlockInstance[]) => {
+    setHistoryPast((prev) => [...prev.slice(-49), currentBlocksState]); // max 50 snapshots
+    setHistoryFuture([]); // clear redo
+  };
+
+  // Figuras en la mano y piezas elegidas juntas
+  const viewCenterRef = useRef<Point | null>(null);
+  const ground = React.useMemo(
+    () => ({ columns: project?.columns ?? 24, rows: project?.rows ?? 16, worldId: scenarioId }),
+    [project?.columns, project?.rows, scenarioId]
+  );
+  const groups = useGroups({
+    blocks, setBlocks, pushHistory, selectedId: selectedBlockId, setSelectedId: setSelectedBlockId, ground,
+    viewCenter: viewCenterRef,
+    say: setSurfaceNotification,
+    onPlaced: ids => setLanding({ ids, still: reducedMotion })
+  });
+  const handlePickFigure = (figure: Figure) => {
+    setShowFigures(false);
+    setMobileCatalogOpen(false);
+    setPreviewBlock(null);
+    groups.take(figure.pieces, figure.id);
+  };
   // El taller completo se oculta sin desmontarse: la escena 3D y lo que se construye no se reinician
   const fullWorkshopStyle = playing || isLittle ? { display: 'none' } : undefined;
   const lastBumpRef = useRef(0);
@@ -925,7 +951,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     });
   };
 
-  const canTalk = !!lesson && !driving && !walking && !previewBlock && !previewAssemblyBlocks && !isDevModeActive && activeCategory !== 'learn';
+  const canTalk = !!lesson && !driving && !walking && !previewBlock && !groups.held && !isDevModeActive && activeCategory !== 'learn';
   const handleTalk = () => {
     if (!canTalk) return;
     setSelectedBlockId(null);
@@ -979,10 +1005,6 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   useEffect(() => () => soundManager.stopMotor(), []);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [celebrationMessage, setCelebrationMessage] = useState('');
-
-  // Undo/Redo History
-  const [historyPast, setHistoryPast] = useState<BlockInstance[][]>([]);
-  const [historyFuture, setHistoryFuture] = useState<BlockInstance[][]>([]);
 
   // Viewport Height for responsive layout adaptation (strictly within 100vh)
   const [viewportHeight, setViewportHeight] = useState(typeof window !== 'undefined' ? window.innerHeight : 800);
@@ -1186,13 +1208,10 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   const [mobileCatalogOpen, setMobileCatalogOpen] = useState(false);
   const [mobileControlsOpen, setMobileControlsOpen] = useState(false);
 
-  // Auto-open mobile controls drawer when block is selected or placed in preview
+  // En el teléfono, los controles tapaban el mundo cada vez que se tocaba una pieza. Lo principal
+  // está en la barra de abajo; el panel solo se abre con su botón y se cierra si no hay nada elegido.
   useEffect(() => {
-    if (!isLittle && (previewBlock || selectedBlockId)) {
-      setMobileControlsOpen(true);
-    } else {
-      setMobileControlsOpen(false);
-    }
+    if (isLittle || (!previewBlock && !selectedBlockId)) setMobileControlsOpen(false);
   }, [isLittle, previewBlock, selectedBlockId]);
 
   // Load project from IndexedDB
@@ -1332,12 +1351,6 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     }
   }, [surfaceNotification]);
 
-  // Push state to undo history
-  const pushHistory = (currentBlocksState: BlockInstance[]) => {
-    setHistoryPast((prev) => [...prev.slice(-49), currentBlocksState]); // max 50 snapshots
-    setHistoryFuture([]); // clear redo
-  };
-
   const handleUndo = () => {
     if (historyPast.length === 0) return;
     soundManager.playPick();
@@ -1345,7 +1358,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     setHistoryPast((prev) => prev.slice(0, -1));
     setHistoryFuture((prev) => [blocks, ...prev]);
     setBlocks(previous);
-    setSelectedBlockId(null);
+    groups.clear();
     setPreviewBlock(null);
   };
 
@@ -1356,142 +1369,8 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     setHistoryFuture((prev) => prev.slice(1));
     setHistoryPast((prev) => [...prev, blocks]);
     setBlocks(next);
-    setSelectedBlockId(null);
+    groups.clear();
     setPreviewBlock(null);
-  };
-
-  const handleStartPreviewStarterBuild = (templateBlocks: BlockInstance[], starterType: string) => {
-    soundManager.playPick();
-
-    const cols = project?.columns ?? 24;
-    const rws = project?.rows ?? 16;
-
-    // Calculate relative bounds of template
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-
-    templateBlocks.forEach((tb) => {
-      const def = getBlockDefinitionById(tb.blockDefinitionId);
-      const w = def?.dimensions?.width || 1;
-      const d = def?.dimensions?.depth || 1;
-      const rot = tb.rotation || 0;
-      const rw = rot === 90 || rot === 270 ? d : w;
-      const rd = rot === 90 || rot === 270 ? w : d;
-
-      minX = Math.min(minX, tb.x);
-      maxX = Math.max(maxX, tb.x + rw);
-      minY = Math.min(minY, tb.y);
-      maxY = Math.max(maxY, tb.y + rd);
-    });
-
-    const spanX = maxX - minX;
-    const spanY = maxY - minY;
-
-    // Center on table
-    const targetOX = Math.max(0, Math.floor((cols - spanX) / 2));
-    const targetOY = Math.max(0, Math.floor((rws - spanY) / 2));
-
-    // Construct tentative new blocks for preview
-    const previewInstances = templateBlocks.map((tb, idx) => {
-      const newX = tb.x - minX + targetOX;
-      const newY = tb.y - minY + targetOY;
-      return {
-        ...tb,
-        instanceId: `preview_p${idx}_${tb.blockDefinitionId}`,
-        x: newX,
-        y: newY,
-        z: tb.z || 0,
-        rotation: tb.rotation || 0,
-        rotationX: tb.rotationX || 0,
-        rotationY: tb.rotationY || 0,
-        colorId: tb.colorId
-      };
-    });
-
-    setPreviewAssemblyBlocks(previewInstances);
-    setPreviewAssemblyType(starterType);
-    setSelectedBlockId(null);
-    setPreviewBlock(null);
-  };
-
-  const handleConfirmPreviewAssembly = () => {
-    if (!previewAssemblyBlocks || !previewAssemblyType) return;
-
-    // Verify validity: check that none of the blocks overlap with existing placed blocks
-    let hasOverlap = false;
-    for (const pBlock of previewAssemblyBlocks) {
-      const pProfile = getPlacementProfile(
-        pBlock.blockDefinitionId,
-        pBlock.rotation || 0,
-        pBlock.rotationX || 0,
-        pBlock.rotationY || 0
-      );
-
-      for (const eBlock of blocks) {
-        const eProfile = getPlacementProfile(
-          eBlock.blockDefinitionId,
-          eBlock.rotation || 0,
-          eBlock.rotationX || 0,
-          eBlock.rotationY || 0
-        );
-
-        if (check3DCellOverlap(pProfile, pBlock.x, pBlock.y, pBlock.z || 0, eProfile, eBlock.x, eBlock.y, eBlock.z || 0)) {
-          hasOverlap = true;
-          break;
-        }
-      }
-      if (hasOverlap) break;
-    }
-
-    if (hasOverlap) {
-      if (soundManager.playError) {
-        soundManager.playError();
-      } else {
-        soundManager.playPick();
-      }
-      setSurfaceNotification('No se puede colocar en esta posición porque se superpone con otras piezas.');
-      return;
-    }
-
-    // Place them for real! Generate real unique assemblyId and instanceIds
-    const uniqueStamp = Date.now().toString(36) + Math.random().toString(36).substring(2, 6);
-    const assemblyId = `asm_${previewAssemblyType}_${uniqueStamp}`;
-
-    const realInstances: BlockInstance[] = previewAssemblyBlocks.map((b, idx) => ({
-      ...b,
-      instanceId: `${assemblyId}_p${idx}_${b.blockDefinitionId}`,
-      assemblyId,
-      starterBuildType: previewAssemblyType,
-      createdAt: Date.now(),
-      updatedAt: Date.now()
-    }));
-
-    // Enforce physical realizability of the whole assembly
-    const integrityRes = validatePhysicalAssemblyIntegrity(realInstances);
-    if (!integrityRes.success) {
-      if (soundManager.playError) {
-        soundManager.playError();
-      }
-      setSurfaceNotification(`Aviso Físico: El conjunto no es físicamente realizable debido a piezas flotantes.`);
-      return;
-    }
-
-    soundManager.playSave();
-    pushHistory(blocks);
-    setBlocks((curr) => [...curr, ...realInstances]);
-    setLanding({ ids: realInstances.map(b => b.instanceId), still: reducedMotion });
-
-    // Exit preview mode
-    setPreviewAssemblyBlocks(null);
-    setPreviewAssemblyType(null);
-  };
-
-  const handleCancelPreviewAssembly = () => {
-    soundManager.playDelete();
-    setPreviewAssemblyBlocks(null);
-    setPreviewAssemblyType(null);
   };
 
   // Auto-save debounced
@@ -1582,8 +1461,10 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     const rws = surface.rows;
 
     // Position preview ghost block at center of dynamic grid initially
-    let startGridX = Math.max(0, Math.floor(cols / 2) - Math.floor(def.widthUnits / 2));
-    let startGridY = Math.max(0, Math.floor(rws / 2) - Math.floor(def.heightUnits / 2));
+    // La pieza aparece donde se está mirando; en un mundo grande el centro puede quedar lejos
+    const looking = viewCenterRef.current ?? { x: cols / 2, y: rws / 2 };
+    let startGridX = Math.max(0, Math.min(cols - def.widthUnits, Math.floor(looking.x) - Math.floor(def.widthUnits / 2)));
+    let startGridY = Math.max(0, Math.min(rws - def.heightUnits, Math.floor(looking.y) - Math.floor(def.heightUnits / 2)));
 
     // If the spawned cell is not valid in the active mask, find a nearby active cell!
     const footprint = getTableFootprint(scenarioId, cols, rws);
@@ -1594,7 +1475,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
       for (let r = 0; r < rws; r++) {
         for (let c = 0; c < cols; c++) {
           if (footprint.activeCellMask[r]?.[c]) {
-            const dist = Math.hypot(c - (cols / 2), r - (rws / 2));
+            const dist = Math.hypot(c - looking.x, r - looking.y);
             if (dist < bestDist) {
               bestDist = dist;
               bestX = c;
@@ -1617,7 +1498,8 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
       z: startZ,
       rotation: 0
     });
-    setSelectedBlockId(null); // Clear selection so they can focus on placement
+    groups.letGo();
+    groups.clear(); // Clear selection so they can focus on placement
   };
 
   // Update Preview coordinates from Canvas interactions (clicks/taps/hovers)
@@ -1789,7 +1671,9 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
       pushHistory(blocks);
     }
     setBlocks((curr) => {
-      let finalBlock = updatedBlock;
+      // Una pieza que se saca de su figura queda suelta
+      const leaves = before?.assemblyId && (before.x !== updatedBlock.x || before.y !== updatedBlock.y || (before.z || 0) !== (updatedBlock.z || 0));
+      let finalBlock = leaves ? { ...updatedBlock, assemblyId: undefined, starterBuildType: undefined } : updatedBlock;
       const def = getBlockDefinitionById(updatedBlock.blockDefinitionId);
       if (def && (def.placementStrategy === 'connector' || updatedBlock.blockDefinitionId === 'HABITAT-03')) {
         const canonical = computeCanonicalPieceOrigin({
@@ -1803,7 +1687,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
           mirrored: updatedBlock.mirrored
         });
         finalBlock = {
-          ...updatedBlock,
+          ...finalBlock,
           x: canonical.x,
           y: canonical.y,
           z: canonical.z
@@ -1814,28 +1698,13 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     });
   };
 
-  const rotateAssemblyBlocks = (assemblyBlocks: BlockInstance[]) =>
-    rotateAssemblyQuarterTurn(assemblyBlocks, project?.columns ?? 24, project?.rows ?? 16);
-
   // D-Pad and directional controllers for both Placement mode & Edit mode
   const handleMoveBlockDirectional = (dx: number, dy: number, dz: number, manualZ = false) => {
     const cols = project?.columns ?? 24;
     const rws = project?.rows ?? 16;
 
-    if (previewAssemblyBlocks) {
-      soundManager.playPick();
-      const updated = previewAssemblyBlocks.map((b) => {
-        let nextX = b.x + dx;
-        let nextY = b.y + dy;
-        nextX = Math.max(0, Math.min(cols - 1, nextX));
-        nextY = Math.max(0, Math.min(rws - 1, nextY));
-        return {
-          ...b,
-          x: nextX,
-          y: nextY
-        };
-      });
-      setPreviewAssemblyBlocks(updated);
+    if (groups.held) {
+      groups.nudgeHeld(dx, dy);
       return;
     }
 
@@ -1872,69 +1741,16 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
       return;
     }
 
+    if (groups.isGroup) {
+      groups.nudge(dx, dy);
+      return;
+    }
     if (!selectedBlockId) return;
     const target = blocks.find((b) => b.instanceId === selectedBlockId);
     if (!target) return;
 
     soundManager.playPick();
     pushHistory(blocks);
-
-    if (target.assemblyId) {
-      // Move all blocks sharing this assemblyId
-      const assemblyBlocks = blocks.filter((b) => b.assemblyId === target.assemblyId);
-      const otherBlocks = blocks.filter((b) => b.assemblyId !== target.assemblyId);
-
-      const movedAssembly = assemblyBlocks.map((b) => {
-        let nextX = b.x + dx;
-        let nextY = b.y + dy;
-        nextX = Math.max(0, Math.min(cols - 1, nextX));
-        nextY = Math.max(0, Math.min(rws - 1, nextY));
-        return {
-          ...b,
-          x: nextX,
-          y: nextY,
-          z: b.z
-        };
-      });
-
-      // Verify no overlaps
-      let hasOverlap = false;
-      for (const tBlock of movedAssembly) {
-        const tProfile = getPlacementProfile(
-          tBlock.blockDefinitionId,
-          tBlock.rotation || 0,
-          tBlock.rotationX || 0,
-          tBlock.rotationY || 0
-        );
-
-        for (const eBlock of otherBlocks) {
-          const eProfile = getPlacementProfile(
-            eBlock.blockDefinitionId,
-            eBlock.rotation || 0,
-            eBlock.rotationX || 0,
-            eBlock.rotationY || 0
-          );
-
-          if (check3DCellOverlap(tProfile, tBlock.x, tBlock.y, tBlock.z || 0, eProfile, eBlock.x, eBlock.y, eBlock.z || 0)) {
-            hasOverlap = true;
-            break;
-          }
-        }
-        if (hasOverlap) break;
-      }
-
-      if (!hasOverlap) {
-        setBlocks((curr) =>
-          curr.map((b) => {
-            const match = movedAssembly.find((m) => m.instanceId === b.instanceId);
-            return match ? match : b;
-          })
-        );
-      } else {
-        setSurfaceNotification('No se puede mover el conjunto ahí: superposición con otras piezas.');
-      }
-      return;
-    }
 
     const moved = moveBlock3D(target, dx, dy, dz, blocks, manualZ, cols, rws, scenarioId);
     const deltaX = moved.x - target.x;
@@ -1943,7 +1759,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
 
     setBlocks((curr) =>
       curr.map((b) => {
-        if (b.instanceId === selectedBlockId) return moved;
+        if (b.instanceId === selectedBlockId) return { ...moved, assemblyId: undefined, starterBuildType: undefined };
         if (b.parentPieceInstanceId === selectedBlockId) {
           return {
             ...b,
@@ -1959,17 +1775,17 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   };
 
   const handleRotateAxis = (axis: 'X' | 'Y' | 'Z', stepAngle: 45 | 90 = 45) => {
-    soundManager.playRotate();
     const cols = project?.columns ?? 24;
     const rws = project?.rows ?? 16;
 
-    if (previewAssemblyBlocks) {
+    if (groups.held || groups.isGroup) {
       if (axis !== 'Z') return;
-      const rotated = rotateAssemblyBlocks(previewAssemblyBlocks);
-      setPreviewAssemblyBlocks(rotated);
+      if (groups.held) groups.turnHeld();
+      else groups.turn();
       return;
     }
 
+    soundManager.playRotate();
     if (previewBlock) {
       let rz = previewBlock.rotation;
       let rx = (previewBlock as any).rotationX || 0;
@@ -2010,53 +1826,6 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     const target = blocks.find((b) => b.instanceId === selectedBlockId);
     if (!target) return;
 
-    if (target.assemblyId) {
-      if (axis !== 'Z') return;
-      pushHistory(blocks);
-      const assemblyBlocks = blocks.filter((b) => b.assemblyId === target.assemblyId);
-      const otherBlocks = blocks.filter((b) => b.assemblyId !== target.assemblyId);
-
-      const rotatedAssembly = rotateAssemblyBlocks(assemblyBlocks);
-
-      // Verify overlaps against otherBlocks
-      let hasOverlap = false;
-      for (const tBlock of rotatedAssembly) {
-        const tProfile = getPlacementProfile(
-          tBlock.blockDefinitionId,
-          tBlock.rotation || 0,
-          tBlock.rotationX || 0,
-          tBlock.rotationY || 0
-        );
-
-        for (const eBlock of otherBlocks) {
-          const eProfile = getPlacementProfile(
-            eBlock.blockDefinitionId,
-            eBlock.rotation || 0,
-            eBlock.rotationX || 0,
-            eBlock.rotationY || 0
-          );
-
-          if (check3DCellOverlap(tProfile, tBlock.x, tBlock.y, tBlock.z || 0, eProfile, eBlock.x, eBlock.y, eBlock.z || 0)) {
-            hasOverlap = true;
-            break;
-          }
-        }
-        if (hasOverlap) break;
-      }
-
-      if (!hasOverlap) {
-        setBlocks((curr) =>
-          curr.map((b) => {
-            const match = rotatedAssembly.find((m) => m.instanceId === b.instanceId);
-            return match ? match : b;
-          })
-        );
-      } else {
-        setSurfaceNotification('No hay suficiente espacio para rotar todo el conjunto.');
-      }
-      return;
-    }
-
     const rotated = rotateBlock3D(target, axis, blocks, cols, rws, scenarioId, stepAngle);
     if (!rotated) {
       soundManager.playError();
@@ -2068,6 +1837,10 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   };
 
   const handleDuplicateSelected = () => {
+    if (groups.isGroup) {
+      groups.copy();
+      return;
+    }
     if (!selectedBlockId) return;
     soundManager.playSave();
 
@@ -2076,74 +1849,6 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
 
     const cols = project?.columns ?? 24;
     const rws = project?.rows ?? 16;
-
-    if (target.assemblyId) {
-      // Duplicate all blocks sharing this assemblyId
-      const assemblyBlocks = blocks.filter((b) => b.assemblyId === target.assemblyId);
-      const uniqueStamp = Date.now().toString(36) + Math.random().toString(36).substring(2, 6);
-      const newAssemblyId = `asm_${target.starterBuildType || 'dup'}_${uniqueStamp}`;
-
-      // Shift duplication coordinate, clamp to board boundaries
-      let shiftX = 2;
-      let shiftY = 2;
-
-      const duplicatedAssembly = assemblyBlocks.map((b, idx) => {
-        let nextX = b.x + shiftX;
-        let nextY = b.y + shiftY;
-
-        nextX = Math.max(0, Math.min(cols - 1, nextX));
-        nextY = Math.max(0, Math.min(rws - 1, nextY));
-
-        return {
-          ...b,
-          instanceId: `${newAssemblyId}_p${idx}_${b.blockDefinitionId}`,
-          assemblyId: newAssemblyId,
-          x: nextX,
-          y: nextY,
-          createdAt: Date.now(),
-          updatedAt: Date.now()
-        };
-      });
-
-      // Verify overlap
-      let hasOverlap = false;
-      for (const tBlock of duplicatedAssembly) {
-        const tProfile = getPlacementProfile(
-          tBlock.blockDefinitionId,
-          tBlock.rotation || 0,
-          tBlock.rotationX || 0,
-          tBlock.rotationY || 0
-        );
-
-        for (const eBlock of blocks) {
-          // Exclude self assembly
-          if (eBlock.assemblyId === target.assemblyId) continue;
-
-          const eProfile = getPlacementProfile(
-            eBlock.blockDefinitionId,
-            eBlock.rotation || 0,
-            eBlock.rotationX || 0,
-            eBlock.rotationY || 0
-          );
-
-          if (check3DCellOverlap(tProfile, tBlock.x, tBlock.y, tBlock.z || 0, eProfile, eBlock.x, eBlock.y, eBlock.z || 0)) {
-            hasOverlap = true;
-            break;
-          }
-        }
-        if (hasOverlap) break;
-      }
-
-      if (hasOverlap) {
-        setSurfaceNotification('No hay espacio suficiente para duplicar el conjunto.');
-        return;
-      }
-
-      pushHistory(blocks);
-      setBlocks((curr) => [...curr, ...duplicatedAssembly]);
-      setSelectedBlockId(duplicatedAssembly[0].instanceId);
-      return;
-    }
 
     const maxZ = blocks.reduce((max, b) => (b.zIndex > max ? b.zIndex : max), 0);
     
@@ -2184,19 +1889,8 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   };
 
   const handleDeleteSelected = () => {
-    if (!selectedBlockId) return;
-    const target = blocks.find((b) => b.instanceId === selectedBlockId);
-    if (!target) return;
-
-    soundManager.playDelete();
-    pushHistory(blocks);
-
-    if (target.assemblyId) {
-      setBlocks((curr) => curr.filter((b) => b.assemblyId !== target.assemblyId));
-    } else {
-      setBlocks((curr) => curr.filter((b) => b.instanceId !== selectedBlockId));
-    }
-    setSelectedBlockId(null);
+    if (groups.ids.length === 0) return;
+    groups.remove();
   };
 
   const handleUngroupSelected = () => {
@@ -2230,11 +1924,8 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
 
     if (!selectedBlockId) return;
     pushHistory(blocks);
-    setBlocks((curr) =>
-      curr.map((b) =>
-        b.instanceId === selectedBlockId ? { ...b, colorId } : b
-      )
-    );
+    const painted = new Set(groups.ids);
+    setBlocks((curr) => curr.map((b) => (painted.has(b.instanceId) ? { ...b, colorId } : b)));
   };
 
   // ——— Pequeño constructor ———
@@ -2243,8 +1934,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     setLevel(next);
     writeBuilderLevel(next);
     setPreviewBlock(null);
-    setPreviewAssemblyBlocks(null);
-    setPreviewAssemblyType(null);
+    groups.letGo();
     setMobileCatalogOpen(false);
     setMobileControlsOpen(false);
     if (next === 'little') {
@@ -2266,7 +1956,8 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     // Si la mesa está llena, la pieza queda igual en la mano para llevarla con el dedo
     const spot = littleSpot(definitionId, 0, (cols - def.widthUnits) / 2, (rws - def.heightUnits) / 2, Math.max(cols, rws));
     soundManager.playPick();
-    setSelectedBlockId(null);
+    groups.letGo();
+    groups.clear();
     setPreviewBlock({
       blockDefinitionId: definitionId,
       colorId: littleColorId ?? def.defaultColor,
@@ -2288,7 +1979,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   };
 
   const handleLittleTurn = () => {
-    if (!previewBlock) {
+    if (groups.held || !previewBlock) {
       handleRotateAxis('Z', 90);
       return;
     }
@@ -2314,8 +2005,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     setBlocks([]);
     setSelectedBlockId(null);
     setPreviewBlock(null);
-    setPreviewAssemblyBlocks(null);
-    setPreviewAssemblyType(null);
+    groups.letGo();
     setShowClearConfirm(false);
     removeLearnGuide();
   };
@@ -2349,6 +2039,12 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
 
   const selectedBlockInstance = blocks.find((b) => b.instanceId === selectedBlockId);
   const mission = MULTIVERSE_ENABLED ? getMission(portal?.id) : undefined;
+  // La barra de abajo reemplaza a los paneles que tapaban el mundo
+  const hasBar = !isLittle && !playing && !talking && !isDevModeActive && activeCategory !== 'learn'
+    && (!!previewBlock || !!groups.held || !!selectedBlockInstance);
+  const pieceName = (id: string) => getBlockDefinitionById(id).nameKey.replace(/\([^)]*\)/g, '').trim();
+  const isOneFigure = !!selectedBlockInstance?.assemblyId
+    && blocks.every((b) => (b.assemblyId === selectedBlockInstance.assemblyId) === groups.ids.includes(b.instanceId));
 
   const renderEnergySelector = (selectedId: string, onSelect: (id: string) => void, layout: 'horizontal' | 'grid' = 'horizontal') => {
     const isGrid = layout === 'grid';
@@ -2475,7 +2171,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
             <button
               onClick={() => changeLevel('little')}
               title="Pocas piezas y botones grandes"
-              className="hidden md:flex items-center gap-1.5 h-11 px-3.5 rounded-2xl bg-amber-100 hover:bg-amber-200 border-2 border-amber-300 text-amber-950 font-display font-black text-sm active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
+              className="hidden lg:flex items-center gap-1.5 h-11 px-3.5 rounded-2xl bg-amber-100 hover:bg-amber-200 border-2 border-amber-300 text-amber-950 font-display font-black text-sm active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
             >
               <span aria-hidden>🧸</span> Pequeño constructor
             </button>
@@ -2556,13 +2252,13 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
         {/* BACKDROPS FOR MOBILE DRAWERS */}
         {mobileCatalogOpen && (
           <div 
-            className="fixed inset-0 z-20 bg-slate-900/40 md:hidden transition-opacity"
+            className="fixed inset-0 z-20 bg-slate-900/40 lg:hidden transition-opacity"
             onClick={() => setMobileCatalogOpen(false)}
           />
         )}
         {mobileControlsOpen && (
           <div 
-            className="fixed inset-0 z-20 bg-slate-900/40 md:hidden transition-opacity"
+            className="fixed inset-0 z-20 bg-slate-900/40 xl:hidden transition-opacity"
             onClick={() => setMobileControlsOpen(false)}
           />
         )}
@@ -2921,7 +2617,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
         ) : (
           <aside 
             style={fullWorkshopStyle}
-            className={`fixed md:static inset-y-0 left-0 z-30 flex flex-col w-64 border-r-2 border-slate-200/80 bg-amber-50 flex-shrink-0 transition-transform duration-300 ease-out md:translate-x-0 ${
+            className={`fixed lg:static inset-y-0 left-0 z-30 flex flex-col w-64 border-r-2 border-slate-200/80 bg-amber-50 flex-shrink-0 transition-transform duration-300 ease-out lg:translate-x-0 ${
               mobileCatalogOpen ? 'translate-x-0' : '-translate-x-full'
             } h-full overflow-hidden`}
           >
@@ -2932,40 +2628,25 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
               </span>
               <button 
                 onClick={() => setMobileCatalogOpen(false)}
-                className="md:hidden p-1 text-amber-900 hover:bg-amber-100 rounded-lg"
+                className="lg:hidden p-1 text-amber-900 hover:bg-amber-100 rounded-lg"
               >
                 <X size={16} />
               </button>
             </div>
 
-            {/* Categories pills header */}
-            <div className="p-2 border-b border-amber-200/50 bg-white/40 shrink-0">
-              <OrbiKidsSegmentedControl
-                selected={activeCategory}
-                onChange={(val) => {
-                  soundManager.playPick();
-                  setActiveCategory(val);
-                }}
-                options={[
-                  { value: 'basics', label: 'Básicos 🧱', icon: null },
-                  { value: 'soft', label: 'Redondeados 🧼', icon: null },
-                  { value: 'tubular', label: 'Tubulares 🍩', icon: null },
-                  { value: 'vehicles', label: 'Vehículos 🚂', icon: null },
-                  { value: 'aviation', label: 'Aviación ✈️', icon: null },
-                  { value: 'mechanisms', label: 'Mecanismos ⚙️', icon: null },
-                  { value: 'habitat', label: 'Hábitat 🏠', icon: null },
-                  { value: 'nature', label: 'Naturaleza 🌳', icon: null },
-                  { value: 'creatures', label: 'Personajes 👁️', icon: null },
-                  { value: 'learn', label: 'Aprende 🎓', icon: null },
-                  { value: 'shapes', label: 'Formas 📐', icon: null },
-                  { value: 'special', label: 'Especiales ⚙️', icon: null },
-                ]}
-              />
-            </div>
+            <PieceFamilies
+              selected={activeCategory}
+              onSelect={(family) => {
+                soundManager.playPick();
+                setActiveCategory(family);
+              }}
+            />
 
             {/* Pieces Scroll Container */}
-            <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2.5 scroll-smooth bg-amber-50/35">
-              {activeCategory === 'learn' ? (
+            <div key={activeCategory} className="flex-1 min-h-24 overflow-y-auto p-3 flex flex-col gap-2.5 scroll-smooth bg-amber-50/35 [scrollbar-gutter:stable]">
+              {activeCategory === 'figures' ? (
+                <FigureShelf onPick={handlePickFigure} />
+              ) : activeCategory === 'learn' ? (
                 <div className="flex flex-col gap-3">
                   {/* Subcategory selector for Numbers/Letters */}
                   <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-2xl border border-slate-200">
@@ -3323,19 +3004,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                 </div>
               ) : activeCategory === 'aviation' ? (
                 <div className="flex flex-col gap-3.5 animate-fadeIn">
-                  {/* Starter Plane Quick Load Button */}
-                  <div className="p-3 bg-gradient-to-r from-sky-500 to-indigo-600 rounded-3xl text-white shadow-sm flex items-center justify-between gap-2">
-                    <div className="flex flex-col">
-                      <span className="font-display font-black text-xs">✈️ ORBI AVIATION STARTER PLANE</span>
-                      <span className="text-[10px] text-sky-100 opacity-90">1 Avión completo con Alas, Cabina, Fuselaje y Hélice</span>
-                    </div>
-                    <button
-                      onClick={() => handleStartPreviewStarterBuild(ORBI_AVIATION_PLANE_STARTER_BLOCKS, 'orbi-airplane-starter')}
-                      className="px-3 py-1.5 bg-white text-indigo-950 hover:bg-sky-50 rounded-2xl font-display font-black text-[10.5px] shadow-sm transition-all cursor-pointer active:scale-95 shrink-0"
-                    >
-                      Construir Avión de Ejemplo
-                    </button>
-                  </div>
+                  <FigureShelf themes={['sky']} onPick={handlePickFigure} />
 
                   {/* Aviation Block Cards Grid */}
                   <div className="grid grid-cols-1 gap-2.5">
@@ -3375,9 +3044,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                           <button
                             onClick={() => {
                               handleSpawnBlock(def.id);
-                              if (window.innerWidth < 768) {
-                                setMobileCatalogOpen(false);
-                              }
+                              setMobileCatalogOpen(false);
                             }}
                             className="w-full h-8 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-display font-black text-[11px] uppercase tracking-wide transition-all shadow-xs active:scale-98 flex items-center justify-center gap-1.5 cursor-pointer"
                           >
@@ -3390,22 +3057,10 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                 </div>
               ) : activeCategory === 'vehicles' ? (
                 <div className="flex flex-col gap-3.5 animate-fadeIn">
-                  {/* Starter Train Quick Load Button */}
-                  <div className="p-3 bg-gradient-to-r from-indigo-500 to-sky-500 rounded-3xl text-white shadow-sm flex items-center justify-between gap-2">
-                    <div className="flex flex-col">
-                      <span className="font-display font-black text-xs">🚂 ORBI MOTION STARTER</span>
-                      <span className="text-[10px] text-sky-100 opacity-90">1 Locomotora + 2 Vagones + Piezas CORE</span>
-                    </div>
-                    <button
-                      onClick={() => handleStartPreviewStarterBuild(ORBI_MOTION_TRAIN_STARTER_BLOCKS, 'orbi-train-starter')}
-                      className="px-3 py-1.5 bg-white text-indigo-950 hover:bg-sky-50 rounded-2xl font-display font-black text-[10.5px] shadow-sm transition-all cursor-pointer active:scale-95 shrink-0"
-                    >
-                      Construir Tren de Ejemplo
-                    </button>
-                  </div>
+                  <FigureShelf themes={['wheels']} onPick={handlePickFigure} />
 
                   {/* Motion Subfilters */}
-                  <div className="flex items-center gap-1 overflow-x-auto scrollbar-none pb-2 border-b border-amber-200/40">
+                  <div className="flex flex-wrap items-center gap-1 pb-2 border-b border-amber-200/40">
                     {[
                       { key: 'all', label: 'Todos 🌍' },
                       { key: 'chassis', label: 'Chasis 🚜' },
@@ -3489,9 +3144,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                             <button
                               onClick={() => {
                                 handleSpawnBlock(def.id);
-                                if (window.innerWidth < 768) {
-                                  setMobileCatalogOpen(false);
-                                }
+                                setMobileCatalogOpen(false);
                               }}
                               className="w-full h-8 rounded-xl font-display font-black text-[10.5px] uppercase tracking-wide transition-all border flex items-center justify-center gap-1.5 cursor-pointer bg-indigo-600 hover:bg-indigo-700 border-indigo-700 text-white shadow-2xs active:scale-98"
                             >
@@ -3505,7 +3158,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                 </div>
               ) : activeCategory === 'tubular' ? (
                 <div className="flex flex-col gap-3.5 animate-fadeIn">
-                  <div className="flex items-center gap-1 overflow-x-auto scrollbar-none pb-2 mb-1 border-b border-amber-200/40">
+                  <div className="flex flex-wrap items-center gap-1 pb-2 mb-1 border-b border-amber-200/40">
                     {[
                       { key: 'all', label: 'Todos 🌍' },
                       { key: 'straight', label: 'Rectos 📏' },
@@ -3586,9 +3239,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                         <button
                           onClick={() => {
                             handleSpawnBlock(def.id);
-                            if (window.innerWidth < 768) {
-                              setMobileCatalogOpen(false);
-                            }
+                            setMobileCatalogOpen(false);
                           }}
                           className="w-full h-8 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-display font-black text-[11px] uppercase tracking-wide transition-all shadow-xs active:scale-98 flex items-center justify-center gap-1.5 cursor-pointer"
                         >
@@ -3600,7 +3251,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                 </div>
               ) : activeCategory === 'soft' ? (
                 <div className="flex flex-col gap-3.5 animate-fadeIn">
-                  <div className="flex items-center gap-1 overflow-x-auto scrollbar-none pb-2 mb-1 border-b border-amber-200/40">
+                  <div className="flex flex-wrap items-center gap-1 pb-2 mb-1 border-b border-amber-200/40">
                     {[
                       { key: 'all', label: 'Todos 🌍' },
                       { key: 'lineal', label: 'Lineales 📏' },
@@ -3675,9 +3326,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                         <button
                           onClick={() => {
                             handleSpawnBlock(def.id);
-                            if (window.innerWidth < 768) {
-                              setMobileCatalogOpen(false);
-                            }
+                            setMobileCatalogOpen(false);
                           }}
                           className="w-full h-8 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-display font-black text-[11px] uppercase tracking-wide transition-all shadow-xs active:scale-98 flex items-center justify-center gap-1.5 cursor-pointer"
                         >
@@ -3694,9 +3343,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                       key={def.id}
                       onClick={() => {
                         handleSpawnBlock(def.id);
-                        if (window.innerWidth < 768) {
-                          setMobileCatalogOpen(false);
-                        }
+                        setMobileCatalogOpen(false);
                       }}
                       className="w-full bg-white border-2 border-b-4 border-slate-200 hover:border-amber-400 rounded-2xl p-2.5 flex items-center gap-3.5 hover:scale-102 active:scale-95 select-none cursor-pointer shadow-xs transition-all relative shrink-0"
                     >
@@ -3704,16 +3351,13 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                         <BlockIsometricThumbnail blockId={def.id} />
                       </div>
                       <div className="flex flex-col text-left min-w-0 flex-1">
-                        <span className="font-display font-black text-indigo-950 text-xs md:text-[13px] leading-tight truncate">
+                        <span className="font-display font-black text-indigo-950 text-xs md:text-[13px] leading-tight">
                           {def.nameKey.replace(/\([^)]*\)/g, '').trim()}
                         </span>
-                        <span className="text-[10px] font-bold text-slate-400 tracking-wide uppercase mt-0.5">
-                          Unidades: {def.dimensions ? `${def.dimensions.width}x${def.dimensions.depth}${def.dimensions.height !== 1 ? 'x' + def.dimensions.height : ''}` : `${def.widthUnits}x${def.heightUnits}`}
+                        <span className="text-[10px] font-bold text-slate-500 mt-0.5">
+                          Mide {def.dimensions ? `${def.dimensions.width}x${def.dimensions.depth}${def.dimensions.height !== 1 ? 'x' + def.dimensions.height : ''}` : `${def.widthUnits}x${def.heightUnits}`}
                         </span>
                       </div>
-                      <span className="bg-indigo-50 text-indigo-700 text-[10px] font-black px-2 py-1 rounded-lg border border-indigo-100/60 shadow-2xs self-center shrink-0">
-                        {def.dimensions ? `${def.dimensions.width}x${def.dimensions.depth}${def.dimensions.height !== 1 ? 'x' + def.dimensions.height : ''}` : `${def.widthUnits}x${def.heightUnits}`}
-                      </span>
                     </button>
                   );
                 })
@@ -3726,13 +3370,13 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
         <main ref={canvasAreaRef} className={`flex-1 min-w-0 min-h-0 relative flex flex-col bg-slate-200 ${isLittle ? '' : 'h-full p-2 md:p-3'}`}>
           
           {/* FLOATING TRIGGERS FOR MOBILE DRAWERS */}
-          <div style={fullWorkshopStyle} className="absolute top-3 left-3 z-20 flex gap-2 md:hidden">
+          <div style={fullWorkshopStyle} className="absolute top-3 left-3 z-20 flex gap-2 xl:hidden">
             <button
               onClick={() => {
                 soundManager.playPick();
                 setMobileCatalogOpen(true);
               }}
-              className="bg-amber-400 hover:bg-amber-500 text-amber-950 font-black text-[11px] px-3 py-2 rounded-2xl flex items-center gap-1.5 shadow-md active:scale-95 transition-transform"
+              className="lg:hidden h-11 bg-amber-400 hover:bg-amber-500 text-amber-950 font-black text-xs px-3 rounded-2xl flex items-center gap-1.5 shadow-md active:scale-95 transition-transform"
             >
               <span>🧱 Piezas</span>
             </button>
@@ -3741,7 +3385,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                 soundManager.playPick();
                 setMobileControlsOpen(true);
               }}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[11px] px-3 py-2 rounded-2xl flex items-center gap-1.5 shadow-md active:scale-95 transition-transform"
+              className="h-11 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs px-3 rounded-2xl flex items-center gap-1.5 shadow-md active:scale-95 transition-transform"
             >
               <span>🎨 Controles</span>
             </button>
@@ -3749,7 +3393,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
               <button
                 onClick={() => changeLevel('little')}
                 aria-label="Pequeño constructor"
-                className="bg-white text-indigo-900 font-black text-[11px] px-3 py-2 rounded-2xl flex items-center gap-1.5 shadow-md active:scale-95 transition-transform"
+                className="lg:hidden h-11 bg-white text-indigo-900 font-black text-xs px-3 rounded-2xl flex items-center gap-1.5 shadow-md active:scale-95 transition-transform"
               >
                 <span>🧸 Pequeño</span>
               </button>
@@ -3760,7 +3404,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
             <BuilderCanvas3D
               blocks={isDevModeActive ? CALIBRATION_BLOCKS : blocks}
               selectedBlockId={isDevModeActive ? null : selectedBlockId}
-              onSelectBlock={isDevModeActive ? () => {} : setSelectedBlockId}
+              onSelectBlock={isDevModeActive ? () => {} : groups.tap}
               onUpdateBlock={isDevModeActive ? () => {} : handleUpdateBlockFromCanvas}
               backgroundId={backgroundId}
               scenarioId={scenarioId}
@@ -3798,7 +3442,16 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                   };
                 });
               }}
-              previewAssemblyBlocks={previewAssemblyBlocks}
+              previewAssemblyBlocks={groups.held?.pieces ?? null}
+              previewAssemblyFits={groups.held?.fits}
+              onAimFigure={groups.aimAt}
+              onPlaceFigure={groups.place}
+              selectedGroupIds={groups.ids}
+              isPicking={groups.isPicking}
+              getDragGroup={groups.groupOf}
+              onDragGroup={{ start: groups.startDrag, move: groups.dragBy, end: groups.endDrag }}
+              viewCenterRef={viewCenterRef}
+              busy={hasBar}
               playing={playing}
               landing={landing}
               simple={isLittle}
@@ -3827,7 +3480,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                 <MissionCard
                   mission={mission}
                   blocks={blocks}
-                  className={isLittle ? 'absolute top-20 mt-2 left-3' : 'absolute bottom-20 left-3'}
+                  className={isLittle ? 'absolute top-20 mt-2 left-3' : `absolute bottom-20 left-3 ${hasBar ? 'max-xl:hidden' : ''}`}
                 />
               </React.Fragment>
             )}
@@ -3847,20 +3500,47 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
               </>
             ) : isLittle ? (
               <LittleActions
-                placing={!!previewBlock}
-                hasTarget={!!previewBlock || !!selectedBlockInstance}
-                canUndo={!!previewBlock || historyPast.length > 0}
+                placing={!!previewBlock || !!groups.held}
+                hasTarget={!!previewBlock || !!groups.held || !!selectedBlockInstance}
+                canUndo={!!previewBlock || !!groups.held || historyPast.length > 0}
                 canDrive={!!vehicleToDrive}
-                onPlace={() => previewBlock && handleLittleTapPlace(previewBlock.x, previewBlock.y)}
+                onPlace={() => (previewBlock ? handleLittleTapPlace(previewBlock.x, previewBlock.y) : groups.place())}
                 onTurn={handleLittleTurn}
-                onDelete={previewBlock ? handleCancelPlacement : handleDeleteSelected}
-                onUndo={previewBlock ? handleCancelPlacement : handleUndo}
+                onDelete={previewBlock ? handleCancelPlacement : groups.held ? groups.letGo : handleDeleteSelected}
+                onUndo={previewBlock ? handleCancelPlacement : groups.held ? groups.letGo : handleUndo}
                 onDrive={handleStartDriving}
                 onWalk={canWalk ? handleStartWalking : undefined}
                 onExit={onBack}
                 onMorePieces={() => changeLevel('explorer')}
+                onFigures={() => {
+                  soundManager.playPick();
+                  setPreviewBlock(null);
+                  setShowFigures(true);
+                }}
               />
-            ) : (vehicleToDrive || canWalk) && !previewBlock && !previewAssemblyBlocks && !isDevModeActive && activeCategory !== 'learn' && (
+            ) : hasBar && (groups.held || previewBlock) ? (
+              <HeldBar
+                name={previewBlock ? pieceName(previewBlock.blockDefinitionId) : groups.figure?.name ?? 'tu copia'}
+                fits={previewBlock ? isPreviewValid : groups.held!.fits}
+                onTurn={() => handleRotateAxis('Z', 90)}
+                onPlace={previewBlock ? handleConfirmPlacement : () => groups.place()}
+                onCancel={previewBlock ? handleCancelPlacement : () => { soundManager.playDelete(); groups.letGo(); }}
+              />
+            ) : hasBar && groups.scope ? (
+              <SelectionBar
+                scope={groups.scope}
+                count={groups.ids.length}
+                canChooseWhole={groups.canChooseWhole}
+                onScope={groups.changeScope}
+                onTurn={() => handleRotateAxis('Z', 90)}
+                onCopy={handleDuplicateSelected}
+                onDelete={handleDeleteSelected}
+                onJoin={groups.isGroup && !isOneFigure ? groups.join : undefined}
+                onDrive={vehicleToDrive && getTravellingBlockIds(vehicleToDrive).includes(selectedBlockId!) ? handleStartDriving : undefined}
+                onColors={groups.scope !== 'whole' ? () => { soundManager.playPick(); setMobileControlsOpen(true); } : undefined}
+                onDone={() => { soundManager.playPick(); groups.clear(); }}
+              />
+            ) : (vehicleToDrive || canWalk) && !previewBlock && !groups.held && !isDevModeActive && activeCategory !== 'learn' && (
               <div className="absolute bottom-16 md:bottom-20 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3">
                 {canWalk && (
                   <button
@@ -3894,7 +3574,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
             )}
 
             {/* Floating Stage Selector */}
-            <div style={talking ? { display: 'none' } : fullWorkshopStyle} className="absolute top-16 left-3 right-3 md:top-3 md:left-auto z-20 flex flex-nowrap overflow-x-auto md:flex-wrap md:justify-end gap-1 bg-white/90 hover:bg-white/95 backdrop-blur-md p-1 rounded-2xl border border-gray-200/50 shadow-md transition-all">
+            <div style={talking ? { display: 'none' } : fullWorkshopStyle} className="absolute top-16 left-3 right-3 md:top-3 md:left-[19rem] lg:left-36 xl:left-auto z-20 flex flex-nowrap overflow-x-auto lg:flex-wrap lg:justify-end gap-1 bg-white/90 hover:bg-white/95 backdrop-blur-md p-1 rounded-2xl border border-gray-200/50 shadow-md transition-all">
               <span className="text-[10px] font-black text-amber-900 uppercase tracking-wide px-2 flex items-center gap-1">
                  Mundo:
               </span>
@@ -3927,8 +3607,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                         return;
                       }
                       removeLearnGuide();
-                      setPreviewAssemblyBlocks(null);
-                      setPreviewAssemblyType(null);
+                      groups.letGo();
                       setPreviewBlock(null);
                       if (moved !== blocks) {
                         // Deshacer devolvería las piezas a las casillas del mundo anterior
@@ -3989,7 +3668,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
         {/* RIGHT ZONE: EDITING PANEL / ENERGIES & D-PAD */}
         <aside 
           style={fullWorkshopStyle}
-          className={`fixed md:static inset-y-0 right-0 z-30 flex flex-col w-80 border-l-2 border-slate-200/80 bg-white flex-shrink-0 transition-transform duration-300 ease-out md:translate-x-0 ${
+          className={`fixed xl:static inset-y-0 right-0 z-30 flex flex-col w-80 border-l-2 border-slate-200/80 bg-white flex-shrink-0 transition-transform duration-300 ease-out xl:translate-x-0 ${
             mobileControlsOpen ? 'translate-x-0' : 'translate-x-full'
           } h-full overflow-hidden`}
         >
@@ -4097,7 +3776,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                 </span>
                 <button 
                   onClick={() => setMobileControlsOpen(false)}
-                  className="md:hidden p-1 text-indigo-900 hover:bg-indigo-100 rounded-lg"
+                  className="xl:hidden p-1 text-indigo-900 hover:bg-indigo-100 rounded-lg"
                 >
                   <X size={16} />
                 </button>
@@ -4105,7 +3784,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
 
               {/* Contextual scroll container */}
               <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-5 bg-slate-50/30">
-            {!previewBlock && !previewAssemblyBlocks && !selectedBlockInstance ? (
+            {!previewBlock && !groups.held && !selectedBlockInstance ? (
               // Empty State - Guide for child constructor
               <div className="flex flex-col items-center justify-center text-center h-full py-8 px-4 text-slate-500 my-auto">
                 <div className="text-5xl animate-bounce mb-3">👾</div>
@@ -4116,248 +3795,31 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                   Elige una pieza de la izquierda para empezar a construir, o toca un bloque puesto para cambiar su energía o moverlo.
                 </p>
               </div>
-            ) : previewAssemblyBlocks ? (
-              // Preview Assembly Placement Mode controls
-              <>
-                {/* Active Element Status Badge */}
-                <div className="p-2.5 rounded-xl border flex items-center gap-2 bg-emerald-50 border-emerald-200">
-                  <span className="text-lg">✨</span>
-                  <div className="text-left leading-none min-w-0 flex-1">
-                    <span className="text-[9px] font-black uppercase tracking-wider block text-emerald-800">
-                      Ubicando Ensamble
-                    </span>
-                    <span className="text-[10px] font-black text-slate-700 truncate block">
-                      {previewAssemblyType === 'orbi-airplane-starter' ? '✈️ Avión de Ejemplo' : '🚂 Tren de Ejemplo'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Section B: Movimiento (D-Pad) */}
-                <div className="flex flex-col gap-2">
-                  <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider block text-left">
-                    🕹️ Posición del Ensamble:
-                  </span>
-                  <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-xs flex flex-col gap-3">
-                    {/* D-Pad Arrows row */}
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-black text-slate-400">DESPLAZAR:</span>
-                      <div className="flex gap-1 bg-slate-50 p-1 rounded-xl border border-slate-100">
-                        <OrbiKidsIconButton
-                          icon={<ArrowLeftIcon size={14} />}
-                          color="blanco"
-                          size="sm"
-                          className="p-1 h-7 w-7"
-                          onClick={() => handleMoveBlockDirectional(-1, 0, 0)}
-                          title="Izquierda (-X)"
-                        />
-                        <OrbiKidsIconButton
-                          icon={<ArrowUp size={14} />}
-                          color="blanco"
-                          size="sm"
-                          className="p-1 h-7 w-7"
-                          onClick={() => handleMoveBlockDirectional(0, -1, 0)}
-                          title="Atrás (-Y)"
-                        />
-                        <OrbiKidsIconButton
-                          icon={<ArrowDown size={14} />}
-                          color="blanco"
-                          size="sm"
-                          className="p-1 h-7 w-7"
-                          onClick={() => handleMoveBlockDirectional(0, 1, 0)}
-                          title="Adelante (+Y)"
-                        />
-                        <OrbiKidsIconButton
-                          icon={<ArrowRight size={14} />}
-                          color="blanco"
-                          size="sm"
-                          className="p-1 h-7 w-7"
-                          onClick={() => handleMoveBlockDirectional(1, 0, 0)}
-                          title="Derecha (+X)"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Section C: Rotación Eje Z */}
-                <div className="flex flex-col gap-2">
-                  <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider block text-left">
-                    🔄 Rotación Plana (Eje Z):
-                  </span>
-                  <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
-                    <div className="flex flex-col text-left">
-                      <span className="text-[10px] font-black text-blue-600 uppercase tracking-wide">Giro Plano</span>
-                      <span className="text-[8px] font-bold text-slate-400">Rotar todo el grupo un cuarto de vuelta</span>
-                    </div>
-                    <button
-                      onClick={() => handleRotateAxis('Z')}
-                      className="px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white font-black text-xs rounded-xl hover:scale-102 active:scale-95 transition-all shadow-xs cursor-pointer"
-                    >
-                      Rotar 90° 🔄
-                    </button>
-                  </div>
-                </div>
-
-                {/* Section D: Acciones & Herramientas */}
-                <div className="flex flex-col gap-2 mt-2">
-                  <div className="flex flex-col gap-2">
-                    <div className="p-2 rounded-xl text-center border text-[10px] font-black uppercase bg-emerald-100/60 border-emerald-200 text-emerald-800">
-                      ✔️ Ensamble Listo
-                    </div>
-                    <div className="flex gap-2">
-                      <OrbiKidsButton
-                        color="verde_hoja"
-                        size="md"
-                        onClick={handleConfirmPreviewAssembly}
-                        className="flex-1 py-3 px-3 font-black text-xs rounded-xl flex items-center justify-center gap-1 shadow-sm border-b-4"
-                      >
-                        <Check size={16} />
-                        <span>✔️ UBICAR GRUPO</span>
-                      </OrbiKidsButton>
-                      <OrbiKidsButton
-                        color="coral_rojo"
-                        size="md"
-                        onClick={handleCancelPreviewAssembly}
-                        className="py-3 px-3 font-black text-xs rounded-xl flex items-center justify-center gap-1 shadow-sm border-b-4"
-                      >
-                        <X size={16} />
-                        <span>Descartar</span>
-                      </OrbiKidsButton>
-                    </div>
-                  </div>
-                </div>
-              </>
-            ) : selectedBlockInstance?.assemblyId ? (
-              // Selected Placed Assembly controls
-              <>
-                {/* Active Element Status Badge */}
-                <div className="p-2.5 rounded-xl border flex items-center gap-2 bg-indigo-50/60 border-indigo-100">
-                  <span className="text-lg">📦</span>
-                  <div className="text-left leading-none min-w-0 flex-1">
-                    <span className="text-[9px] font-black uppercase tracking-wider block text-indigo-800">
-                      Ensamble Seleccionado
-                    </span>
-                    <span className="text-[10px] font-black text-slate-700 truncate block">
-                      {selectedBlockInstance.starterBuildType === 'orbi-airplane-starter' ? '✈️ Avión de Ejemplo' : '🚂 Tren de Ejemplo'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Section B: Movimiento (D-Pad) */}
-                <div className="flex flex-col gap-2">
-                  <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider block text-left">
-                    🕹️ Posición del Ensamble:
-                  </span>
-                  <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-xs flex flex-col gap-3">
-                    {/* D-Pad Arrows row */}
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-black text-slate-400">DESPLAZAR:</span>
-                      <div className="flex gap-1 bg-slate-50 p-1 rounded-xl border border-slate-100">
-                        <OrbiKidsIconButton
-                          icon={<ArrowLeftIcon size={14} />}
-                          color="blanco"
-                          size="sm"
-                          className="p-1 h-7 w-7"
-                          onClick={() => handleMoveBlockDirectional(-1, 0, 0)}
-                          title="Izquierda (-X)"
-                        />
-                        <OrbiKidsIconButton
-                          icon={<ArrowUp size={14} />}
-                          color="blanco"
-                          size="sm"
-                          className="p-1 h-7 w-7"
-                          onClick={() => handleMoveBlockDirectional(0, -1, 0)}
-                          title="Atrás (-Y)"
-                        />
-                        <OrbiKidsIconButton
-                          icon={<ArrowDown size={14} />}
-                          color="blanco"
-                          size="sm"
-                          className="p-1 h-7 w-7"
-                          onClick={() => handleMoveBlockDirectional(0, 1, 0)}
-                          title="Adelante (+Y)"
-                        />
-                        <OrbiKidsIconButton
-                          icon={<ArrowRight size={14} />}
-                          color="blanco"
-                          size="sm"
-                          className="p-1 h-7 w-7"
-                          onClick={() => handleMoveBlockDirectional(1, 0, 0)}
-                          title="Derecha (+X)"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Section C: Rotación Eje Z */}
-                <div className="flex flex-col gap-2">
-                  <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider block text-left">
-                    🔄 Rotación Plana (Eje Z):
-                  </span>
-                  <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
-                    <div className="flex flex-col text-left">
-                      <span className="text-[10px] font-black text-blue-600 uppercase tracking-wide">Giro Plano</span>
-                      <span className="text-[8px] font-bold text-slate-400">Rotar todo el grupo un cuarto de vuelta</span>
-                    </div>
-                    <button
-                      onClick={() => handleRotateAxis('Z')}
-                      className="px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white font-black text-xs rounded-xl hover:scale-102 active:scale-95 transition-all shadow-xs cursor-pointer"
-                    >
-                      Rotar 90° 🔄
-                    </button>
-                  </div>
-                </div>
-
-                {/* Section D: Acciones & Herramientas */}
-                <div className="flex flex-col gap-2 mt-2">
-                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block text-left">
-                    Herramientas de Ensamble:
-                  </span>
-                  <div className="flex flex-col gap-2">
-                    <div className="flex gap-2">
-                      <OrbiKidsButton
-                        color="amarillo"
-                        size="md"
-                        onClick={handleDuplicateSelected}
-                        className="flex-1 py-2.5 font-black text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border-b-4"
-                        title="Duplicar Ensamble"
-                      >
-                        <Copy size={14} />
-                        <span>Duplicar Grupo</span>
-                      </OrbiKidsButton>
-                      <OrbiKidsButton
-                        color="coral_rojo"
-                        size="md"
-                        onClick={handleDeleteSelected}
-                        className="flex-1 py-2.5 font-black text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border-b-4"
-                        title="Eliminar Ensamble"
-                      >
-                        <Trash2 size={14} />
-                        <span>Eliminar Grupo</span>
-                      </OrbiKidsButton>
-                    </div>
-                    <OrbiKidsButton
-                      color="verde_hoja"
-                      size="sm"
-                      onClick={handleUngroupSelected}
-                      className="py-2.5 font-black text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border-b-4 mt-1"
-                      title="Desagrupar Ensamble"
-                    >
-                      <X size={14} />
-                      <span>Desagrupar Piezas</span>
-                    </OrbiKidsButton>
-                    <OrbiKidsButton
-                      color="blanco"
-                      size="sm"
-                      onClick={() => setSelectedBlockId(null)}
-                      className="py-1.5 font-bold text-[10px] rounded-lg text-slate-500 border border-slate-200 mt-1"
-                    >
-                      Aceptar / Deseleccionar
-                    </OrbiKidsButton>
-                  </div>
-                </div>
-              </>
+            ) : groups.held ? (
+              <GroupPanel
+                title={groups.figure?.name ?? 'Tu copia'}
+                figure={groups.figure}
+                hint="Toca el lugar del mundo donde la quieres. También puedes acomodarla con las flechas y tocar «Poner aquí»."
+                onNudge={groups.nudgeHeld}
+              />
+            ) : groups.isGroup ? (
+              <GroupPanel
+                title={groups.figure?.name ?? (groups.isPicking ? `${groups.ids.length} piezas elegidas` : 'Tu construcción')}
+                figure={groups.figure}
+                hint="Arrástrala en el mundo o usa las flechas. Se mueve entera, con lo que tenga encima."
+                onNudge={groups.nudge}
+              >
+                {groups.isPicking && renderEnergySelector(selectedBlockInstance.colorId, handleChangeColor, 'grid')}
+                {isOneFigure && (
+                  <button
+                    type="button"
+                    onClick={handleUngroupSelected}
+                    className="h-12 rounded-2xl border-2 border-b-4 border-slate-200 bg-white text-slate-700 font-display font-black text-sm active:scale-95 transition-transform cursor-pointer"
+                  >
+                    Separar todas las piezas
+                  </button>
+                )}
+              </GroupPanel>
             ) : (
               // Active controls panel (Standard block)
               <>
@@ -4733,6 +4195,8 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
           </motion.div>
         )}
       </AnimatePresence>
+
+      {showFigures && <FigureWindow onPick={handlePickFigure} onClose={() => setShowFigures(false)} />}
 
       {/* Floating Build Surface Adjustments Notification */}
       <AnimatePresence>

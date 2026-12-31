@@ -8,7 +8,7 @@
 
 import React, { useRef } from 'react';
 import {
-  Atom, Check, Droplet, Flame, Heart, House, Infinity as InfinityIcon, LayoutGrid, Magnet, Play,
+  Atom, Castle, Check, Droplet, Flame, Heart, House, Infinity as InfinityIcon, LayoutGrid, Magnet, Play,
   RotateCw, Sparkles, Sun, Trash2, Undo2, Wind, Zap
 } from 'lucide-react';
 import EnergyFace from '../explorer/EnergyFace';
@@ -124,6 +124,7 @@ interface LittleActionsProps {
   onWalk?: () => void;
   onExit: () => void;
   onMorePieces: () => void;
+  onFigures?: () => void;
 }
 
 export function LittleActions(props: LittleActionsProps) {
@@ -132,6 +133,15 @@ export function LittleActions(props: LittleActionsProps) {
       <button type="button" aria-label="Volver" onClick={props.onExit} className={`${ROUND} absolute top-3 left-3 z-20 bg-white text-indigo-700`}>
         <House size={32} aria-hidden />
       </button>
+      {props.onFigures && <button
+        type="button"
+        aria-label="Figuras"
+        onClick={props.onFigures}
+        className="absolute top-3 left-1/2 -translate-x-1/2 z-20 h-14 px-4 rounded-full bg-amber-400 border-4 border-white shadow-xl text-amber-950 font-display font-black text-base flex items-center gap-2 active:scale-95 transition-transform cursor-pointer"
+      >
+        <Castle size={26} aria-hidden />
+        <span>Figuras</span>
+      </button>}
       <button
         type="button"
         aria-label="Más piezas"

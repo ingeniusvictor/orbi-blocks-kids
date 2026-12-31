@@ -49,21 +49,21 @@ describe('STARTER-BUILDS-01-HOTFIX — PREVIEW RUNTIME RESTORATION TESTS', () =>
     });
 
     // Select "Aviación ✈️" category tab first
-    const catTab = screen.getByText('Aviación ✈️');
+    const catTab = screen.getByRole('button', { name: 'Aviación' });
     expect(catTab).toBeDefined();
     fireEvent.click(catTab);
 
     // Find and click "Construir Avión de Ejemplo"
-    const planeBtn = screen.getByText('Construir Avión de Ejemplo');
+    const planeBtn = screen.getByRole('button', { name: 'Avión' });
     expect(planeBtn).toBeDefined();
 
     fireEvent.click(planeBtn);
 
     // Verify preview mode status card is shown
-    const statusText = screen.getByText('Ubicando Ensamble');
+    const statusText = screen.getByText(/^Toca dónde va/);
     expect(statusText).toBeDefined();
 
-    const groupLabel = screen.getByText('✈️ Avión de Ejemplo');
+    const groupLabel = screen.getByRole('heading', { name: 'Avión' });
     expect(groupLabel).toBeDefined();
 
     // Verify plane starter blocks contain valid definitions
@@ -82,21 +82,21 @@ describe('STARTER-BUILDS-01-HOTFIX — PREVIEW RUNTIME RESTORATION TESTS', () =>
     });
 
     // Select "Vehículos 🚂" category tab first
-    const catTab = screen.getByText('Vehículos 🚂');
+    const catTab = screen.getByRole('button', { name: 'Vehículos' });
     expect(catTab).toBeDefined();
     fireEvent.click(catTab);
 
     // Find and click "Construir Tren de Ejemplo"
-    const trainBtn = screen.getByText('Construir Tren de Ejemplo');
+    const trainBtn = screen.getByRole('button', { name: 'Tren' });
     expect(trainBtn).toBeDefined();
 
     fireEvent.click(trainBtn);
 
     // Verify preview mode status card is shown
-    const statusText = screen.getByText('Ubicando Ensamble');
+    const statusText = screen.getByText(/^Toca dónde va/);
     expect(statusText).toBeDefined();
 
-    const groupLabel = screen.getByText('🚂 Tren de Ejemplo');
+    const groupLabel = screen.getByRole('heading', { name: 'Tren' });
     expect(groupLabel).toBeDefined();
 
     // Verify train starter blocks contain valid definitions
@@ -115,18 +115,18 @@ describe('STARTER-BUILDS-01-HOTFIX — PREVIEW RUNTIME RESTORATION TESTS', () =>
     });
 
     // Select "Aviación ✈️" category tab
-    const catTab = screen.getByText('Aviación ✈️');
+    const catTab = screen.getByRole('button', { name: 'Aviación' });
     fireEvent.click(catTab);
 
     // Start plane preview
-    const planeBtn = screen.getByText('Construir Avión de Ejemplo');
+    const planeBtn = screen.getByRole('button', { name: 'Avión' });
     fireEvent.click(planeBtn);
 
     // Verify we are in preview mode
-    expect(screen.getByText('Ubicando Ensamble')).toBeDefined();
+    expect(screen.getByText(/^Toca dónde va/)).toBeDefined();
 
     // Confirm placement
-    const confirmBtn = screen.getByText('✔️ UBICAR GRUPO');
+    const confirmBtn = screen.getByRole('button', { name: 'Poner aquí' });
     expect(confirmBtn).toBeDefined();
     fireEvent.click(confirmBtn);
 
@@ -135,7 +135,7 @@ describe('STARTER-BUILDS-01-HOTFIX — PREVIEW RUNTIME RESTORATION TESTS', () =>
     expect(screen.getByText(`${planeCount} bloques`)).toBeDefined();
 
     // Switch back to "Básicos 🧱" category to show "Cubo Divertido"
-    const basicsTab = screen.getByText('Básicos 🧱');
+    const basicsTab = screen.getByRole('button', { name: 'Básicos' });
     fireEvent.click(basicsTab);
 
     // Spawn a standard block next. It will automatically find a non-overlapping space.
@@ -164,15 +164,15 @@ describe('STARTER-BUILDS-01-HOTFIX — PREVIEW RUNTIME RESTORATION TESTS', () =>
     });
 
     // Select "Vehículos 🚂" category tab
-    const catTab = screen.getByText('Vehículos 🚂');
+    const catTab = screen.getByRole('button', { name: 'Vehículos' });
     fireEvent.click(catTab);
 
     // Now start train preview
-    const trainBtn = screen.getByText('Construir Tren de Ejemplo');
+    const trainBtn = screen.getByRole('button', { name: 'Tren' });
     fireEvent.click(trainBtn);
 
     // Confirm placement
-    const confirmBtn = screen.getByText('✔️ UBICAR GRUPO');
+    const confirmBtn = screen.getByRole('button', { name: 'Poner aquí' });
     expect(confirmBtn).toBeDefined();
     fireEvent.click(confirmBtn);
 
@@ -181,7 +181,7 @@ describe('STARTER-BUILDS-01-HOTFIX — PREVIEW RUNTIME RESTORATION TESTS', () =>
     expect(screen.getByText(`${trainCount} bloques`)).toBeDefined();
 
     // Switch back to "Básicos 🧱" category to show "Cubo Divertido"
-    const basicsTab = screen.getByText('Básicos 🧱');
+    const basicsTab = screen.getByRole('button', { name: 'Básicos' });
     fireEvent.click(basicsTab);
 
     // Spawn a standard block next. It will automatically find a non-overlapping space.
@@ -204,15 +204,15 @@ describe('STARTER-BUILDS-01-HOTFIX — PREVIEW RUNTIME RESTORATION TESTS', () =>
     });
 
     // Select "Aviación ✈️" category tab
-    const catTab = screen.getByText('Aviación ✈️');
+    const catTab = screen.getByRole('button', { name: 'Aviación' });
     fireEvent.click(catTab);
 
     // Start plane preview
-    const planeBtn = screen.getByText('Construir Avión de Ejemplo');
+    const planeBtn = screen.getByRole('button', { name: 'Avión' });
     fireEvent.click(planeBtn);
 
     // Cancel placement
-    const cancelBtn = screen.getByText('Descartar');
+    const cancelBtn = screen.getByRole('button', { name: 'Cancelar' });
     expect(cancelBtn).toBeDefined();
     fireEvent.click(cancelBtn);
 
@@ -228,15 +228,15 @@ describe('STARTER-BUILDS-01-HOTFIX — PREVIEW RUNTIME RESTORATION TESTS', () =>
     });
 
     // Select "Vehículos 🚂" category tab
-    const catTab = screen.getByText('Vehículos 🚂');
+    const catTab = screen.getByRole('button', { name: 'Vehículos' });
     fireEvent.click(catTab);
 
     // Start train preview
-    const trainBtn = screen.getByText('Construir Tren de Ejemplo');
+    const trainBtn = screen.getByRole('button', { name: 'Tren' });
     fireEvent.click(trainBtn);
 
     // Cancel placement
-    const cancelBtn = screen.getByText('Descartar');
+    const cancelBtn = screen.getByRole('button', { name: 'Cancelar' });
     expect(cancelBtn).toBeDefined();
     fireEvent.click(cancelBtn);
 
@@ -252,22 +252,22 @@ describe('STARTER-BUILDS-01-HOTFIX — PREVIEW RUNTIME RESTORATION TESTS', () =>
     });
 
     // Select "Vehículos 🚂" category tab
-    const catTab = screen.getByText('Vehículos 🚂');
+    const catTab = screen.getByRole('button', { name: 'Vehículos' });
     fireEvent.click(catTab);
 
     // Start train preview
-    const trainBtn = screen.getByText('Construir Tren de Ejemplo');
+    const trainBtn = screen.getByRole('button', { name: 'Tren' });
     fireEvent.click(trainBtn);
 
     // Check motion/rotate control buttons are available
-    const rotateBtn = screen.getByRole('button', { name: /Rotar/i });
+    const rotateBtn = screen.getByRole('button', { name: 'Girar' });
     expect(rotateBtn).toBeDefined();
 
     // Rotate preview
     fireEvent.click(rotateBtn);
 
     // Verify no white screen crash occurs
-    const statusText = screen.getByText('Ubicando Ensamble');
+    const statusText = screen.getByText(/^Toca dónde va/);
     expect(statusText).toBeDefined();
   });
 
@@ -289,65 +289,5 @@ describe('STARTER-BUILDS-01-HOTFIX — PREVIEW RUNTIME RESTORATION TESTS', () =>
     fireEvent.click(colocarBtn);
 
     expect(screen.getByText('1 bloque')).toBeDefined();
-  });
-
-  it('Verifies airplane starter blocks geometry, wing symmetry, centered cockpit and tail, and optimized tail base', () => {
-    const leftWing = ORBI_AVIATION_PLANE_STARTER_BLOCKS.find(b => b.instanceId === 'starter_plane_wing_left');
-    const rightWing = ORBI_AVIATION_PLANE_STARTER_BLOCKS.find(b => b.instanceId === 'starter_plane_wing_right');
-    const cockpit = ORBI_AVIATION_PLANE_STARTER_BLOCKS.find(b => b.instanceId === 'starter_plane_cockpit');
-    const tail = ORBI_AVIATION_PLANE_STARTER_BLOCKS.find(b => b.instanceId === 'starter_plane_tail');
-    const propeller = ORBI_AVIATION_PLANE_STARTER_BLOCKS.find(b => b.instanceId === 'starter_plane_propeller');
-
-    expect(leftWing).toBeDefined();
-    expect(rightWing).toBeDefined();
-    expect(cockpit).toBeDefined();
-    expect(tail).toBeDefined();
-    expect(propeller).toBeDefined();
-
-    // 1. Wings share the same height and longitudinal position
-    expect(leftWing!.z).toEqual(rightWing!.z);
-    expect(leftWing!.y).toEqual(rightWing!.y);
-    expect(leftWing!.z).toEqual(1); // attached to fuselage
-
-    // 2. Wings are symmetrically spaced relative to fuselage center (x: 4, 5)
-    // Left wing is at x: -2, width 6, so root is at x: 4
-    // Right wing is at x: 6, width 6, so root is at x: 6
-    expect(leftWing!.x).toEqual(-2);
-    expect(rightWing!.x).toEqual(6);
-    expect(rightWing!.mirrored).toBe(true);
-
-    // 3. Cockpit and tail centering (width of 2 blocks sits at x: 4, 5, so center-x starts at 4)
-    expect(cockpit!.x).toEqual(4);
-    expect(tail!.x).toEqual(4);
-
-    // 4. Propeller is not on the floor and is front-aligned
-    expect(propeller!.z).toEqual(1);
-    expect(propeller!.y).toEqual(0);
-
-    // 5. Verify absence of redundant tail baseplate supports at z: 0
-    const rearBase = ORBI_AVIATION_PLANE_STARTER_BLOCKS.find(b => b.instanceId === 'starter_plane_rear_base');
-    const leftSupport = ORBI_AVIATION_PLANE_STARTER_BLOCKS.find(b => b.instanceId === 'starter_plane_left_stab_support');
-    const rightSupport = ORBI_AVIATION_PLANE_STARTER_BLOCKS.find(b => b.instanceId === 'starter_plane_right_stab_support');
-
-    expect(rearBase).toBeUndefined();
-    expect(leftSupport).toBeUndefined();
-    expect(rightSupport).toBeUndefined();
-
-    // 6. Symmetrical blue wing accents (engines)
-    const leftAccent = ORBI_AVIATION_PLANE_STARTER_BLOCKS.find(b => b.instanceId === 'starter_plane_wing_accent_left');
-    const rightAccent = ORBI_AVIATION_PLANE_STARTER_BLOCKS.find(b => b.instanceId === 'starter_plane_wing_accent_right');
-
-    expect(leftAccent).toBeDefined();
-    expect(rightAccent).toBeDefined();
-    expect(leftAccent!.z).toEqual(2); // on top of wing at z: 1
-    expect(rightAccent!.z).toEqual(2);
-    expect(leftAccent!.colorId).toEqual('hydro');
-    expect(rightAccent!.colorId).toEqual('hydro');
-
-    // Symmetrical positioning from fuselage:
-    // Left accent is at x: 0 (3 studs from fuselage left-edge at x: 4, 2 studs from wing-tip at x: -2)
-    // Right accent is at x: 9 (3 studs from fuselage right-edge at x: 5, 2 studs from wing-tip at x: 11)
-    expect(leftAccent!.x).toEqual(0);
-    expect(rightAccent!.x).toEqual(9);
   });
 });

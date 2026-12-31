@@ -58,14 +58,14 @@ describe('AVIATION-RUNTIME-FIX5 — Aircraft Visual Orientation Lock Tests', () 
   // 9. Cola queda detrás.
   it('2. Starter airplane layout places propeller, cockpit, fuselage, and tail correctly relative to each other along Y', () => {
     const propeller = ORBI_AVIATION_PLANE_STARTER_BLOCKS.find(b => b.instanceId === 'starter_plane_propeller')!;
+    const engine = ORBI_AVIATION_PLANE_STARTER_BLOCKS.find(b => b.instanceId === 'starter_plane_engine_left')!;
     const cockpit = ORBI_AVIATION_PLANE_STARTER_BLOCKS.find(b => b.instanceId === 'starter_plane_cockpit')!;
-    const fuselage = ORBI_AVIATION_PLANE_STARTER_BLOCKS.find(b => b.instanceId === 'starter_plane_fuselage_long')!;
     const tail = ORBI_AVIATION_PLANE_STARTER_BLOCKS.find(b => b.instanceId === 'starter_plane_tail')!;
 
-    // Propeller (y=0) < Cockpit (y=1) < Fuselage (y=3) < Tail (y=7)
-    expect(propeller.y).toBeLessThan(cockpit.y);
-    expect(cockpit.y).toBeLessThan(fuselage.y);
-    expect(fuselage.y).toBeLessThan(tail.y);
+    // Cada hélice va justo delante de su motor, en su misma columna: por eso queda centrada
+    expect([propeller.x, propeller.y + 1, propeller.z]).toEqual([engine.x, engine.y, engine.z]);
+    expect(cockpit.y).toBeLessThan(engine.y);
+    expect(engine.y).toBeLessThan(tail.y);
   });
 
   // 4. Ala izquierda tiene raíz hacia el fuselaje.

@@ -24,7 +24,7 @@ export function MissionCard({ mission, blocks, className = '' }: MissionCardProp
   const [open, setOpen] = useState(false);
   const [party, setParty] = useState(false);
   const picture = useMemo(() => getMissionPicture(mission), [mission]);
-  const progress = getMissionProgress(mission, blocks);
+  const progress = useMemo(() => getMissionProgress(mission, blocks), [mission, blocks]);
   const done = progress >= mission.goal;
   const before = useRef({ pieces: blocks.length, done });
 

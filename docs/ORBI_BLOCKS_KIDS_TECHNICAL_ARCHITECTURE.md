@@ -61,6 +61,14 @@ shared/audio/SoundManager         Sonido sintetizado
 - `features/missions/missions.ts` solo lee las piezas. El dibujo de cada idea es una construcción real que las pruebas arman pieza por pieza.
 - Lo logrado se guarda en `localStorage`, en `orbi_blocks_lit_worlds`. El formato de las creaciones no cambia.
 
+### Figuras y grupos
+
+- `features/figures/figures.ts` tiene las figuras, escritas con las palabras de `brickwork.ts`. `figures.test.ts` las arma pieza por pieza con las reglas del taller, en las cuatro direcciones.
+- `groupPlacement.ts` mueve, gira y apoya un grupo sin deformarlo. `riders.ts` decide qué viaja con él por estar encima.
+- `useGroups.ts` guarda la figura que está en la mano y lo elegido. El lienzo solo avisa dónde se tocó.
+- Las fotos están en `public/figuras` y su nombre lleva una huella de las piezas. Si una figura cambia, la prueba avisa que falta su foto; `figurePhoto.ts` explica cómo rehacerla.
+- `builder/engine/pieceBodies.ts` tiene los cuerpos de rampas, arcos, alas y fuselajes, que llenan su casilla exacta.
+
 ## Contratos que no deben romperse
 
 1. **Coordenadas:** `x` columna, `y` fondo, `z` altura. El origen es la esquina de la caja de la pieza.

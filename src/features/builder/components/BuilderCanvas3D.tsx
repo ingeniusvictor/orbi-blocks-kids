@@ -19,6 +19,7 @@ import { WalkRig, WalkSession } from '../../explorer/walkRig';
 import { getLittleCameraView, LittleFramingContext } from '../../littleBuilder/littleFraming';
 import { alignOverPiece } from '../../littleBuilder/stackMagnet';
 import { PiecePrototypeCache } from '../engine/pieceMeshPrototype';
+import { createArch, createRoundedHull, createSlope, createWing, WHEEL_CENTER } from '../engine/pieceBodies';
 import { getLevelDelays, Landing, SnapMotion } from '../engine/snapMotion';
 import { fitSunToTable } from '../engine/tableSun';
 import { createToyRoom, giveToyShine, ToyRoom } from '../engine/toyShine';
@@ -68,6 +69,8 @@ import { getHeart, isWholeWorld } from '../../wholeWorld/wholeWorld';
 import { createTouchGround, WholeFloor } from '../../wholeWorld/WholeFloor';
 import { ARRIVAL_MS, CameraView, createFlight, FLIGHT_MS, getArrivalView, getTalkView, WholeLandscape } from '../../wholeWorld/WholeLandscape';
 import { getWorldFloor } from '../../wholeWorld/worldFloor';
+import { HeldFigure } from '../../figures/HeldFigure';
+import { getBox } from '../../figures/groupPlacement';
 
 export const OrbiConnectorSpec = CentralSpec;
 
@@ -809,7 +812,7 @@ export function createPhysicalVisualMesh(
   }
 
   // 5. MECH-05 / PropellerTemplate
-  if (template === 'PropellerTemplate' || def?.id === 'MECH-05') {
+  if (def?.id !== 'avi-07-propeller-front' && (template === 'PropellerTemplate' || def?.id === 'MECH-05')) {
     const spinAngle = ((jointValues?.['spin_axle'] ?? 0) * Math.PI) / 180;
     const bodyGroup = new THREE.Group();
     visualGroup.add(bodyGroup);
@@ -1252,7 +1255,9 @@ export function createPhysicalVisualMesh(
       const isLoco = def.id === 'motion-03-locomotive-chassis-2x4';
       const isLong = def.id === 'motion-02-chassis-2x6';
 
-      const chassisH = 0.5;
+      // El chasis llega hasta arriba de su casilla: lo que lleva encima se apoya en él
+      const chassisH = 0.6;
+      const deckY = h / 2 - chassisH / 2;
       const plateShape = createRoundedRectPath(w, d, 0.3);
       const plateGeom = new THREE.ExtrudeGeometry(plateShape, {
         depth: chassisH,
@@ -1265,7 +1270,7 @@ export function createPhysicalVisualMesh(
       plateGeom.rotateX(-Math.PI / 2);
       plateGeom.center();
       const plateMesh = new THREE.Mesh(plateGeom, material);
-      plateMesh.position.set(0, 0, 0);
+      plateMesh.position.set(0, deckY, 0);
       plateMesh.castShadow = true;
       plateMesh.receiveShadow = true;
       bodyGroup.add(plateMesh);
@@ -1275,7 +1280,7 @@ export function createPhysicalVisualMesh(
           const sm = createSemiRoundedConnector(material, spec, clippingPlanes, showHighContrastDevMode);
           const studX = sx - w / 2 + 0.5;
           const studZ = sz - d / 2 + 0.5;
-          sm.position.set(studX, chassisH / 2, studZ);
+          sm.position.set(studX, h / 2, studZ);
           visualGroup.add(sm);
         }
       }
@@ -1285,7 +1290,7 @@ export function createPhysicalVisualMesh(
           const sleeve = createInnerSocketSleeve(material, spec, clippingPlanes, showHighContrastDevMode);
           const studX = sx - w / 2 + 0.5;
           const studZ = sz - d / 2 + 0.5;
-          sleeve.position.set(studX, -chassisH / 2 + spec.socketDepth / 2, studZ);
+          sleeve.position.set(studX, deckY - chassisH / 2 + spec.socketDepth / 2, studZ);
           visualGroup.add(sleeve);
         }
       }
@@ -1293,7 +1298,7 @@ export function createPhysicalVisualMesh(
       if (isLoco) {
         const bumperGeom = new THREE.BoxGeometry(0.4, 0.4, d - 0.2);
         const bumperMesh = new THREE.Mesh(bumperGeom, material);
-        bumperMesh.position.set(w / 2 + 0.15, -0.05, 0);
+        bumperMesh.position.set(w / 2 + 0.15, 0.08, 0);
         bumperMesh.castShadow = true;
         bodyGroup.add(bumperMesh);
       }
@@ -1314,7 +1319,7 @@ export function createPhysicalVisualMesh(
           ringM.castShadow = true;
           cGroup.add(ringM);
 
-          cGroup.position.set(cp.localPosition[0], -chassisH / 2 + 0.1, cp.localPosition[2]);
+          cGroup.position.set(cp.localPosition[0], -0.05, cp.localPosition[2]);
           bodyGroup.add(cGroup);
         });
       }
@@ -1345,7 +1350,7 @@ export function createPhysicalVisualMesh(
           const pinM = new THREE.Mesh(pinG, hubMat);
           wheelGroup.add(pinM);
 
-          wheelGroup.position.set(axleX, -0.2, sideZ);
+          wheelGroup.position.set(axleX, -h / 2 + WHEEL_CENTER, sideZ);
           visualGroup.add(wheelGroup);
           wheelsList.push(wheelGroup);
         });
@@ -1354,12 +1359,15 @@ export function createPhysicalVisualMesh(
 
     // 2. Open Wagon (motion-12-open-wagon-2x4)
     else if (def.id === 'motion-12-open-wagon-2x4') {
-      const boxShape = createRoundedRectPath(w, d, 0.2);
+      // La caja va sobre sus propias ruedas; el piso está casi al borde para que la carga se apoye
+      const trayH = 0.66;
+      const floorTop = h / 2 - 0.12;
+      const boxShape = createRoundedRectPath(w - 0.03, d - 0.03, 0.2);
       const innerShape = createRoundedRectPath(w - 0.2, d - 0.2, 0.15);
       boxShape.holes.push(innerShape);
 
       const boxGeom = new THREE.ExtrudeGeometry(boxShape, {
-        depth: h - 0.1,
+        depth: trayH - 0.03,
         bevelEnabled: true,
         bevelThickness: 0.015,
         bevelSize: 0.015,
@@ -1369,14 +1377,14 @@ export function createPhysicalVisualMesh(
       boxGeom.rotateX(-Math.PI / 2);
       boxGeom.center();
       const boxMesh = new THREE.Mesh(boxGeom, material);
-      boxMesh.position.set(0, 0.05, 0);
+      boxMesh.position.set(0, h / 2 - trayH / 2, 0);
       boxMesh.castShadow = true;
       boxMesh.receiveShadow = true;
       bodyGroup.add(boxMesh);
 
-      const floorGeom = new THREE.BoxGeometry(w - 0.22, 0.1, d - 0.22);
+      const floorGeom = new THREE.BoxGeometry(w - 0.22, trayH - 0.12, d - 0.22);
       const floorMesh = new THREE.Mesh(floorGeom, material);
-      floorMesh.position.set(0, -h / 2 + 0.1, 0);
+      floorMesh.position.set(0, floorTop - (trayH - 0.12) / 2, 0);
       floorMesh.castShadow = true;
       bodyGroup.add(floorMesh);
 
@@ -1385,7 +1393,7 @@ export function createPhysicalVisualMesh(
           const sm = createSemiRoundedConnector(material, spec, clippingPlanes, showHighContrastDevMode);
           const studX = sx - w / 2 + 0.5;
           const studZ = sz - d / 2 + 0.5;
-          sm.position.set(studX, -h / 2 + 0.18, studZ);
+          sm.position.set(studX, floorTop, studZ);
           visualGroup.add(sm);
         }
       }
@@ -1395,7 +1403,7 @@ export function createPhysicalVisualMesh(
           const sleeve = createInnerSocketSleeve(material, spec, clippingPlanes, showHighContrastDevMode);
           const studX = sx - w / 2 + 0.5;
           const studZ = sz - d / 2 + 0.5;
-          sleeve.position.set(studX, -h / 2 + spec.socketDepth / 2, studZ);
+          sleeve.position.set(studX, h / 2 - trayH + spec.socketDepth / 2, studZ);
           visualGroup.add(sleeve);
         }
       }
@@ -1416,7 +1424,7 @@ export function createPhysicalVisualMesh(
           ringM.castShadow = true;
           cGroup.add(ringM);
 
-          cGroup.position.set(cp.localPosition[0], -h / 2 + 0.1, cp.localPosition[2]);
+          cGroup.position.set(cp.localPosition[0], -0.05, cp.localPosition[2]);
           bodyGroup.add(cGroup);
         });
       }
@@ -1447,7 +1455,7 @@ export function createPhysicalVisualMesh(
           const pinM = new THREE.Mesh(pinG, hubMat);
           wheelGroup.add(pinM);
 
-          wheelGroup.position.set(axleX, -h / 2 - 0.1, sideZ);
+          wheelGroup.position.set(axleX, -h / 2 + WHEEL_CENTER, sideZ);
           visualGroup.add(wheelGroup);
           wheelsList.push(wheelGroup);
         });
@@ -1496,8 +1504,8 @@ export function createPhysicalVisualMesh(
 
     // 4. Boiler Curved (motion-05-boiler-curved-2x2)
     else if (def.id === 'motion-05-boiler-curved-2x2') {
-      const cylG = new THREE.CylinderGeometry(d / 2 - 0.05, d / 2 - 0.05, w - 0.04, 24);
-      cylG.rotateZ(Math.PI / 2);
+      const cylG = createRoundedHull(d, h, w);
+      cylG.rotateY(Math.PI / 2);
       const cylMesh = new THREE.Mesh(cylG, material);
       cylMesh.castShadow = true;
       cylMesh.receiveShadow = true;
@@ -1638,6 +1646,7 @@ export function createPhysicalVisualMesh(
       const domeG = new THREE.SphereGeometry(0.42, 20, 16, 0, Math.PI * 2, 0, Math.PI / 2);
       const domeM = new THREE.Mesh(domeG, material);
       domeM.position.y = -h / 2 + 0.1;
+      domeM.scale.y = (h - 0.12) / 0.42; // llega hasta su botón
       domeM.castShadow = true;
       bodyGroup.add(domeM);
 
@@ -2101,6 +2110,16 @@ export function createPhysicalVisualMesh(
     return visualGroup;
   }
 
+  const addTopStuds = () => {
+    for (let sx = 0; sx < dims.w; sx++) {
+      for (let sz = 0; sz < dims.d; sz++) {
+        const stud = createSemiRoundedConnector(material, spec, clippingPlanes, showHighContrastDevMode);
+        stud.position.set(sx - dims.w / 2 + 0.5, dims.h / 2, sz - dims.d / 2 + 0.5);
+        visualGroup.add(stud);
+      }
+    }
+  };
+
   const hasNoStuds = 
     template === 'StraightSlopeTemplate' ||
     template === 'CornerSlopeTemplate' ||
@@ -2208,92 +2227,21 @@ export function createPhysicalVisualMesh(
 
   // 2. SLOPES / RAMPS
   else if (template === 'StraightSlopeTemplate' || template === 'CornerSlopeTemplate' || def.rendererKey === 'block_inclinado_1x2') {
-    const w = dims.w;
-    const h = dims.h;
-    const d = dims.d;
-    const wallT = PHYSICAL_PARAMS.wallThickness;
-
-    // We build a hollow wedge using thin panels (back, two sides, slope) so that it is open at the bottom!
-    // Side panel 1
-    const sideShape = new THREE.Shape();
-    sideShape.moveTo(-w / 2, -h / 2);
-    sideShape.lineTo(w / 2, -h / 2);
-    sideShape.lineTo(-w / 2, h / 2);
-    sideShape.closePath();
-
-    const sideGeom1 = new THREE.ExtrudeGeometry(sideShape, { depth: wallT, bevelEnabled: false });
-    sideGeom1.center();
-    sideGeom1.translate(0, 0, -d / 2 + wallT / 2);
-    const sideMesh1 = new THREE.Mesh(sideGeom1, material);
-    sideMesh1.castShadow = true;
-    sideMesh1.receiveShadow = true;
-    visualGroup.add(sideMesh1);
-
-    // Side panel 2
-    const sideGeom2 = new THREE.ExtrudeGeometry(sideShape, { depth: wallT, bevelEnabled: false });
-    sideGeom2.center();
-    sideGeom2.translate(0, 0, d / 2 - wallT / 2);
-    const sideMesh2 = new THREE.Mesh(sideGeom2, material);
-    sideMesh2.castShadow = true;
-    sideMesh2.receiveShadow = true;
-    visualGroup.add(sideMesh2);
-
-    // Back wall
-    const backGeom = new THREE.BoxGeometry(wallT, h, d - 2 * wallT);
-    const backMesh = new THREE.Mesh(backGeom, material);
-    backMesh.position.set(-w / 2 + wallT / 2, 0, 0);
-    backMesh.castShadow = true;
-    backMesh.receiveShadow = true;
-    visualGroup.add(backMesh);
-
-    // Sloped top wall
-    const slopeLen = Math.sqrt(w * w + h * h);
-    const slopeGeom = new THREE.BoxGeometry(slopeLen, wallT, d - 2 * wallT);
-    const slopeMesh = new THREE.Mesh(slopeGeom, material);
-    // Rotate and position slope
-    const angle = Math.atan2(h, w);
-    slopeMesh.rotation.z = -angle;
-    // The midpoint of the slope is at the center of the wedge
-    slopeMesh.position.set(0, 0, 0);
+    const isCurved = def.id === 'orbi_techo_curvo_2x2' || def.id === 'orbi_media_curva_1x2';
+    const slopeMesh = new THREE.Mesh(createSlope(dims.w, dims.h, dims.d, isCurved), material);
     slopeMesh.castShadow = true;
     slopeMesh.receiveShadow = true;
     visualGroup.add(slopeMesh);
-
-    // Add top connector on flat part of 1x2 rampa if flat part exists
-    if (def.rendererKey === 'block_inclinado_1x2') {
-      const sm = createSemiRoundedConnector(material, spec, clippingPlanes, showHighContrastDevMode);
-      // Place it at flat top section on left
-      sm.position.set(-w / 4, h / 2, 0);
-      visualGroup.add(sm);
-    }
   }
 
   // 3. ARCHES
   else if (template === 'ArchTemplate' || def.rendererKey === 'block_arco_2x1') {
-    const archShape = new THREE.Shape();
-    archShape.moveTo(-dims.w / 2, -dims.h / 2);
-    archShape.lineTo(-dims.w / 2, dims.h / 2);
-    archShape.lineTo(dims.w / 2, dims.h / 2);
-    archShape.lineTo(dims.w / 2, -dims.h / 2);
-    archShape.lineTo(dims.w / 2 - 0.2, -dims.h / 2);
-    archShape.absarc(0, -dims.h / 2, dims.w / 2 - 0.2, 0, Math.PI, false);
-    archShape.lineTo(-dims.w / 2 + 0.2, -dims.h / 2);
-    archShape.closePath();
-
-    const geometry = new THREE.ExtrudeGeometry(archShape, {
-      depth: dims.d - 0.04,
-      bevelEnabled: true,
-      bevelThickness: 0.02,
-      bevelSize: 0.02,
-      bevelSegments: 2,
-      curveSegments: 16
-    });
-    geometry.center();
-
-    const mainMesh = new THREE.Mesh(geometry, material);
-    mainMesh.castShadow = true;
-    mainMesh.receiveShadow = true;
-    visualGroup.add(mainMesh);
+    const archMesh = new THREE.Mesh(createArch(dims.w, dims.h, dims.d), material);
+    archMesh.castShadow = true;
+    archMesh.receiveShadow = true;
+    visualGroup.add(archMesh);
+    // Encima se puede construir: sus botones lo muestran
+    addTopStuds();
   }
 
   // 4. WINDOWS & DOORS
@@ -2385,29 +2333,20 @@ export function createPhysicalVisualMesh(
 
   // 6. TREE CANOPY (Bumpy fluffy plastic cloud)
   else if (template === 'OrganicCloudTemplate' || def.id === 'orbi_copa_arbol') {
-    // 1 center large sphere
-    const sphereG1 = new THREE.SphereGeometry(dims.w * 0.4, 16, 16);
-    const m1 = new THREE.Mesh(sphereG1, material);
-    m1.position.set(0, 0, 0);
-    m1.castShadow = true;
-    m1.receiveShadow = true;
-    visualGroup.add(m1);
-
-    // 4 smaller surrounding spheres to make it fluffy
-    const radiusSmall = dims.w * 0.28;
-    const offsets = [
-      { x: 0.3, y: 0.15, z: 0.3 },
-      { x: -0.3, y: -0.15, z: 0.3 },
-      { x: 0.3, y: -0.15, z: -0.3 },
-      { x: -0.3, y: 0.15, z: -0.3 }
+    // Llena su casilla de 2x2x2: toca el tronco abajo y lo que se le ponga arriba
+    const puffs: [number, number, number, number][] = [
+      [0, 0, 0, 0.92],
+      ...[-1, 1].flatMap((sx): [number, number, number, number][] => [-1, 1].flatMap((sz): [number, number, number, number][] => [
+        [sx * 0.46, -0.3, sz * 0.46, 0.54], [sx * 0.36, 0.36, sz * 0.36, 0.5]
+      ]))
     ];
-    offsets.forEach((off) => {
-      const sGeom = new THREE.SphereGeometry(radiusSmall, 12, 12);
-      const m = new THREE.Mesh(sGeom, material);
-      m.position.set(off.x, off.y, off.z);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      visualGroup.add(m);
+    puffs.forEach(([x, y, z, radius], i) => {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(radius, i ? 14 : 20, i ? 10 : 14), material);
+      if (i === 0) puff.scale.y = dims.h / 2 / radius;
+      puff.position.set(x, y, z);
+      puff.castShadow = true;
+      puff.receiveShadow = true;
+      visualGroup.add(puff);
     });
   }
 
@@ -2548,25 +2487,12 @@ export function createPhysicalVisualMesh(
     glassShape.lineTo(-d / 2 + 1.1, -h / 2 + 0.5);
     glassShape.closePath();
 
-    const glassGeom = new THREE.ExtrudeGeometry(glassShape, {
-      depth: w - 0.15,
-      bevelEnabled: true,
-      bevelThickness: 0.01,
-      bevelSize: 0.01,
-      bevelSegments: 2,
-      curveSegments: 12
-    });
+    // El vidrio sobresale un poco de la carrocería; antes quedaba escondido dentro
+    const glassGeom = new THREE.ExtrudeGeometry(glassShape, { depth: w + 0.02, bevelEnabled: false, curveSegments: 12 });
+    glassGeom.translate(-0.03, 0.03, -(w + 0.02) / 2);
     glassGeom.rotateY(-Math.PI / 2);
-    glassGeom.center();
-    glassGeom.translate(0, 0.05, 0.05);
 
-    const glassMat = new THREE.MeshStandardMaterial({
-      color: 0x0ea5e9,
-      roughness: 0.1,
-      metalness: 0.9,
-      transparent: true,
-      opacity: 0.6
-    });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.12, metalness: 0.35 });
     const glassMesh = new THREE.Mesh(glassGeom, glassMat);
     visualGroup.add(glassMesh);
 
@@ -2588,24 +2514,8 @@ export function createPhysicalVisualMesh(
     const h = dims.h;
     const d = dims.d;
 
-    const fuseShape = new THREE.Shape();
-    fuseShape.moveTo(-w / 2, -h / 2);
-    fuseShape.lineTo(-w / 2, -h / 2 + 0.2);
-    fuseShape.quadraticCurveTo(0, h / 2 + 0.1, w / 2, -h / 2 + 0.2);
-    fuseShape.lineTo(w / 2, -h / 2);
-    fuseShape.closePath();
-
-    const fuseGeom = new THREE.ExtrudeGeometry(fuseShape, {
-      depth: d - 0.04,
-      bevelEnabled: true,
-      bevelThickness: 0.02,
-      bevelSize: 0.02,
-      bevelSegments: 2,
-      curveSegments: 16
-    });
-    fuseGeom.rotateX(Math.PI / 2);
-    fuseGeom.center();
-
+    // Acostado a lo largo de su fondo: antes se dibujaba parado
+    const fuseGeom = createRoundedHull(w, h, d);
     const fuseMesh = new THREE.Mesh(fuseGeom, material);
     fuseMesh.castShadow = true;
     fuseMesh.receiveShadow = true;
@@ -2617,7 +2527,7 @@ export function createPhysicalVisualMesh(
         const sm = createSemiRoundedConnector(material, spec, clippingPlanes, showHighContrastDevMode);
         const studX = sx - w / 2 + 0.5;
         const studZ = sz - d / 2 + 0.5;
-        sm.position.set(studX, h / 2 - 0.08, studZ);
+        sm.position.set(studX, h / 2, studZ);
         visualGroup.add(sm);
       }
     }
@@ -2640,47 +2550,19 @@ export function createPhysicalVisualMesh(
     const h = dims.h;
     const d = dims.d;
 
-    const wingGeom = new THREE.BoxGeometry(w, h, d, 8, 1, 2);
-    const posAttr = wingGeom.getAttribute('position') as THREE.BufferAttribute;
-
-    const isCurved = def.id === 'avi-05-wing-curved';
-    const sweepZ = isCurved ? 1.0 : 0.0;
-    const taperY = isCurved ? 0.2 : 0.35;
-    const chordTaper = isCurved ? 0.5 : 0.75;
-
-    for (let i = 0; i < posAttr.count; i++) {
-      let vx = posAttr.getX(i);
-      let vy = posAttr.getY(i);
-      let vz = posAttr.getZ(i);
-
-      // t is 0 at root (x = w/2) and 1 at tip (x = -w/2), inverted if mirrored
-      const t = mirrored ? (vx + w / 2) / w : (w / 2 - vx) / w;
-
-      // Maintain straight leading edge at Z negative, taper/sweep trailing edge at Z positive
-      const tZ = (vz + d / 2) / d;
-      const frontZ = -d / 2 + t * sweepZ;
-      const currentDepth = d * ((1 - t) + t * chordTaper);
-      vz = frontZ + tZ * currentDepth;
-
-      // Taper thickness (height Y)
-      vy *= ((1 - t) + t * taperY);
-
-      posAttr.setXYZ(i, vx, vy, vz);
-    }
-
-    wingGeom.computeVertexNormals();
-    wingGeom.center();
+    const wingGeom = createWing(w, h, d, def.id === 'avi-05-wing-curved', mirrored);
 
     const wingMesh = new THREE.Mesh(wingGeom, material);
     wingMesh.castShadow = true;
     wingMesh.receiveShadow = true;
     visualGroup.add(wingMesh);
 
-    // Under-sockets
-    for (let sx = 0; sx < w; sx += 2) {
+    addTopStuds();
+
+    // Receptores bajo la raíz, que es la parte que se apoya en el avión
+    for (let sz = 0; sz < d; sz++) {
       const sleeve = createInnerSocketSleeve(material, spec, clippingPlanes, showHighContrastDevMode);
-      const studX = sx - w / 2 + 0.5;
-      sleeve.position.set(studX, -h / 2 + spec.socketDepth / 2, 0);
+      sleeve.position.set((mirrored ? -1 : 1) * (w / 2 - 0.5), -h / 2 + spec.socketDepth / 2, sz - d / 2 + 0.5);
       visualGroup.add(sleeve);
     }
   }
@@ -2747,9 +2629,9 @@ export function createPhysicalVisualMesh(
     visualGroup.add(plateMesh);
 
     // Vertical strut
-    const strutGeom = new THREE.BoxGeometry(0.3, h - 0.2, 0.4);
+    const strutGeom = new THREE.BoxGeometry(0.4, h - 0.2 - WHEEL_CENTER, 0.4);
     const strutMesh = new THREE.Mesh(strutGeom, material);
-    strutMesh.position.set(0, -0.1, 0);
+    strutMesh.position.set(0, (WHEEL_CENTER - 0.2) / 2, 0);
     strutMesh.castShadow = true;
     strutMesh.receiveShadow = true;
     visualGroup.add(strutMesh);
@@ -2763,7 +2645,7 @@ export function createPhysicalVisualMesh(
       metalness: 0.8
     });
     const axleMesh = new THREE.Mesh(axleGeom, axleMat);
-    axleMesh.position.set(0, -h / 2 + 0.15, 0);
+    axleMesh.position.set(0, -h / 2 + WHEEL_CENTER, 0);
     axleMesh.castShadow = true;
     visualGroup.add(axleMesh);
 
@@ -2782,7 +2664,7 @@ export function createPhysicalVisualMesh(
 
     // Left Wheel
     const leftWheelGroup = new THREE.Group();
-    leftWheelGroup.position.set(-w / 2 + 0.15, -h / 2 + 0.15, 0);
+    leftWheelGroup.position.set(-w / 2 + 0.15, -h / 2 + WHEEL_CENTER, 0);
     const leftTire = new THREE.Mesh(wheelGeom, tireMat);
     leftTire.castShadow = true;
     leftWheelGroup.add(leftTire);
@@ -2793,7 +2675,7 @@ export function createPhysicalVisualMesh(
 
     // Right Wheel
     const rightWheelGroup = new THREE.Group();
-    rightWheelGroup.position.set(w / 2 - 0.15, -h / 2 + 0.15, 0);
+    rightWheelGroup.position.set(w / 2 - 0.15, -h / 2 + WHEEL_CENTER, 0);
     const rightTire = new THREE.Mesh(wheelGeom, tireMat);
     rightTire.castShadow = true;
     rightWheelGroup.add(rightTire);
@@ -2802,54 +2684,33 @@ export function createPhysicalVisualMesh(
     rightWheelGroup.add(rightHub);
     visualGroup.add(rightWheelGroup);
 
-    // Sockets underneath top plate
-    for (let sx = 0; sx < w; sx++) {
-      for (let sz = 0; sz < d; sz++) {
-        const sleeve = createInnerSocketSleeve(material, spec, clippingPlanes, showHighContrastDevMode);
-        const studX = sx - w / 2 + 0.5;
-        const studZ = sz - d / 2 + 0.5;
-        sleeve.position.set(studX, -h / 2 + spec.socketDepth / 2, studZ);
-        visualGroup.add(sleeve);
-      }
-    }
+    addTopStuds();
   }
 
-  // 15. PROPELLER (Spinner dome cone with twisted propeller blades)
+  // 15. PROPELLER (de frente, mirando a -z, con el eje pegado a la nariz del avión)
   else if (template === 'PropellerTemplate' || def.id === 'avi-07-propeller-front') {
-    const w = dims.w;
-    const h = dims.h;
-    const d = dims.d;
-
-    // Spinner nose cone (oriented forward to negative Z)
-    const coneGeom = new THREE.ConeGeometry(0.35, 0.6, 16);
-    coneGeom.rotateX(-Math.PI / 2);
-    coneGeom.translate(0, 0, 0.1);
-    const coneMesh = new THREE.Mesh(coneGeom, material);
-    coneMesh.castShadow = true;
-    coneMesh.receiveShadow = true;
-    visualGroup.add(coneMesh);
-
-    // Backing plate (oriented behind the spinner cone towards positive Z)
-    const plateGeom = new THREE.CylinderGeometry(0.38, 0.38, 0.15, 16);
-    plateGeom.rotateX(Math.PI / 2);
-    plateGeom.translate(0, 0, 0.15);
-    const plateMesh = new THREE.Mesh(plateGeom, material);
-    plateMesh.castShadow = true;
-    visualGroup.add(plateMesh);
-
-    // Two rotating/pitch twisted blades (pitch oriented relative to forward axis)
-    const bladeGeom = new THREE.BoxGeometry(1.6, 0.04, 0.22);
-    bladeGeom.rotateX(-0.25);
-    const bladeMesh = new THREE.Mesh(bladeGeom, material);
-    bladeMesh.position.set(0, 0, 0.05);
-    bladeMesh.castShadow = true;
-    bladeMesh.receiveShadow = true;
-    visualGroup.add(bladeMesh);
-
-    // Underneath socket
-    const sleeve = createInnerSocketSleeve(material, spec, clippingPlanes, showHighContrastDevMode);
-    sleeve.position.set(0, -h / 2 + spec.socketDepth / 2, 0);
-    visualGroup.add(sleeve);
+    const shaft = new THREE.CylinderGeometry(0.3, 0.38, 0.34, 20);
+    shaft.rotateX(-Math.PI / 2);
+    shaft.translate(0, 0, dims.d / 2 - 0.17);
+    const spinner = new THREE.SphereGeometry(0.3, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+    spinner.scale(1, 1.4, 1);
+    spinner.rotateX(-Math.PI / 2);
+    spinner.translate(0, 0, dims.d / 2 - 0.34);
+    const parts: THREE.BufferGeometry[] = [shaft, spinner];
+    for (let i = 0; i < 3; i++) {
+      const blade = new THREE.SphereGeometry(0.5, 16, 10);
+      blade.scale(0.28, 1.1, 0.1);
+      blade.rotateY(0.5);
+      blade.translate(0, 0.6, dims.d / 2 - 0.42);
+      blade.rotateZ((i * Math.PI * 2) / 3);
+      parts.push(blade);
+    }
+    parts.forEach(geometry => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      visualGroup.add(mesh);
+    });
   }
 
   // 16. HELICOPTER ROTOR (Vertical shaft with wide aerodynamic rotating main blades)
@@ -3183,6 +3044,8 @@ function rebuildTableAndRim(
   });
 }
 
+const NO_IDS: string[] = [];
+
 interface BuilderCanvas3DProps {
   blocks: BlockInstance[];
   selectedBlockId: string | null;
@@ -3221,7 +3084,25 @@ interface BuilderCanvas3DProps {
   interactionMode?: "build" | "learn-ghost-edit";
   onSelectGhostInstance?: (id: string | null) => void;
   onUpdateGhostInstance?: (instance: LearnGhostInstance) => void;
+  /** Figura en la mano, ya puesta donde quedaría. */
   previewAssemblyBlocks?: BlockInstance[] | null;
+  /** `false` si la figura en la mano no cabe donde está. */
+  previewAssemblyFits?: boolean;
+  /** El puntero apunta a este lugar del mundo (en casillas), o salió de él. */
+  onAimFigure?: (point: { x: number; y: number } | null) => void;
+  /** Se tocó el lugar donde va la figura en la mano. */
+  onPlaceFigure?: (point: { x: number; y: number }) => void;
+  /** Piezas elegidas juntas: se resaltan y se mueven como una sola. */
+  selectedGroupIds?: string[];
+  /** Eligiendo varias: cada toque suma o quita una pieza. */
+  isPicking?: boolean;
+  /** Qué piezas se mueven al arrastrar esta. */
+  getDragGroup?: (id: string) => string[];
+  onDragGroup?: { start: (ids: string[]) => void; move: (dx: number, dy: number) => void; end: () => void };
+  /** Aquí se anota la casilla que está al centro de la vista. */
+  viewCenterRef?: React.MutableRefObject<{ x: number; y: number } | null>;
+  /** Hay una barra de herramientas abajo: los consejos le dejan el lugar. */
+  busy?: boolean;
   /** Mientras existe, la mesa no se edita: el vehículo rueda y la cámara lo sigue. */
   /** Conducir o pasear por la creación, sin modificarla. */
   playing?: DrivingSession | WalkSession | null;
@@ -3271,6 +3152,15 @@ export default function BuilderCanvas3D({
   onSelectGhostInstance,
   onUpdateGhostInstance,
   previewAssemblyBlocks = null,
+  previewAssemblyFits = true,
+  onAimFigure,
+  onPlaceFigure,
+  selectedGroupIds = NO_IDS,
+  isPicking = false,
+  getDragGroup,
+  onDragGroup,
+  viewCenterRef,
+  busy = false,
   playing = null,
   landing = null,
   simple = false,
@@ -3280,7 +3170,7 @@ export default function BuilderCanvas3D({
   talking = false
 }: BuilderCanvas3DProps) {
   const hiddenWhilePlaying = playing ? { display: 'none' } : undefined;
-  const technicalOverlayStyle = playing || simple ? { display: 'none' } : undefined;
+  const technicalOverlayStyle = playing || simple || busy ? { display: 'none' } : undefined;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const geometryCacheRef = useRef<{ [key: string]: THREE.BufferGeometry }>({});
   const piecePrototypesRef = useRef(new PiecePrototypeCache());
@@ -3439,44 +3329,6 @@ export default function BuilderCanvas3D({
     cameraPositionRef.current = cameraPosition;
     cameraTargetRef.current = cameraTarget;
   }, [cameraPosition, cameraTarget]);
-
-  const isUnmountedRef = useRef(false);
-  useEffect(() => {
-    isUnmountedRef.current = false;
-    return () => {
-      isUnmountedRef.current = true;
-    };
-  }, []);
-
-  const lastPreviewDisposeReasonRef = useRef<string>("none");
-  const prevAssemblyRef = useRef<BlockInstance[] | null>(null);
-  const prevBlocksRef = useRef<BlockInstance[]>([]);
-  const prevScenarioIdRef = useRef<string>("");
-
-  const disposeStarterPreviewRoot = React.useCallback((scene: THREE.Scene, reason: string) => {
-    lastPreviewDisposeReasonRef.current = reason;
-    const oldAssemblyGhosts: THREE.Object3D[] = [];
-    scene.traverse((child) => {
-      if (child.name === 'assembly_ghost_preview') {
-        oldAssemblyGhosts.push(child);
-      }
-    });
-    oldAssemblyGhosts.forEach((ghost) => {
-      scene.remove(ghost);
-      ghost.traverse((child) => {
-        if (child instanceof THREE.Mesh) {
-          if (child.geometry) child.geometry.dispose();
-          if (child.material) {
-            if (Array.isArray(child.material)) {
-              child.material.forEach((m) => m.dispose());
-            } else {
-              child.material.dispose();
-            }
-          }
-        }
-      });
-    });
-  }, []);
 
   const updateCameraParityDiagnostics = React.useCallback((
     trigger: "initial-load" | "center-button" | "world-change" | "project-restore" | "transition-complete",
@@ -3707,6 +3559,11 @@ export default function BuilderCanvas3D({
   const dragOffsetRef = useRef<THREE.Vector3>(new THREE.Vector3());
   const initialBlockPosRef = useRef<{ x: number; y: number; z: number }>({ x: 0, y: 0, z: 0 });
   const hasMovedDuringDragRef = useRef<boolean>(false);
+
+  // Figura en la mano y piezas elegidas juntas: los manejadores leen siempre lo último
+  const figureRef = useRef({ held: false, selectedGroupIds, isPicking, onAimFigure, onPlaceFigure, getDragGroup, onDragGroup });
+  figureRef.current = { held: !!previewAssemblyBlocks?.length, selectedGroupIds, isPicking, onAimFigure, onPlaceFigure, getDragGroup, onDragGroup };
+  const heldFigureRef = useRef<HeldFigure | null>(null);
 
   // Store lists of meshes for raycasting selection
   const blockMeshesRef = useRef<{ [instanceId: string]: THREE.Group }>({});
@@ -4534,6 +4391,33 @@ export default function BuilderCanvas3D({
       return null;
     };
 
+    /** Casilla del mundo o de lo construido que está bajo el puntero, con decimales. */
+    const getAimedPoint = (event: PointerEvent): { x: number; y: number } | null => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1
+      ), camera);
+      const targets: THREE.Object3D[] = [tableMesh];
+      Object.values(blockMeshesRef.current).forEach((group: THREE.Group) => group.traverse(child => {
+        if (child.userData.isCollision) targets.push(child);
+      }));
+      const hit = ray.intersectObjects(targets, true)[0];
+      if (!hit) return null;
+      const { gridWidth, gridDepth } = activeScenarioRef.current;
+      return { x: hit.point.x + gridWidth / 2, y: hit.point.z + gridDepth / 2 };
+    };
+
+    // Con una figura en la mano, un toque quieto la pone; arrastrar sigue moviendo la cámara
+    let figureTouch: { pointerId: number; x: number; y: number } | null = null;
+    let lastPlacedAt = 0;
+    const onPointerLeave = () => {
+      if (figureRef.current.held) figureRef.current.onAimFigure?.(null);
+    };
+
+    // Un grupo se arrastra midiendo casillas desde donde se tomó
+    let groupDrag: { from: THREE.Vector3; dx: number; dy: number; tapped: string } | null = null;
+
     // 8. Event Listeners for Raycasting, Click, and Drag
     // Llevar la pieza con el dedo (onTapPlace): un segundo dedo la suelta y mueve la cámara
     const pointersDown = new Set<number>();
@@ -4557,6 +4441,11 @@ export default function BuilderCanvas3D({
       if (!containerRef.current) return;
 
       pointersDown.add(event.pointerId);
+      if (figureRef.current.held) {
+        figureTouch = event.button === 0 && pointersDown.size === 1
+          ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY } : null;
+        return;
+      }
       if (onTapPlaceRef.current && previewBlockRef.current) {
         if (pointersDown.size > 1) {
           cameraGesture = true;
@@ -4693,6 +4582,27 @@ export default function BuilderCanvas3D({
           const instId = foundGroup.userData.instanceId;
           const blockObj = blocksRef.current.find((b) => b.instanceId === instId);
 
+          const { getDragGroup, selectedGroupIds, isPicking } = figureRef.current;
+          if (blockObj && isPicking && !selectedGroupIds.includes(instId)) {
+            soundManager.playPick();
+            onSelectBlockRef.current(instId);
+            return;
+          }
+          const dragIds = blockObj ? getDragGroup?.(instId) ?? [instId] : [];
+          if (blockObj && (dragIds.length > 1 || isPicking)) {
+            event.stopPropagation();
+            controls.enabled = false;
+            if (!isPicking && selectedBlockIdRef.current !== instId) {
+              onSelectBlockRef.current(instId);
+              soundManager.playPick();
+            }
+            dragPlane.position.y = intersects[0].point.y;
+            dragPlane.updateMatrixWorld();
+            groupDrag = { from: intersects[0].point.clone(), dx: 0, dy: 0, tapped: instId };
+            figureRef.current.onDragGroup?.start(dragIds);
+            return;
+          }
+
           if (blockObj) {
             event.stopPropagation();
             controls.enabled = false; // Disable orbit control during block dragging
@@ -4741,6 +4651,25 @@ export default function BuilderCanvas3D({
 
     const onPointerMove = (event: PointerEvent) => {
       if (playRigRef.current) return;
+      if (figureRef.current.held) {
+        // Un dedo no apunta sin tocar: solo el ratón o un lápiz pasean la figura
+        if (event.pointerType !== 'touch' && event.buttons === 0) figureRef.current.onAimFigure?.(getAimedPoint(event));
+        return;
+      }
+      if (groupDrag) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        const ray = new THREE.Raycaster();
+        ray.setFromCamera(new THREE.Vector2(
+          ((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1
+        ), camera);
+        const hit = ray.intersectObject(dragPlane)[0];
+        if (!hit) return;
+        const [dx, dy] = [Math.round(hit.point.x - groupDrag.from.x), Math.round(hit.point.z - groupDrag.from.z)];
+        if (dx === groupDrag.dx && dy === groupDrag.dy) return;
+        Object.assign(groupDrag, { dx, dy, tapped: '' });
+        figureRef.current.onDragGroup?.move(dx, dy);
+        return;
+      }
       if (onTapPlaceRef.current && previewBlockRef.current && !cameraGesture) {
         // Una pieza sacada de la bandeja llega ya con el dedo apoyado, sin pointerdown aquí
         if (carryingPointer === null && pointersDown.size === 0 && (event.buttons & 1)) startCarrying(event.pointerId);
@@ -5103,6 +5032,28 @@ export default function BuilderCanvas3D({
     const onPointerUp = (event: PointerEvent) => {
       pointersDown.delete(event.pointerId);
       if (pointersDown.size === 0) cameraGesture = false;
+      if (figureTouch?.pointerId === event.pointerId) {
+        const still = Math.hypot(event.clientX - figureTouch.x, event.clientY - figureTouch.y) < 10;
+        figureTouch = null;
+        const point = still && event.type === 'pointerup' && figureRef.current.held ? getAimedPoint(event) : null;
+        if (point) {
+          lastPlacedAt = Date.now();
+          figureRef.current.onPlaceFigure?.(point);
+        }
+        return;
+      }
+      if (groupDrag) {
+        const { tapped } = groupDrag;
+        groupDrag = null;
+        controls.enabled = true;
+        figureRef.current.onDragGroup?.end();
+        // Al elegir varias, tocar una ya elegida la quita
+        if (tapped && figureRef.current.isPicking) {
+          soundManager.playPick();
+          onSelectBlockRef.current(tapped);
+        }
+        return;
+      }
       if (heroTouch?.pointerId === event.pointerId) {
         const still = Math.hypot(event.clientX - heroTouch.x, event.clientY - heroTouch.y) < 10;
         heroTouch = null;
@@ -5141,6 +5092,8 @@ export default function BuilderCanvas3D({
 
     const onDblClick = (event: MouseEvent) => {
       if (playRigRef.current) return;
+      // El segundo clic de quien pone una figura con doble clic no debe mover la cámara
+      if (figureRef.current.held || Date.now() - lastPlacedAt < 700) return;
       if (previewBlockRef.current && onConfirmPlacementRef.current) {
         event.preventDefault();
         event.stopPropagation();
@@ -5156,6 +5109,7 @@ export default function BuilderCanvas3D({
     renderer.domElement.addEventListener('pointermove', onPointerMove);
     renderer.domElement.addEventListener('pointerup', onPointerUp);
     renderer.domElement.addEventListener('pointercancel', onPointerUp);
+    renderer.domElement.addEventListener('pointerleave', onPointerLeave);
     renderer.domElement.addEventListener('dblclick', onDblClick);
 
     // 9. Animation render loop
@@ -5167,7 +5121,11 @@ export default function BuilderCanvas3D({
       const frameTime = performance.now();
       const elapsed = (frameTime - lastFrameTime) / 1000;
       lastFrameTime = frameTime;
-      const pieceMoving = snapMotionRef.current?.update(elapsed) || isDraggingRef.current;
+      const pieceMoving = snapMotionRef.current?.update(elapsed) || isDraggingRef.current || !!groupDrag;
+      if (viewCenterRef) {
+        const { gridWidth, gridDepth } = activeScenarioRef.current;
+        viewCenterRef.current = { x: controls.target.x + gridWidth / 2, y: controls.target.z + gridDepth / 2 };
+      }
       const playRig = playRigRef.current;
       if (playRig) playRig.update(elapsed, camera, controls.target);
       else controls.update();
@@ -5337,6 +5295,7 @@ export default function BuilderCanvas3D({
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('pointercancel', onPointerUp);
+      renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
       renderer.domElement.removeEventListener('dblclick', onDblClick);
       
       studGeom.dispose();
@@ -6658,44 +6617,6 @@ export default function BuilderCanvas3D({
     const scene = sceneRef.current;
     if (!scene) return;
 
-    // Deduce dispose reason
-    let disposeReason = "rebuild";
-    const prevAssembly = prevAssemblyRef.current;
-    const prevBlocks = prevBlocksRef.current;
-    const prevScenarioId = prevScenarioIdRef.current;
-
-    const hadPreview = prevAssembly && prevAssembly.length > 0;
-    const hasPreview = previewAssemblyBlocks && previewAssemblyBlocks.length > 0;
-
-    if (hadPreview && !hasPreview) {
-      if (activeScenario.id !== prevScenarioId) {
-        disposeReason = "scenario-change";
-      } else if (blocks.length === 0 && prevBlocks.length > 0) {
-        disposeReason = "clear";
-      } else if (blocks.length > prevBlocks.length) {
-        disposeReason = "confirm";
-      } else {
-        disposeReason = "discard";
-      }
-    } else if (hadPreview && hasPreview) {
-      // Check if rotated
-      const firstPrev = prevAssembly[0];
-      const firstCurr = previewAssemblyBlocks[0];
-      if (firstPrev && firstCurr && (firstPrev.rotation !== firstCurr.rotation || firstPrev.rotationX !== firstCurr.rotationX || firstPrev.rotationY !== firstCurr.rotationY)) {
-        disposeReason = "rotate";
-      } else {
-        disposeReason = "move";
-      }
-    }
-
-    // Always clean up existing starter preview root first
-    disposeStarterPreviewRoot(scene, disposeReason);
-
-    // Update refs for next run
-    prevAssemblyRef.current = previewAssemblyBlocks ? [...previewAssemblyBlocks] : null;
-    prevBlocksRef.current = [...blocks];
-    prevScenarioIdRef.current = activeScenario.id;
-
     const tableWidth = activeScenario.gridWidth;
     const tableDepth = activeScenario.gridDepth;
 
@@ -6757,8 +6678,7 @@ export default function BuilderCanvas3D({
     ghostMeshesRef.current = {};
 
     // 1. Rebuild standard placed blocks
-    const selectedBlockObj = selectedBlockId ? blocks.find(b => b.instanceId === selectedBlockId) : null;
-    const selectedAssemblyId = selectedBlockObj?.assemblyId;
+    const groupIds = new Set(selectedGroupIds.length > 1 ? selectedGroupIds : []);
 
     blocks.forEach((block) => {
       const def = getBlockDefinitionById(block.blockDefinitionId);
@@ -6774,7 +6694,7 @@ export default function BuilderCanvas3D({
         block.y - tableDepth / 2 + rd / 2
       );
 
-      const isSelected = selectedBlockId === block.instanceId || !!(selectedAssemblyId && block.assemblyId === selectedAssemblyId);
+      const isSelected = selectedBlockId === block.instanceId || groupIds.has(block.instanceId);
       const blockColorHex = parseInt(colorDef.hex.replace('#', '0x'));
       const emissiveColorHex = colorDef.emissiveColor
         ? parseInt(colorDef.emissiveColor.replace('#', '0x'))
@@ -6797,7 +6717,8 @@ export default function BuilderCanvas3D({
       ]);
       // Todo lo que cambia el dibujo de la pieza, salvo su posición horizontal
       const drawingKey = JSON.stringify([
-        visualKey, block.rotation, block.rotationX || 0, block.rotationY || 0, blockZ, blockState, shadowsEnabled
+        visualKey, block.rotation, block.rotationX || 0, block.rotationY || 0, blockZ, blockState, shadowsEnabled,
+        isPicking || groupIds.size === 0
       ]);
       const previousGroup = previousGroups[block.instanceId];
       if (!pieceSpecChanged && previousGroup?.parent === scene && previousGroup.userData.drawingKey === drawingKey) {
@@ -6936,7 +6857,8 @@ export default function BuilderCanvas3D({
 
       meshContainer.add(visualMesh);
 
-      if (isSelected) {
+      const isTraced = isSelected && (groupIds.size === 0 || isPicking);
+      if (isTraced) {
         const outlineGeom = new THREE.BoxGeometry(dims.w + 0.04, dims.h + 0.04, dims.d + 0.04);
         const outlineMat = new THREE.MeshBasicMaterial({
           color: 0xf59e0b,
@@ -7565,169 +7487,56 @@ export default function BuilderCanvas3D({
       ghostGroup.add(meshContainer);
       scene.add(ghostGroup);
     }
+  }, [blocks, selectedBlockId, selectedGroupIds, isPicking, previewBlock, customSpec, showCrossSection, showExplodedView, showHighContrastDevMode, activeScenario, activeBlueprintId, showBlueprintGhost, blueprintOpacity, blueprintGuideMode, chunkStatuses, learnGhostInstances, interactionMode]);
 
-    // 2.5. Rebuild the visual Ghost preview blocks for previewAssemblyBlocks
-    if (previewAssemblyBlocks && previewAssemblyBlocks.length > 0) {
-      const ghostGroup = new THREE.Group();
-      ghostGroup.name = 'assembly_ghost_preview';
-
-      let allValid = true;
-      for (const pBlock of previewAssemblyBlocks) {
-        const rx = (pBlock as any).rotationX || 0;
-        const ry = (pBlock as any).rotationY || 0;
-        const isValid = isPlacementValid3D(
-          pBlock.instanceId,
-          pBlock.blockDefinitionId,
-          pBlock.x,
-          pBlock.y,
-          pBlock.z || 0,
-          pBlock.rotation,
-          blocks,
-          rx,
-          ry,
-          tableWidth,
-          tableDepth,
-          activeScenario.id
-        );
-        if (!isValid) {
-          allValid = false;
-          break;
-        }
-      }
-
-      const statusColorHex = allValid ? 0x22c55e : 0xf43f5e;
-
-      previewAssemblyBlocks.forEach((pBlock) => {
-        const def = getBlockDefinitionById(pBlock.blockDefinitionId);
-        if (!def) return;
-        const dims = getBlock3DDimensions(pBlock.blockDefinitionId);
-        const colorDef = getEnergyColorById(pBlock.colorId);
-        const rx = (pBlock as any).rotationX || 0;
-        const ry = (pBlock as any).rotationY || 0;
-        const { rw, rd, rh } = getRotated3DDimensions(dims.w, dims.d, dims.h, pBlock.rotation, rx, ry);
-
-        const subGroup = new THREE.Group();
-        const pZ = pBlock.z || 0;
-        const explodedPZ = showExplodedView ? pZ * 1.5 : pZ;
-
-        subGroup.position.set(
-          pBlock.x - tableWidth / 2 + rw / 2,
-          explodedPZ,
-          pBlock.y - tableDepth / 2 + rd / 2
-        );
-
-        const blockColorHex = parseInt(colorDef.hex.replace('#', '0x'));
-        const material = new THREE.MeshStandardMaterial({
-          color: blockColorHex,
-          roughness: colorDef.isGaia ? 0.15 : 0.45,
-          metalness: colorDef.isGaia ? 0.25 : 0.05,
-          transparent: true,
-          opacity: 0.6,
-          emissive: statusColorHex,
-          emissiveIntensity: 0.35,
-          clippingPlanes: clippingPlanes,
-        });
-
-        let geometry: THREE.BufferGeometry;
-        const template = def?.geometryTemplate || '';
-
-        if (template === 'StraightSlopeTemplate' || template === 'CornerSlopeTemplate' || def.rendererKey === 'block_inclinado_1x2') {
-          const wedgeShape = new THREE.Shape();
-          wedgeShape.moveTo(-dims.w / 2, -dims.h / 2);
-          wedgeShape.lineTo(dims.w / 2, -dims.h / 2);
-          wedgeShape.lineTo(-dims.w / 2, dims.h / 2);
-          wedgeShape.closePath();
-          geometry = new THREE.ExtrudeGeometry(wedgeShape, { depth: dims.d, bevelEnabled: false });
-          geometry.center();
-        } else if (template === 'ArchTemplate' || def.rendererKey === 'block_arco_2x1') {
-          const archShape = new THREE.Shape();
-          archShape.moveTo(-dims.w / 2, -dims.h / 2);
-          archShape.lineTo(-dims.w / 2, dims.h / 2);
-          archShape.lineTo(dims.w / 2, dims.h / 2);
-          archShape.lineTo(dims.w / 2, -dims.h / 2);
-          archShape.lineTo(dims.w / 2 - 0.2, -dims.h / 2);
-          archShape.absarc(0, -dims.h / 2, dims.w / 2 - 0.2, 0, Math.PI, false);
-          archShape.lineTo(-dims.w / 2 + 0.2, -dims.h / 2);
-          archShape.closePath();
-          geometry = new THREE.ExtrudeGeometry(archShape, { depth: dims.d, bevelEnabled: false });
-          geometry.center();
-        } else if (template === 'WindowFrameTemplate' || template === 'DoorFrameTemplate' || def.rendererKey === 'block_ventana_2x2') {
-          const winShape = new THREE.Shape();
-          winShape.moveTo(-dims.w / 2, -dims.h / 2);
-          winShape.lineTo(dims.w / 2, -dims.h / 2);
-          winShape.lineTo(dims.w / 2, dims.h / 2);
-          winShape.lineTo(-dims.w / 2, dims.h / 2);
-          winShape.closePath();
-          const hole = new THREE.Path();
-          hole.moveTo(-dims.w / 2 + 0.2, -dims.h / 2 + 0.25);
-          hole.lineTo(dims.w / 2 - 0.2, -dims.h / 2 + 0.25);
-          hole.lineTo(dims.w / 2 - 0.2, dims.h / 2 - 0.25);
-          hole.lineTo(-dims.w / 2 + 0.2, dims.h / 2 - 0.25);
-          hole.closePath();
-          winShape.holes.push(hole);
-          geometry = new THREE.ExtrudeGeometry(winShape, { depth: dims.d, bevelEnabled: false });
-          geometry.center();
-        } else if (template === 'WheelTemplate' || def.rendererKey === 'block_rueda_1x1') {
-          geometry = new THREE.CylinderGeometry(dims.w / 2, dims.w / 2, dims.d, 16);
-          geometry.rotateX(Math.PI / 2);
-        } else if (template === 'OrganicCloudTemplate') {
-          geometry = new THREE.SphereGeometry(dims.w / 2, 16, 16);
-        } else if (template === 'AxleTemplate') {
-          geometry = new THREE.CylinderGeometry(0.12, 0.12, dims.d, 12);
-          geometry.rotateX(Math.PI / 2);
-        } else if (template === 'RotorTemplate') {
-          geometry = new THREE.CylinderGeometry(0.22, 0.22, dims.h, 12);
-        } else {
-          geometry = new THREE.BoxGeometry(dims.w, dims.h, dims.d);
-        }
-
-        const meshContainer = new THREE.Group();
-
-        const visualMesh = createPhysicalVisualMesh(
-          def,
-          dims,
-          material,
-          blockColorHex,
-          false,
-          statusColorHex,
-          colorDef,
-          customSpec || CentralSpec,
-          clippingPlanes,
-          showHighContrastDevMode,
-          (pBlock as any).jointValues,
-          (pBlock as any).mirrored
-        );
-
-        const activeSpec = customSpec || CentralSpec;
-        const offset = pZ === 0
-          ? activeSpec.visualInsertionDepthBoardToPiece
-          : activeSpec.visualInsertionDepthPieceToPiece;
-        visualMesh.position.y = -offset;
-
-        meshContainer.add(visualMesh);
-
-        const radsX = ((rx * Math.PI) / 180);
-        const radsY = ((ry * Math.PI) / 180);
-        const radsZ = (pBlock.rotation * Math.PI) / 180;
-        meshContainer.rotation.set(radsX, -radsZ, radsY);
-        meshContainer.position.set(0, getRenderCenterHeight(dims, pBlock.z || 0, rh, pBlock.rotation, rx, ry), 0);
-
-        subGroup.add(meshContainer);
-        ghostGroup.add(subGroup);
-      });
-
-      scene.add(ghostGroup);
+  // Figura en la mano: se dibuja al tomarla y después solo se traslada
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene || !previewAssemblyBlocks?.length) {
+      heldFigureRef.current?.dispose();
+      heldFigureRef.current = null;
+      return;
     }
+    heldFigureRef.current ??= new HeldFigure(scene, (piece, material) => {
+      const color = getEnergyColorById(piece.colorId);
+      return createPhysicalVisualMesh(
+        getBlockDefinitionById(piece.blockDefinitionId), getBlock3DDimensions(piece.blockDefinitionId), material,
+        parseInt(color.hex.replace('#', '0x')), false, 0, color, CentralSpec, [], false, piece.jointValues, piece.mirrored
+      );
+    }, colorId => getEnergyColorById(colorId).hex);
+    heldFigureRef.current.update(previewAssemblyBlocks, previewAssemblyFits, activeScenario.gridWidth, activeScenario.gridDepth);
+  }, [previewAssemblyBlocks, previewAssemblyFits, activeScenario]);
+  useEffect(() => () => {
+    heldFigureRef.current?.dispose();
+    heldFigureRef.current = null;
+  }, []);
 
+  // Una sola caja alrededor de lo que se eligió junto
+  useEffect(() => {
+    const scene = sceneRef.current;
+    const chosen = selectedGroupIds.length > 1 && !isPicking ? blocks.filter(block => selectedGroupIds.includes(block.instanceId)) : [];
+    if (!scene || chosen.length === 0) return;
+    const { x, y, z, w, d, h } = getBox(chosen);
+    const cube = new THREE.BoxGeometry(w + 0.16, h + 0.5, d + 0.16);
+    const outline = new THREE.LineSegments(new THREE.EdgesGeometry(cube), new THREE.LineBasicMaterial({ color: 0xf59e0b }));
+    cube.dispose();
+    outline.position.set(x + w / 2 - activeScenario.gridWidth / 2, z + h / 2 + 0.2, y + d / 2 - activeScenario.gridDepth / 2);
+    const rug = new THREE.Mesh(
+      new THREE.PlaneGeometry(w + 0.8, d + 0.8),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.6, depthWrite: false })
+    );
+    rug.rotation.x = -Math.PI / 2;
+    rug.position.y = -h / 2 - 0.2 + 0.4;
+    outline.add(rug);
+    scene.add(outline);
     return () => {
-      const scene = sceneRef.current;
-      if (scene) {
-        if (isUnmountedRef.current) {
-          disposeStarterPreviewRoot(scene, "unmount");
-        }
-      }
+      scene.remove(outline);
+      [outline, rug].forEach(part => {
+        part.geometry.dispose();
+        part.material.dispose();
+      });
     };
-  }, [blocks, selectedBlockId, previewBlock, customSpec, showCrossSection, showExplodedView, showHighContrastDevMode, activeScenario, activeBlueprintId, showBlueprintGhost, blueprintOpacity, blueprintGuideMode, chunkStatuses, learnGhostInstances, interactionMode, previewAssemblyBlocks]);
+  }, [selectedGroupIds, isPicking, blocks, activeScenario]);
 
   // Encaje: va después de colocar las piezas, porque mueve sus dibujos
   useEffect(() => {
@@ -8466,10 +8275,6 @@ export default function BuilderCanvas3D({
                 <span className="text-slate-500 font-medium">duplicatedPreviewRoots:</span>
                 <span className={`font-bold ${previewDiagnostics.duplicatedRoots > 0 ? "text-red-600 font-black" : "text-slate-500"}`}>{previewDiagnostics.duplicatedRoots}</span>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-500 font-medium">lastPreviewDisposeReason:</span>
-                <span className="font-bold text-indigo-700 font-mono text-[9px]">{lastPreviewDisposeReasonRef.current}</span>
-              </div>
             </div>
           </div>
 
@@ -8562,7 +8367,7 @@ export default function BuilderCanvas3D({
         aria-label={simple ? 'Ver mi construcción' : undefined}
         className={simple
           ? 'absolute top-20 right-3 z-20 size-14 rounded-full bg-white/95 border-4 border-white shadow-xl text-2xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer select-none'
-          : 'absolute bottom-3 md:bottom-[165px] right-3 z-20 bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-black text-[11px] uppercase tracking-wider px-3.5 py-2.5 rounded-2xl shadow-xl flex items-center gap-1.5 border border-emerald-400/30 transition-all cursor-pointer select-none'}
+          : `${busy ? 'bottom-40' : 'bottom-3 md:bottom-[165px]'} absolute right-3 z-20 bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-black text-[11px] uppercase tracking-wider px-3.5 py-2.5 rounded-2xl shadow-xl flex items-center gap-1.5 border border-emerald-400/30 transition-all cursor-pointer select-none`}
         title={activeScenario.id === 'mesa-block-city' ? "Centrar Ciudad (Tecla Home o Doble Clic)" : "Centrar Mundo (Tecla Home o Doble Clic)"}
         id="btn-recenter-camera"
       >

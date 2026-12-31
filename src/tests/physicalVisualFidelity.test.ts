@@ -109,7 +109,7 @@ describe('ORBI BLOCKS KIDS - Physical Visual Fidelity QA Suite (v0.2.2a1)', () =
   });
 
   // 4. Rampa con render realista sin studs en superficies inválidas
-  it('should render a slope/wedge block with hollow side walls and no studs on the sloped faces', () => {
+  it('should render a slope as one full-size body with no studs on the sloped face', () => {
     const def = getBlockDefinitionById('block_inclinado_1x2');
     const dims = getBlock3DDimensions('block_inclinado_1x2');
     const visualGroup = createPhysicalVisualMesh(
@@ -122,21 +122,10 @@ describe('ORBI BLOCKS KIDS - Physical Visual Fidelity QA Suite (v0.2.2a1)', () =
       dummyColorDef
     );
 
-    // Verify it consists of hollow thin panels (sides, back, slope)
-    let meshCount = 0;
-    let studGroups = 0;
-    visualGroup.children.forEach((child) => {
-      if (child instanceof THREE.Mesh) {
-        meshCount++;
-      } else if (child instanceof THREE.Group) {
-        studGroups++;
-      }
-    });
-
-    // Side 1, Side 2, Back, Slope = 4 panels
-    expect(meshCount).toBe(4);
-    // Flat top of 1x2 rampa has exactly 1 stud group
-    expect(studGroups).toBe(1);
+    // Un solo cuerpo, sin botones: sobre una rampa no se puede construir
+    expect(visualGroup.children).toHaveLength(1);
+    const { min, max } = new THREE.Box3().setFromObject(visualGroup);
+    expect([max.x - min.x, max.y - min.y, max.z - min.z].map(v => Math.round(v * 10) / 10)).toEqual([dims.w, dims.h, dims.d]);
   });
 
   // 5. Arco con hueco interior correcto

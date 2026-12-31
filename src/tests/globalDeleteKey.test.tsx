@@ -69,7 +69,7 @@ describe('v0.3.6a2.1-global-delete-key-block-removal-lock — Global Delete / Su
     });
 
     // Switch to Soft category tab
-    const softTab = screen.getByText('Redondeados 🧼');
+    const softTab = screen.getByRole('button', { name: 'Redondeados' });
     fireEvent.click(softTab);
 
     // Spawn a soft block
@@ -96,7 +96,7 @@ describe('v0.3.6a2.1-global-delete-key-block-removal-lock — Global Delete / Su
     });
 
     // Switch to Flow category tab
-    const flowTab = screen.getByText('Tubulares 🍩');
+    const flowTab = screen.getByRole('button', { name: 'Tubulares' });
     fireEvent.click(flowTab);
 
     // Spawn a flow block
@@ -267,7 +267,7 @@ describe('v0.3.6a2.1-global-delete-key-block-removal-lock — Global Delete / Su
     expect(screen.getByText('1 bloque')).toBeDefined();
 
     // Switch to Learn tab
-    const learnTab = screen.getByText('Aprende 🎓');
+    const learnTab = screen.getByRole('button', { name: 'Aprende' });
     fireEvent.click(learnTab);
 
     // Select a blueprint card to add guide ghosts

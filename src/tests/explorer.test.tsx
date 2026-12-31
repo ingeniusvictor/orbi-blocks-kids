@@ -22,6 +22,8 @@ import {
   BODY_HEIGHT, createWalkState, STEP, stepWalk, WALK_SPEED, WalkCommand, WalkEvent, WalkState
 } from '../features/explorer/walkSimulation';
 import { createWalkWorld, getGround, isBlocked, TABLE_TOP } from '../features/explorer/walkWorld';
+import { getFigure } from '../features/figures/figures';
+import { moveTo } from '../features/figures/groupPlacement';
 import { MISSIONS } from '../features/missions/missions';
 import { BlockInstance } from '../types';
 
@@ -120,6 +122,30 @@ describe('Pasear — caminar y subir', () => {
     expect(up.state.x).toBeLessThan(11);
     expect(up.state.h).toBeGreaterThan(0.75);
     expect(up.events).not.toContain('jump');
+  });
+
+  describe('figuras listas por las que se pasea', () => {
+    const place = (id: string) => build(moveTo(getFigure(id)!.pieces.map((p, i) => ({ ...p, instanceId: `${id}${i}` })), { x: 6, y: 8, z: 0 })).world;
+
+    it.each([['house', 10, 14], ['castle', 11, 16]])('%s: se entra por la puerta y se camina adentro', (id, doorX, front) => {
+      const { state, highest } = walk(place(id), standing(doorX, front + 2), { y: -1 }, 1);
+      expect(state.y).toBeLessThan(front - 1.4);
+      expect(highest).toBeLessThan(0.6); // sin saltar ningún muro
+    });
+
+    it('bridge: se cruza de lado a lado, por arriba', () => {
+      const { state, highest, events } = walk(place('bridge'), standing(4, 10), { x: 1 }, 3.8);
+      expect(state.x).toBeGreaterThan(18);
+      expect(highest).toBeGreaterThan(1.2);
+      expect(events).not.toContain('jump');
+    });
+
+    it('slide: se sube por la escalera, se pasa bajo el techo y se baja caminando', () => {
+      const { state, highest } = walk(place('slide'), standing(4, 10), { x: 1 }, 4);
+      expect(highest).toBeGreaterThan(3);
+      expect(state.x).toBeGreaterThan(16);
+      expect(state.h).toBeLessThan(0.6);
+    });
   });
 
   it('salta a una torre de dos pisos con el botón', () => {

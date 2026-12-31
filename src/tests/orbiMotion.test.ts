@@ -141,22 +141,24 @@ describe('ORBI MOTION GALLERY & MODULAR TRAIN STARTER KIT - 48 Automated Tests S
   });
 
   // --- TEST 46 - 48: Starter Train Blueprint Validation ---
-  it('Test 46: ORBI MOTION TRAIN STARTER should contain exactly 13 block instances', () => {
-    expect(ORBI_MOTION_TRAIN_STARTER_BLOCKS).toHaveLength(13);
+  it('Test 46: ORBI MOTION TRAIN STARTER should contain exactly 14 block instances', () => {
+    expect(ORBI_MOTION_TRAIN_STARTER_BLOCKS).toHaveLength(14);
     expect(ORBI_MOTION_TRAIN_STARTER_NAME).toBe('ORBI MOTION TRAIN STARTER');
   });
 
   it('Test 47: ORBI MOTION TRAIN STARTER should include locomotive components and wagons', () => {
     const ids = ORBI_MOTION_TRAIN_STARTER_BLOCKS.map(b => b.blockDefinitionId);
-    expect(ids).toContain('motion-03-locomotive-chassis-2x4');
+    // Chasis largo: en el corto, la cabina y la trompa quedaban colgando a los lados
+    expect(ids).toContain('motion-02-chassis-2x6');
     expect(ids).toContain('motion-04-front-curved-2x2');
     expect(ids).toContain('motion-05-boiler-curved-2x2');
     expect(ids).toContain('motion-06-train-cab-2x2');
     expect(ids).toContain('motion-07-rounded-roof-2x2');
     expect(ids).toContain('motion-08-chimney-1x1');
     expect(ids).toContain('motion-09-steam-dome-1x1');
-    expect(ids).toContain('motion-01-chassis-2x4');
-    expect(ids).toContain('motion-12-open-wagon-2x4');
+    // El vagón ya trae sus ruedas: no lleva otro chasis debajo
+    expect(ids.filter(id => id === 'motion-12-open-wagon-2x4')).toHaveLength(2);
+    expect(ids).not.toContain('motion-01-chassis-2x4');
   });
 
   it('Test 48: All block definitions referenced in ORBI MOTION TRAIN STARTER must exist in catalog', () => {

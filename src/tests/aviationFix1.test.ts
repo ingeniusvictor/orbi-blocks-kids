@@ -22,11 +22,11 @@ describe('CATALOG-02A-FIX1 — RECOGNIZABLE MODULAR AIRCRAFT & ADDITIVE STARTER-
 
     it('1.2. Cockpit is located at the front of the aircraft', () => {
       const cockpit = ORBI_AVIATION_PLANE_STARTER_BLOCKS.find(b => b.blockDefinitionId === 'avi-01-small-plane-cockpit');
-      const fuselage = ORBI_AVIATION_PLANE_STARTER_BLOCKS.find(b => b.blockDefinitionId === 'avi-03-fuselage-long');
+      // Va sobre la punta delantera del fuselaje: nada del cuerpo queda más adelante
+      const hull = ORBI_AVIATION_PLANE_STARTER_BLOCKS.filter(b => b.blockDefinitionId === 'avi-03-fuselage-long');
       expect(cockpit).toBeDefined();
-      expect(fuselage).toBeDefined();
-      // Cockpit Y coordinate is lower than fuselage Y coordinate (front)
-      expect(cockpit!.y).toBeLessThan(fuselage!.y);
+      expect(hull).toHaveLength(2);
+      expect(cockpit!.y).toBe(Math.min(...hull.map(b => b.y)));
     });
 
     it('1.3. Wings are symmetric relative to fuselage and placed on opposite sides at equal height', () => {
@@ -40,9 +40,11 @@ describe('CATALOG-02A-FIX1 — RECOGNIZABLE MODULAR AIRCRAFT & ADDITIVE STARTER-
       expect(wing1.z).toBe(wing2.z);
       expect(wing1.rotation).toBe(wing2.rotation);
 
-      // Symmetrical position on opposite sides of fuselage (fuselage is x=4..6)
+      // Una a cada lado, y la raíz de cada una pisa el fuselaje (x=4 y x=5)
       const leftWing = wings.find(w => w.x < fuselage.x)!;
-      const rightWing = wings.find(w => w.x >= fuselage.x + 2)!;
+      const rightWing = wings.find(w => w.x === fuselage.x + 1)!;
+      expect(leftWing.x + 5).toBe(fuselage.x);
+      expect(wing1.z).toBe(fuselage.z! + 1);
 
       expect(leftWing).toBeDefined();
       expect(rightWing).toBeDefined();

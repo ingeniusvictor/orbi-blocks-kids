@@ -5,7 +5,7 @@
 
 import { BlockInstance, OrbiConnectorMap, OrbiConnectorPoint } from '../../../types';
 import { getBlockDefinitionById } from '../../../data/blockCatalog';
-import { rotateCell3D, getBlock3DDimensions, getRotated3DDimensions, isPlacementValid3D, getPlacementProfile } from './builderEngine3D';
+import { rotateCell3D, getBlock3DDimensions, getRotated3DDimensions, isPlacementValid3D, getPlacementProfile, NOSE_ID } from './builderEngine3D';
 import { CANOPY_ID } from './trunkFit';
 
 export interface ConnectionValidationResult {
@@ -80,9 +80,10 @@ export function getOrbiConnectorMapForBlock(blockDefId: string): OrbiConnectorMa
 
   // 2. AVIATION FAMILY
   } else if (blockDefId === 'avi-01-small-plane-cockpit' || blockDefId === 'avi-09-heli-cockpit') {
-    // 2x2x2
+    // 2x2x2, y la de helicóptero 2x3x2
+    const { d } = getBlock3DDimensions(blockDefId);
     for (let x = 0; x < 2; x++) {
-      for (let y = 0; y < 2; y++) {
+      for (let y = 0; y < d; y++) {
         bottomSockets.push(createCustomPoint(`socket_${x}_${y}`, 'socket', x, y, 0));
       }
     }
@@ -193,8 +194,8 @@ export function getOrbiConnectorMapForBlock(blockDefId: string): OrbiConnectorMa
       compatibleWith: ['wing_mount']
     });
   } else if (blockDefId === 'avi-05-wing-curved') {
-    // 4x2x1
-    for (let x = 0; x < 4; x++) {
+    // 6x2x1
+    for (let x = 0; x < 6; x++) {
       for (let y = 0; y < 2; y++) {
         bottomSockets.push(createCustomPoint(`socket_${x}_${y}`, 'socket', x, y, 0));
         topStuds.push(createCustomPoint(`stud_${x}_${y}`, 'stud', x, y, 1));
@@ -204,8 +205,8 @@ export function getOrbiConnectorMapForBlock(blockDefId: string): OrbiConnectorMa
     sideConnectors.push({
       id: 'wing_mount_root_curved_left',
       role: 'stud',
-      localGridPosition: { column: 3, row: 0, level: 0 },
-      localOffset: [3.5, 0.5, 0],
+      localGridPosition: { column: 5, row: 0, level: 0 },
+      localOffset: [5.5, 0.5, 0],
       facing: [1, 0, 0],
       connectorType: 'wing_mount',
       diameter: 0.35,
@@ -225,11 +226,9 @@ export function getOrbiConnectorMapForBlock(blockDefId: string): OrbiConnectorMa
       compatibleWith: ['wing_mount']
     });
   } else if (blockDefId === 'avi-06-vertical-tail') {
-    // 2x2x2
-    for (let x = 0; x < 2; x++) {
-      for (let y = 0; y < 2; y++) {
-        bottomSockets.push(createCustomPoint(`socket_${x}_${y}`, 'socket', x, y, 0));
-      }
+    // 1x2x2
+    for (let y = 0; y < 2; y++) {
+      bottomSockets.push(createCustomPoint(`socket_0_${y}`, 'socket', 0, y, 0));
     }
   } else if (blockDefId === 'avi-07-propeller-front' || blockDefId === 'avi-10-heli-rotor') {
     // 1x1x1
@@ -324,36 +323,15 @@ export function getOrbiConnectorMapForBlock(blockDefId: string): OrbiConnectorMa
       compatibleWith: ['standard_stud']
     });
 
-  // 3. MOTION / TRAIN FAMILY
-  } else if (blockDefId === 'motion-01-chassis-2x4' || blockDefId === 'motion-03-locomotive-chassis-2x4') {
-    for (let x = 0; x < 2; x++) {
-      for (let y = 0; y < 4; y++) {
-        topStuds.push(createCustomPoint(`stud_${x}_${y}`, 'stud', x, y, 1));
-      }
-    }
-  } else if (blockDefId === 'motion-04-front-curved-2x2' || blockDefId === 'motion-05-boiler-curved-2x2' || blockDefId === 'motion-07-rounded-roof-2x2') {
-    for (let x = 0; x < 2; x++) {
-      for (let y = 0; y < 2; y++) {
+  // 3. MOTION / TRAIN FAMILY: los mismos botones y receptores que se dibujan, en su mismo sentido
+  } else if (blockDefId.startsWith('motion-')) {
+    const { w, d, h } = getBlock3DDimensions(blockDefId);
+    // La trompa curva solo tiene botones en su parte alta
+    const studColumns = blockDefId === NOSE_ID ? 1 : w;
+    for (let x = 0; x < w; x++) {
+      for (let y = 0; y < d; y++) {
         bottomSockets.push(createCustomPoint(`socket_${x}_${y}`, 'socket', x, y, 0));
-        if (blockDefId !== 'motion-07-rounded-roof-2x2') {
-          topStuds.push(createCustomPoint(`stud_${x}_${y}`, 'stud', x, y, 1));
-        }
-      }
-    }
-  } else if (blockDefId === 'motion-06-train-cab-2x2') {
-    for (let x = 0; x < 2; x++) {
-      for (let y = 0; y < 2; y++) {
-        bottomSockets.push(createCustomPoint(`socket_${x}_${y}`, 'socket', x, y, 0));
-        topStuds.push(createCustomPoint(`stud_${x}_${y}`, 'stud', x, y, 2));
-      }
-    }
-  } else if (blockDefId === 'motion-08-chimney-1x1' || blockDefId === 'motion-09-steam-dome-1x1') {
-    bottomSockets.push(createCustomPoint('socket_0_0', 'socket', 0, 0, 0));
-  } else if (blockDefId === 'motion-12-open-wagon-2x4') {
-    for (let x = 0; x < 2; x++) {
-      for (let y = 0; y < 4; y++) {
-        bottomSockets.push(createCustomPoint(`socket_${x}_${y}`, 'socket', x, y, 0));
-        topStuds.push(createCustomPoint(`stud_${x}_${y}`, 'stud', x, y, 1));
+        if (x < studColumns) topStuds.push(createCustomPoint(`stud_${x}_${y}`, 'stud', x, y, h));
       }
     }
 

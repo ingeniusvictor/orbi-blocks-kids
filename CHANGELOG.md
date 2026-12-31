@@ -1,6 +1,24 @@
 # Cambios
 
-Todo lo de abajo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 26-12-2026. `main` no lo incluye.
+Lo fechado hasta el 26-12-2026 está en la [web pública](https://orbi-blocks-kids.vercel.app). `main` no lo incluye.
+
+## Figuras para armar una ciudad, 30-12-2026
+
+### Añadido
+- **27 figuras listas**, con su foto: casa, edificio, tienda, puente, tren, bus, bomberos, avión, cohete, barco, castillo, dinosaurio y más. Todas se pueden armar a mano con las piezas de la bandeja.
+- **Se pone cada figura donde se toca**, y se gira antes de ponerla. Si el toque cae sobre algo, busca el lugar libre más cercano.
+- **Elegir todo, una pieza o varias.** Lo elegido se arrastra, gira, copia («Otra igual») o borra junto. «Juntar» convierte varias piezas en una figura propia.
+- El Pequeño constructor también tiene las figuras, en una ventana con fotos grandes.
+
+### Cambiado
+- **Las trece secciones de piezas se ven a la vez.** Antes parecía que solo había dos.
+- En teléfonos y tabletas el mundo ocupa la pantalla y los paneles se abren con un botón. En una tableta vertical el mundo medía 160 puntos de ancho; ahora mide 736.
+- Las piezas y figuras nuevas aparecen donde se está mirando, no en el centro del mundo.
+- Lo que está encima viaja con lo que se mueve, y baja si se borra lo de abajo.
+
+### Corregido
+- **El tren y el avión se rehicieron.** Tenían piezas en el aire o sujetas solo de costado.
+- El dibujo de algunas piezas dejaba huecos aunque estuvieran bien puestas: chasis, vagón, cúpula, rampas, arcos, fuselaje, alas, tren de aterrizaje y hélice. Ahora llenan su casilla. Las creaciones guardadas no se mueven.
 
 ## Llegar volando, 26-12-2026
 
