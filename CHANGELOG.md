@@ -1,6 +1,6 @@
 # Cambios
 
-La [web pública](https://orbi-blocks-kids.vercel.app) incluye desde «Héroes vivos y vecinos» hacia abajo. `main` no lo incluye.
+Todo lo de abajo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 31-12-2026, salvo la app misma. `main` no lo incluye.
 
 ## App para tabletas, versión 1 (0.1), en prueba
 
