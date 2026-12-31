@@ -1,8 +1,8 @@
 # Cambios
 
-La [web pública](https://orbi-blocks-kids.vercel.app) incluye desde «App para tabletas» hacia abajo, salvo la app misma. `main` no lo incluye.
+Todo lo de abajo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 31-12-2026, salvo la app misma. `main` no lo incluye.
 
-## Casas por dentro, versión 2 (0.2), en prueba
+## Casas por dentro, versión 2 (0.2)
 
 ### Añadido
 - **Ver las casas por dentro.** Un botón aparta los techos, como en una casa de muñecas, y se construye adentro. Funciona con las casas listas y con las hechas a mano.
