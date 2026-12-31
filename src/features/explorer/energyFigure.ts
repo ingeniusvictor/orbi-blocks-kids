@@ -106,6 +106,11 @@ export class EnergyFigure {
     this.shadow.scale.setScalar(Math.max(0.55, 1 - away * 0.06));
   }
 
+  /** Montado en algo que se mueve, su sombra propia quedaría flotando. */
+  hideShadow(): void {
+    this.shadow.visible = false;
+  }
+
   dispose(): void {
     this.root.removeFromParent();
     this.shadow.geometry.dispose();

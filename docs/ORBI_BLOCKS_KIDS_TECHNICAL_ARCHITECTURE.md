@@ -34,7 +34,8 @@ shared/audio/SoundManager         Sonido sintetizado
 - `walkWorld.ts` lee los triángulos dibujados y los guarda como tramos sólidos en columnas de un cuarto de casilla. Cada forma se lee una sola vez.
 - `walkSimulation.ts` mueve a ENERGY a 120 pasos por segundo, sin motor de física y sin Three.js.
 - `walkRig.ts` lleva la cámara, las puertas y las piezas que tapan. Al salir devuelve todo. `energyFigure.ts` anima al personaje.
-- El taller recibe `playing`, que es conducir o pasear. Solo uno a la vez.
+- `features/livingBuilds/usePlay.ts` lleva el juego: conducir, volar o pasear, uno a la vez, y dónde quedó estacionado cada vehículo. El lienzo recibe `playing`.
+- El lienzo recuerda la vista y el lugar de cada pieza al empezar a jugar, y los devuelve recién al volver a construir.
 - Una pieza con partes que se mueven debe marcarlas para que `pieceMeshPrototype.ts` no las fusione: `isMotionWheel` o `isDoorLeaf`.
 
 ### Chispas escondidas (`features/sparks`, interruptor en `sparkProgress.ts`)
@@ -60,6 +61,14 @@ shared/audio/SoundManager         Sonido sintetizado
 - `MULTIVERSE_ENABLED` en `worlds.ts` apaga el mapa, los paisajes y las misiones. La calidad «Bajo» no dibuja el paisaje.
 - `features/missions/missions.ts` solo lee las piezas. El dibujo de cada idea es una construcción real que las pruebas arman pieza por pieza.
 - Lo logrado se guarda en `localStorage`, en `orbi_blocks_lit_worlds`. El formato de las creaciones no cambia.
+
+### Volar, figuras vivas y noche
+
+- `features/flight/flyerAssembly.ts` reconoce lo que vuela y `spinners.ts` lo que gira. Solo leen las piezas.
+- `flightSimulation.ts` es determinista. El mundo es un mapa de alturas de una casilla; `flight.test.ts` lo prueba con órdenes al azar y comprueba que nunca atraviesa nada.
+- `livingBuilds/rides.ts` junta lo que rueda y lo que vuela, y calcula lo que ocupa donde está ahora.
+- `livingBuilds/figureLife.ts` anima los dibujos de una figura y los deja exactamente donde estaban. `stop()` la interrumpe antes de arrastrar.
+- `livingBuilds/nightSky.ts` mezcla las luces de día guardadas en `userData.day` con la noche. Lo que brilla se marca en el prototipo de la pieza, porque las iguales comparten material.
 
 ### Figuras y grupos
 

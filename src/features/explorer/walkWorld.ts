@@ -144,7 +144,9 @@ export function createWalkWorld(
     const tilted = !!block.rotationX || !!block.rotationY || block.rotation % 90 !== 0;
     const key = JSON.stringify([
       block.blockDefinitionId, block.rotation, block.rotationX || 0, block.rotationY || 0, !!block.mirrored,
-      block.jointValues || null, (x - cx).toFixed(2), (y - cy).toFixed(2), tilted ? block.z || 0 : 0
+      block.jointValues || null, (x - cx).toFixed(2), (y - cy).toFixed(2), tilted ? block.z || 0 : 0,
+      // Un auto estacionado durante el juego queda girado
+      piece.rotation.toArray().slice(0, 3).map(angle => (angle as number).toFixed(3))
     ]);
     let shape = shapes.get(key);
     if (!shape) {

@@ -17,7 +17,7 @@ El automóvil conducible (F3) pasa **antes** que el pulido gráfico completo (F2
 | 🟡 | **Mundos enteros** | Once mundos de 96x80 donde se construye en todo el suelo, con un héroe gigante | VALIDADO con toques simulados. **Faltan** los modelos de los héroes, que el paisaje sea sólido y probarlo con Máximo |
 | 🟡 | **F1 Block System** | Mover conjuntos y 27 figuras listas: hecho y VALIDADO en Chrome con mouse y toques simulados. Pendiente: ConstructionGraph y piezas por parámetros | 200 piezas; una torre se mueve entera. **Falta** que Máximo arme una ciudad con las figuras |
 | 6 | **F4 un mundo completo** | Un solo mundo rehecho a fondo; HYDRO es candidato por tener más base | Aprobación del director creativo |
-| 🟡 | **F5 exploración** | Paseo por la creación con ENERGY y diez chispas que buscar: hecho y VALIDADO en Chrome con entradas simuladas. Pendiente: volar los aviones y subirse a los vehículos | Recorrer una ciudad propia. **Falta** que Máximo lo haga sin ayuda |
+| 🟡 | **F5 exploración** | Paseo por la creación con ENERGY, diez chispas que buscar, volar, subirse a los vehículos, figuras que responden y noche: hecho y VALIDADO en Chrome con entradas simuladas. Pendiente: vecinos y construir mientras se pasea | Recorrer una ciudad propia. **Falta** que Máximo lo haga sin ayuda |
 | 8 | **F6 aprender y familia** | Corregir números y letras, foto, copia de seguridad y turnos | Las 37 guías se pueden construir |
 | 9 | **F7 estudio creativo** | Reglas visuales y miniaventuras, siempre locales | Por definir tras F5 |
 | 10 | **F8 publicación** | Revisión legal, licencias, tabletas reales | Lista de verificación completa |

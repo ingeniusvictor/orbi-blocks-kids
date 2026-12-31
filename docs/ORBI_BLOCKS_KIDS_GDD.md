@@ -12,7 +12,7 @@
 |---|---|---|
 | Imagina | 11 mundos completos y 86 piezas | Bandeja corta de piezas sugeridas |
 | Construye | Constructor 3D con encaje y giro de 45° | Tocar, arrastrar y soltar con una mano |
-| Dale vida | Botón ¡A rodar! en autos y trenes | Aviones, mecanismos y energías |
+| Dale vida | ¡A rodar! y ¡A volar!; las figuras responden al tocarlas; día y noche | Vecinos, mecanismos y más energías |
 | Juega y explora | Pasear y conducir por mundos completos, con cámara de seguimiento | Mundos con más cosas que hacer |
 | Mejora | Guardado y galería | Volver de jugar a construir en un toque |
 
@@ -81,6 +81,18 @@ La trompa curva indica cuál es el frente. Los vagones enganchados siguen a la l
 
 **Sin verificar:** que un niño lo logre sin ayuda, una tableta real y el sonido escuchado por una persona.
 
+## ¡A volar! (VALIDADO en el código)
+
+1. **Vuela** lo que tiene alas y cabina, fuselaje o hélice; lo que tiene cabina y un rotor encima; y una torre angosta con tres rampas a sus pies.
+2. **Un disco dirige y dos botones suben y bajan.** El avión corre, despega solo y sigue avanzando; el helicóptero y el cohete se quedan flotando.
+3. **No se puede chocar.** Sube por encima de lo que tenga delante y dobla solo en el borde del mundo.
+4. **Bajar siempre termina bien:** busca el lugar despejado más cercano y se posa. En el suelo aparece «Bajarse».
+5. **El cohete llega al espacio**, con estrellas y planetas de las energías.
+
+**Límites actuales:** entre dos naves en el aire no hay choque porque vuela una a la vez.
+
+**Sin verificar:** que un niño lo logre sin ayuda, una tableta real y los sonidos escuchados por una persona.
+
 ## Pasear con ENERGY (VALIDADO en el código)
 
 Construir, visitar lo construido, ver qué falta y volver a construir. ENERGY saluda al llegar y espera.
@@ -90,7 +102,7 @@ Construir, visitar lo construido, ver qué falta y volver a construir. ENERGY sa
 - **Las puertas se abren solas** y, si llega un poco corrido, el juego lo acomoda.
 - **No hay enemigos, vidas ni caídas.**
 
-**Límites actuales:** los adornos de Block City y de los mundos no son sólidos; los vehículos están quietos durante el paseo.
+**Límites actuales:** los adornos de Block City y de los mundos no son sólidos; los vehículos están quietos durante el paseo, salvo el que ENERGY conduce.
 
 **HIPÓTESIS:** un niño de cuatro años maneja el disco y el salto sin explicación. Falta verlo jugar.
 

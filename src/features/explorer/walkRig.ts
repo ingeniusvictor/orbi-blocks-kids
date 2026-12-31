@@ -9,9 +9,10 @@
 import * as THREE from 'three';
 import { BlockInstance } from '../../types';
 import { PortalWorld } from '../multiverse/worlds';
+import { findNearRide, RideSpot } from '../livingBuilds/rides';
 import { SparkEvent, SparkHunt } from '../sparks/sparkHunt';
 import { EnergyFigure, STRIDE } from './energyFigure';
-import { BODY_HEIGHT, createWalkState, STEP, stepWalk, WalkCommand, WalkEvent, WalkState } from './walkSimulation';
+import { BODY_HEIGHT, createWalkState, createWalkStateNear, STEP, stepWalk, WalkCommand, WalkEvent, WalkState } from './walkSimulation';
 import { createWalkWorld, isBlocked, WalkWorld } from './walkWorld';
 
 /** `right` y `forward` son relativos a la pantalla, de -1 a 1. */
@@ -36,6 +37,12 @@ export interface WalkSession {
   reducedMotion: boolean;
   /** En un mundo entero se mira más de frente, para ver lo que hay a lo lejos. */
   openWorld?: boolean;
+  /** Dónde parte, si se acaba de bajar de algo. */
+  start?: { x: number; y: number; heading: number };
+  /** Vehículos y naves donde están ahora. */
+  rides?: RideSpot[];
+  /** Cambió lo que tiene al lado para subirse: su `id`, o `null`. */
+  onNearRide?: (id: string | null) => void;
   /** Energía cuya chispa se esconde en este paseo. */
   spark?: Pick<PortalWorld, 'id' | 'hex'>;
   onEvent: (event: WalkEvent | SparkEvent | 'step' | 'door') => void;
@@ -78,6 +85,7 @@ export class WalkRig {
   private steps = 0;
   private ready = false;
   private greeting = true;
+  private nearRide: string | null = null;
   private covered = 0;
   private aside = new Set<string>();
   private readonly boxes = new Map<string, THREE.Box3>();
@@ -91,7 +99,7 @@ export class WalkRig {
     camera: THREE.Camera
   ) {
     this.world = createWalkWorld(session.blocks, getPiece, session.cells, tableWidth, tableDepth, session.isSmooth);
-    this.state = createWalkState(this.world, session.blocks, {
+    this.state = session.start ? createWalkStateNear(this.world, session.start) : createWalkState(this.world, session.blocks, {
       x: camera.position.x + tableWidth / 2, y: camera.position.z + tableDepth / 2
     });
     this.yaw = this.state.heading;
@@ -105,8 +113,9 @@ export class WalkRig {
       }, session.reducedMotion, tableWidth, tableDepth);
       scene.add(this.hunt.root);
     }
-    // Recibe al niño mirándolo; al caminar se da vuelta
-    this.state.heading += Math.PI;
+    // Recibe al niño mirándolo; al caminar se da vuelta. Si viene de un auto, ya se conocen
+    if (session.start) this.greeting = false;
+    else this.state.heading += Math.PI;
     this.figure = new EnergyFigure(session.reducedMotion);
     scene.add(this.figure.root);
     session.blocks.forEach(block => {
@@ -144,6 +153,9 @@ export class WalkRig {
     this.greeting = this.greeting && this.state.distance === 0 && this.state.grounded;
     this.figure.update(time, this.state, x, z, this.greeting);
     this.moveDoors(time);
+    const near = findNearRide(this.session.rides ?? [], this.state);
+    if (near !== this.nearRide) this.session.onNearRide?.(near);
+    this.nearRide = near;
     this.followWithCamera(time, camera, target, x, z);
     if (input.current.hint) this.hunt?.showHint();
     input.current.hint = false;

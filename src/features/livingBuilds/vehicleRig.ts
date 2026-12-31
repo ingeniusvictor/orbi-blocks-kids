@@ -7,7 +7,10 @@
  */
 
 import * as THREE from 'three';
+import { rememberPlaces, RestPlaces, restorePlaces } from './drawings';
 import { createDriveState, DriveInput, DriveState, DriveWorld, STEP, stepDrive } from './driveSimulation';
+import { Rider } from './rider';
+import { Seat } from './rides';
 import { getTravellingBlockIds, Vehicle } from './vehicleAssembly';
 
 export interface DrivingSession {
@@ -15,6 +18,10 @@ export interface DrivingSession {
   world: DriveWorld;
   input: { current: DriveInput };
   reducedMotion: boolean;
+  /** Dónde va ENERGY, si conduce. */
+  seat?: Seat;
+  /** Desde dónde parte, si ya se había movido. Al terminar dice dónde quedó. */
+  live?: { current: DriveState | null };
   /** Se llama en cada fotograma, para el sonido. */
   onFrame: (speed: number, bumped: boolean) => void;
 }
@@ -30,7 +37,7 @@ export class VehicleRig {
   state: DriveState;
   /** Un vehículo en marcha arrastra su sombra: se rehace en cada cuadro. */
   readonly shadowsStale = true;
-  private rest = new Map<string, THREE.Vector3>();
+  private readonly rider: Rider | null = null;
   private wheels: Wheel[] | null = null;
   private wheelOwners: THREE.Object3D[] = [];
   private lift = 0;
@@ -43,13 +50,18 @@ export class VehicleRig {
     private readonly session: DrivingSession,
     private readonly getPiece: (id: string) => THREE.Object3D | undefined,
     private readonly tableWidth: number,
-    private readonly tableDepth: number
+    private readonly tableDepth: number,
+    scene?: THREE.Object3D,
+    private readonly rest: RestPlaces = new Map()
   ) {
-    this.state = createDriveState(session.vehicle);
-    getTravellingBlockIds(session.vehicle).forEach(id => {
-      const piece = getPiece(id);
-      if (piece) this.rest.set(id, piece.position.clone());
-    });
+    this.state = session.live?.current ?? createDriveState(session.vehicle);
+    if (session.live?.current) this.lift = 1;
+    rememberPlaces(getTravellingBlockIds(session.vehicle), getPiece, rest);
+    if (session.seat && scene) {
+      const { x, y, h } = session.seat;
+      this.rider = new Rider(this.toScene(x, y).setY(h), session.vehicle.heading, session.reducedMotion);
+      scene.add(this.rider.root);
+    }
   }
 
   /** Los dibujos pueden rehacerse a mitad de camino (calidad, zonas): se vuelven a buscar. */
@@ -117,6 +129,7 @@ export class VehicleRig {
       const turn = unit.heading - pose.heading;
       const from = this.toScene(unit.pivot.x, unit.pivot.y);
       const to = this.toScene(pose.x, pose.y);
+      if (u === 0) this.rider?.follow(from, new THREE.Quaternion().setFromAxisAngle(up, turn), to.clone().setY(height));
       unit.blockIds.forEach(id => {
         const piece = this.getPiece(id);
         const rest = this.rest.get(id);
@@ -131,6 +144,8 @@ export class VehicleRig {
       object.rotation.y = steers ? -this.state.steer : 0;
     });
 
+    this.rider?.update(time);
+    if (this.session.live) this.session.live.current = this.state;
     this.followWithCamera(time, camera, target, position, reducedMotion);
     onFrame(this.state.speed, bumped);
   }
@@ -168,15 +183,10 @@ export class VehicleRig {
     camera.lookAt(this.cameraTarget);
   }
 
-  /** Devuelve cada dibujo a su lugar de construcción. */
-  dispose(): void {
-    this.rest.forEach((rest, id) => {
-      const piece = this.getPiece(id);
-      if (!piece) return;
-      piece.position.copy(rest);
-      piece.rotation.y = 0;
-    });
-    this.wheels?.forEach(({ object }) => object.rotation.set(0, 0, 0));
+  /** `stay`: queda estacionado donde está; si no, cada dibujo vuelve a su lugar de construcción. */
+  dispose(stay = false): void {
+    this.rider?.dispose();
+    if (!stay) restorePlaces(this.rest, this.getPiece);
   }
 }
 

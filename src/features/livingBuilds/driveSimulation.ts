@@ -83,13 +83,20 @@ export function getVehiclePolygon(vehicle: Vehicle, state: Pose): Point2D[] {
   }));
 }
 
-export function createDriveWorld(vehicle: Vehicle, blocks: BlockInstance[], cells: boolean[][]): DriveWorld {
+/** `moved`: otros vehículos que durante el juego quedaron lejos de donde se construyeron. */
+export function createDriveWorld(
+  vehicle: Vehicle, blocks: BlockInstance[], cells: boolean[][],
+  moved: { blockIds: Set<string>; shapes: { polygon: Point2D[]; base: number }[] } = { blockIds: new Set(), shapes: [] }
+): DriveWorld {
   const own = new Set(getTravellingBlockIds(vehicle));
   const height = Math.max(vehicle.height, ...vehicle.wagons.map(w => w.height));
   return {
-    obstacles: blocks
-      .filter(b => !own.has(b.instanceId) && (b.z || 0) < height)
-      .flatMap(getPieceFootprint),
+    obstacles: [
+      ...blocks
+        .filter(b => !own.has(b.instanceId) && !moved.blockIds.has(b.instanceId) && (b.z || 0) < height)
+        .flatMap(getPieceFootprint),
+      ...moved.shapes.filter(shape => shape.base < height).map(shape => shape.polygon)
+    ],
     cells
   };
 }

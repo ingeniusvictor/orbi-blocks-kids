@@ -63,3 +63,9 @@
 | 59 | Al tocar una figura se elige entera; de ahí se pasa a una pieza o a varias | Mover la casa completa es lo más pedido, y desarmarla sigue a un toque | Pruebas con niños |
 | 60 | Las fotos de las figuras son archivos y no dibujos 3D en vivo | Veintisiete dibujos 3D al abrir el estante frenarían una tableta; las fotos pesan 132 KB en total | No aplica |
 | 61 | Los paneles laterales quedan guardados en pantallas de menos de 1.024 puntos, y el de edición hasta 1.280 | En una tableta tapaban casi todo el mundo | Pruebas con niños |
+| 62 | La nave esquiva sola, no se sale del mundo y aterriza en lo despejado | Con cuatro años, chocar o caerse frustra; volar debe salir bien siempre | Pruebas con niños |
+| 63 | Lo que vuela se reconoce por sus piezas, no por ser una figura lista | Así también despega lo que el niño inventa | Pruebas con niños |
+| 64 | Lo estacionado queda donde se dejó solo mientras dura el juego | Al volver a construir, cada pieza está en su lugar: jugar nunca cambia la creación | Los niños piden que se quede |
+| 65 | De noche alumbra FOTON y no una pieza especial | Enseña qué es cada energía con lo que ya está construido | Las demás energías tengan su efecto |
+| 66 | De noche hay tres luces de verdad, junto a lo que se mira; el resto solo brilla | Iluminar con todas frenaría una tableta | Mundos con otra iluminación |
+| 67 | Las voces de las figuras son tonos cortos hechos por el juego | No hay grabaciones que licenciar y todas suenan parejas | Se graben sonidos |

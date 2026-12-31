@@ -47,7 +47,6 @@ import { quantizePlacementCoordinate, getFractionalAnchor, getPlacementStrategyF
 import { fitOnTrunk, stepOnGrid } from './engine/trunkFit';
 import { moveToGround } from '../wholeWorld/moveToGround';
 import { isWholeWorld } from '../wholeWorld/wholeWorld';
-import { isSmoothCell } from '../wholeWorld/worldFloor';
 import { getTubularConnections } from './utils/tubular';
 import { resolveBuildSurface, validateAllPlacedPiecesAgainstSurface } from './utils/buildSurface';
 import { resolveWorldProfile } from './worlds/energyWorlds/energyWorldRegistry';
@@ -87,23 +86,21 @@ import { validatePhysicalConnection, validatePhysicalAssemblyIntegrity, resolveC
 import BuilderCanvas3D from './components/BuilderCanvas3D';
 import { StorageNotice } from '../../components/StorageNotice';
 import DriveControls from '../livingBuilds/DriveControls';
-import { DrivingSession } from '../livingBuilds/vehicleRig';
+import FlightControls from '../flight/FlightControls';
+import { NightButton } from '../livingBuilds/playControls';
+import { getRideIcon } from '../livingBuilds/rides';
+import { usePlay } from '../livingBuilds/usePlay';
 import EnergyFace from '../explorer/EnergyFace';
-import { EXPLORER_ENABLED } from '../explorer/featureFlag';
 import WalkControls from '../explorer/WalkControls';
 import { HeroTalk } from '../heroTalk/HeroTalk';
 import { getLesson } from '../heroTalk/lessons';
 import { WORLD_ICONS } from '../multiverse/worldIcons';
-import { createWalkInput, WalkSession } from '../explorer/walkRig';
 import { Landing } from './engine/snapMotion';
-import { createDriveWorld, MAX_SPEED } from '../livingBuilds/driveSimulation';
-import { findVehicles, getTravellingBlockIds, pickVehicle } from '../livingBuilds/vehicleAssembly';
-import { LIVING_BUILDS_ENABLED } from '../livingBuilds/featureFlag';
 import { BuilderLevel, LITTLE_BUILDER_ENABLED, writeBuilderLevel } from '../littleBuilder/builderLevel';
 import { MissionCard } from '../missions/MissionCard';
 import { getMission } from '../missions/missions';
 import { SparkBadge } from '../sparks/SparkBadge';
-import { saveFoundSpark, SPARKS_ENABLED } from '../sparks/sparkProgress';
+import { SPARKS_ENABLED } from '../sparks/sparkProgress';
 import { getPortalByWorldId, MULTIVERSE_ENABLED } from '../multiverse/worlds';
 import { findFriendlySpot } from '../littleBuilder/friendlySpot';
 import { LittleActions, LittleColors, LittleTray } from '../littleBuilder/LittleBuilder';
@@ -876,23 +873,25 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
 
   // Construcciones vivas: conducir lo que se construyó, sin modificarlo
   const reducedMotion = useReducedMotion();
-  const vehicles = React.useMemo(() => (LIVING_BUILDS_ENABLED ? findVehicles(blocks) : []), [blocks]);
-  const vehicleToDrive = pickVehicle(vehicles, selectedBlockId);
-  const [driving, setDriving] = useState<DrivingSession | null>(null);
-  // Pasear con ENERGY por lo construido, también sin modificarlo
-  const [walking, setWalking] = useState<WalkSession | null>(null);
-  const canWalk = EXPLORER_ENABLED && blocks.length > 0;
   const portal = MULTIVERSE_ENABLED ? getPortalByWorldId(scenarioId) : undefined;
   // La chispa de cada energía vive en su propio mundo; la ciudad y la mesa no tienen
   const spark = SPARKS_ENABLED && portal && portal.id !== 'city' ? portal : undefined;
-  const [sparkFound, setSparkFound] = useState(false);
   // El héroe cuenta su energía. Construir va primero: no se abre con una pieza en la mano
   const lesson = getLesson(portal?.id);
   const [talking, setTalking] = useState(false);
   const [arriving, setArriving] = useState(false);
   useEffect(() => setTalking(false), [scenarioId]);
   const HeroIcon = portal ? WORLD_ICONS[portal.id] : null;
-  const playing = driving || walking;
+  const play = usePlay({
+    blocks, selectedId: selectedBlockId, worldId: scenarioId, reducedMotion, spark,
+    onStart: () => {
+      setSelectedBlockId(null);
+      setMobileCatalogOpen(false);
+      setMobileControlsOpen(false);
+    }
+  });
+  const { playing, driving, flying, walking, ride, canWalk } = play;
+  const [night, setNight] = useState(false);
   const [landing, setLanding] = useState<Landing | null>(null);
 
   // Undo/Redo History
@@ -923,35 +922,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
   };
   // El taller completo se oculta sin desmontarse: la escena 3D y lo que se construye no se reinician
   const fullWorkshopStyle = playing || isLittle ? { display: 'none' } : undefined;
-  const lastBumpRef = useRef(0);
-
-  const handleStartDriving = () => {
-    if (!vehicleToDrive) return;
-    const surface = resolveBuildSurface({ worldId: scenarioId });
-    setSelectedBlockId(null);
-    setMobileCatalogOpen(false);
-    setMobileControlsOpen(false);
-    soundManager.playSnap();
-    soundManager.startMotor();
-    setDriving({
-      vehicle: vehicleToDrive,
-      world: createDriveWorld(
-        vehicleToDrive, blocks, getTableFootprint(scenarioId, surface.columns, surface.rows).activeCellMask
-      ),
-      input: { current: { throttle: 0, steer: 0 } },
-      reducedMotion,
-      onFrame: (speed, bumped) => {
-        soundManager.setMotorEffort(Math.min(1, Math.abs(speed) / MAX_SPEED));
-        // Empujar contra algo no debe convertirse en un tamborileo
-        if (bumped && Date.now() - lastBumpRef.current > 600) {
-          lastBumpRef.current = Date.now();
-          soundManager.playBump();
-        }
-      }
-    });
-  };
-
-  const canTalk = !!lesson && !driving && !walking && !previewBlock && !groups.held && !isDevModeActive && activeCategory !== 'learn';
+  const canTalk = !!lesson && !playing && !previewBlock && !groups.held && !isDevModeActive && activeCategory !== 'learn';
   const handleTalk = () => {
     if (!canTalk) return;
     setSelectedBlockId(null);
@@ -959,47 +930,6 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     setMobileControlsOpen(false);
     soundManager.playGiggle();
     setTalking(true);
-  };
-
-  const handleStartWalking = () => {
-    const surface = resolveBuildSurface({ worldId: scenarioId });
-    setSelectedBlockId(null);
-    setMobileCatalogOpen(false);
-    setMobileControlsOpen(false);
-    soundManager.playJump();
-    setSparkFound(false);
-    setWalking({
-      kind: 'walk',
-      blocks,
-      cells: getTableFootprint(scenarioId, surface.columns, surface.rows).activeCellMask,
-      isSmooth: isWholeWorld(scenarioId) ? (x, y) => isSmoothCell(scenarioId, x, y) : undefined,
-      input: { current: createWalkInput() },
-      reducedMotion,
-      openWorld: isWholeWorld(scenarioId),
-      spark,
-      onEvent: event => {
-        if (event === 'spark-found') {
-          soundManager.playCelebration();
-          if (spark) saveFoundSpark(spark.id);
-          setSparkFound(true);
-        } else if (event === 'spark-near') soundManager.playGiggle();
-        else if (event === 'step') soundManager.playStep();
-        else if (event === 'land') soundManager.playLand();
-        else if (event === 'door') soundManager.playDoor();
-        else soundManager.playJump();
-      }
-    });
-  };
-
-  const handleStopWalking = () => {
-    soundManager.playSnap();
-    setWalking(null);
-  };
-
-  const handleStopDriving = () => {
-    soundManager.stopMotor();
-    soundManager.playSnap();
-    setDriving(null);
   };
 
   useEffect(() => () => soundManager.stopMotor(), []);
@@ -3453,6 +3383,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
               viewCenterRef={viewCenterRef}
               busy={hasBar}
               playing={playing}
+              night={night}
               landing={landing}
               simple={isLittle}
               onTapPlace={isLittle ? handleLittleTapPlace : undefined}
@@ -3480,20 +3411,26 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                 <MissionCard
                   mission={mission}
                   blocks={blocks}
-                  className={isLittle ? 'absolute top-20 mt-2 left-3' : `absolute bottom-20 left-3 ${hasBar ? 'max-xl:hidden' : ''}`}
+                  className={isLittle ? 'absolute top-20 mt-2 left-3' : `absolute bottom-36 md:bottom-20 left-3 ${hasBar ? 'max-xl:hidden' : ''}`}
                 />
               </React.Fragment>
             )}
 
             {driving ? (
-              <DriveControls input={driving.input} onHorn={() => soundManager.playHorn()} onExit={handleStopDriving} />
+              <DriveControls input={driving.input} onHorn={() => soundManager.playHorn()} onExit={play.stop} onGetOff={play.getOff} />
+            ) : flying ? (
+              <FlightControls input={flying.input} onExit={play.stop} onGetOff={play.getOff} />
             ) : walking ? (
               <>
-                <WalkControls input={walking.input} onExit={handleStopWalking} />
+                <WalkControls
+                  input={walking.input}
+                  onExit={play.stop}
+                  ride={play.nearRide ? { icon: getRideIcon(play.nearRide), onBoard: () => play.board(play.nearRide!) } : undefined}
+                />
                 {spark && (
                   <SparkBadge
                     world={spark}
-                    found={sparkFound}
+                    found={play.sparkFound}
                     onHint={() => { soundManager.playGiggle(); walking.input.current.hint = true; }}
                   />
                 )}
@@ -3503,13 +3440,14 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                 placing={!!previewBlock || !!groups.held}
                 hasTarget={!!previewBlock || !!groups.held || !!selectedBlockInstance}
                 canUndo={!!previewBlock || !!groups.held || historyPast.length > 0}
-                canDrive={!!vehicleToDrive}
+                canDrive={!!ride}
+                rideIcon={ride?.kind === 'fly' ? getRideIcon(ride) : undefined}
                 onPlace={() => (previewBlock ? handleLittleTapPlace(previewBlock.x, previewBlock.y) : groups.place())}
                 onTurn={handleLittleTurn}
                 onDelete={previewBlock ? handleCancelPlacement : groups.held ? groups.letGo : handleDeleteSelected}
                 onUndo={previewBlock ? handleCancelPlacement : groups.held ? groups.letGo : handleUndo}
-                onDrive={handleStartDriving}
-                onWalk={canWalk ? handleStartWalking : undefined}
+                onDrive={() => { if (ride) play.board(ride); }}
+                onWalk={canWalk ? play.walk : undefined}
                 onExit={onBack}
                 onMorePieces={() => changeLevel('explorer')}
                 onFigures={() => {
@@ -3536,31 +3474,31 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
                 onCopy={handleDuplicateSelected}
                 onDelete={handleDeleteSelected}
                 onJoin={groups.isGroup && !isOneFigure ? groups.join : undefined}
-                onDrive={vehicleToDrive && getTravellingBlockIds(vehicleToDrive).includes(selectedBlockId!) ? handleStartDriving : undefined}
+                ride={ride?.blockIds.includes(selectedBlockId!) ? { flies: ride.kind === 'fly', icon: getRideIcon(ride), onStart: () => play.board(ride) } : undefined}
                 onColors={groups.scope !== 'whole' ? () => { soundManager.playPick(); setMobileControlsOpen(true); } : undefined}
                 onDone={() => { soundManager.playPick(); groups.clear(); }}
               />
-            ) : (vehicleToDrive || canWalk) && !previewBlock && !groups.held && !isDevModeActive && activeCategory !== 'learn' && (
+            ) : (ride || canWalk) && !previewBlock && !groups.held && !isDevModeActive && activeCategory !== 'learn' && (
               <div className="absolute bottom-16 md:bottom-20 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3">
                 {canWalk && (
                   <button
                     type="button"
-                    onClick={handleStartWalking}
+                    onClick={play.walk}
                     aria-label="Pasear con ENERGY"
                     className="size-16 rounded-full bg-violet-600 hover:bg-violet-700 border-4 border-white shadow-2xl flex items-center justify-center active:scale-95 transition-transform"
                   >
                     <EnergyFace size={46} />
                   </button>
                 )}
-                {vehicleToDrive && (
+                {ride && (
                   <button
                     type="button"
-                    onClick={handleStartDriving}
-                    aria-label="Conducir mi vehículo"
+                    onClick={() => play.board(ride)}
+                    aria-label={ride.kind === 'fly' ? 'Volar mi nave' : 'Conducir mi vehículo'}
                     className="h-16 pl-5 pr-6 rounded-full bg-emerald-500 hover:bg-emerald-600 border-4 border-white shadow-2xl text-white font-display font-black text-xl flex items-center gap-2 whitespace-nowrap active:scale-95 transition-transform"
                   >
-                    <Play size={30} fill="currentColor" aria-hidden />
-                    <span>¡A rodar!</span>
+                    <span className="text-3xl" aria-hidden>{getRideIcon(ride)}</span>
+                    <span>{ride.kind === 'fly' ? '¡A volar!' : '¡A rodar!'}</span>
                   </button>
                 )}
               </div>
@@ -3570,6 +3508,14 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
               <StorageNotice
                 onRetry={handleRetrySave}
                 className={isLittle ? 'absolute top-20 left-3 z-20' : 'absolute bottom-3 left-3 z-20'}
+              />
+            )}
+
+            {!talking && !isDevModeActive && activeCategory !== 'learn' && (
+              <NightButton
+                night={night}
+                onToggle={() => { soundManager.playPick(); setNight(!night); }}
+                className={playing ? '!z-40 top-24 mt-1 right-3' : isLittle ? 'top-52 mt-2 right-3' : 'top-28 md:top-16 lg:top-28 right-3'}
               />
             )}
 

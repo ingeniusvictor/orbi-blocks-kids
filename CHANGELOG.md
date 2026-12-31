@@ -1,6 +1,20 @@
 # Cambios
 
-Todo lo de abajo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 30-12-2026. `main` no lo incluye.
+Lo fechado hasta el 30-12-2026 está en la [web pública](https://orbi-blocks-kids.vercel.app). `main` no lo incluye.
+
+## La ciudad cobra vida, 31-12-2026
+
+### Añadido
+- **Volar.** El avión, el helicóptero y el cohete despegan, también los armados a mano. Pasan solos por encima de los edificios, no se salen del mundo y al pedir bajar buscan un lugar despejado para posarse. No se puede chocar ni perder.
+- **El cohete llega al espacio:** el cielo se oscurece y aparecen estrellas, la luna y planetas con los colores de las energías.
+- **ENERGY se sube y se baja.** Va de pie sobre lo que conduce o pilota. Al pasear junto a un vehículo aparece «¡Subirse!», y al bajarse lo deja estacionado ahí mientras dure el juego.
+- **Humo de colores** al volar.
+- **Las figuras responden al tocarlas o cuando ENERGY pasa cerca:** el pato salta, la fuente tira agua, el semáforo cambia, la puerta se abre, el perro ladra. Lo armado a mano también, si tiene ojos, puerta, ruedas o algo que gire.
+- **Día y noche** con un botón. De noche alumbran las ventanas y todo lo construido con FOTON, la energía de la luz.
+
+### Corregido
+- Al abrir una creación guardada con la cámara movida, los botones quedaban escondidos hasta el primer toque.
+- En un teléfono, la idea del mundo quedaba debajo del botón de ENERGY.
 
 ## Figuras para armar una ciudad, 30-12-2026
 

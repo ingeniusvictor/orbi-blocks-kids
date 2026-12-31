@@ -7,7 +7,7 @@
  */
 
 import React from 'react';
-import { Check, CopyPlus, Magnet, Palette, Play, RotateCw, Trash2, X } from 'lucide-react';
+import { Check, CopyPlus, Magnet, Palette, RotateCw, Trash2, X } from 'lucide-react';
 import { Scope } from './useGroups';
 
 const ACTION = 'h-14 min-w-14 px-2 rounded-2xl flex flex-col items-center justify-center gap-0.5 font-display font-black text-[11px] leading-none whitespace-nowrap shadow-md active:scale-95 transition-transform cursor-pointer disabled:opacity-40 disabled:cursor-default';
@@ -68,7 +68,8 @@ interface SelectionBarProps {
   onDelete: () => void;
   /** Falta si lo elegido ya es una figura. */
   onJoin?: () => void;
-  onDrive?: () => void;
+  /** Falta si lo elegido no rueda ni vuela. */
+  ride?: { flies: boolean; icon: string; onStart: () => void };
   /** Abre las energías, que en pantallas chicas están guardadas. Falta si lo elegido es una figura entera. */
   onColors?: () => void;
   onDone: () => void;
@@ -95,7 +96,7 @@ export function SelectionBar(props: SelectionBarProps) {
         ))}
       </div>
       <div className="flex flex-wrap justify-center gap-1.5">
-        {props.onDrive && <Action icon={<Play size={22} fill="currentColor" aria-hidden />} label="¡A rodar!" color="bg-emerald-500 text-white" onClick={props.onDrive} />}
+        {props.ride && <Action icon={<span className="text-2xl leading-6" aria-hidden>{props.ride.icon}</span>} label={props.ride.flies ? '¡A volar!' : '¡A rodar!'} color="bg-emerald-500 text-white" onClick={props.ride.onStart} />}
         <Action icon={<RotateCw size={22} aria-hidden />} label="Girar" color="bg-sky-500 text-white" onClick={props.onTurn} />
         {props.onColors && <span className="contents xl:hidden"><Action icon={<Palette size={22} aria-hidden />} label="Energía" color="bg-indigo-600 text-white" onClick={props.onColors} /></span>}
         <Action icon={<CopyPlus size={22} aria-hidden />} label="Otra igual" color="bg-amber-400 text-amber-950" onClick={props.onCopy} />

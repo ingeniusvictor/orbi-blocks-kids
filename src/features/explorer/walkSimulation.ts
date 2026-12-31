@@ -188,6 +188,25 @@ function helpThroughDoorway(world: WalkWorld, next: WalkState, wx: number, wy: n
   }
 }
 
+/** El lugar libre más cercano a `at`, por ejemplo al bajarse de un auto. */
+export function createWalkStateNear(world: WalkWorld, at: { x: number; y: number; heading: number }): WalkState {
+  let best: { x: number; y: number } | null = null;
+  let bestDistance = Infinity;
+  world.cells.forEach((row, r) => row.forEach((inside, c) => {
+    const [x, y] = [c + 0.5, r + 0.5];
+    const distance = Math.hypot(x - at.x, y - at.y);
+    if (!inside || distance >= bestDistance || isBlocked(world, x, y, FOOT_RADIUS, 0, TABLE_TOP + BODY_HEIGHT)) return;
+    best = { x, y };
+    bestDistance = distance;
+  }));
+  const { x, y } = best ?? at;
+  // Sin ningún lugar libre aparece arriba de todo, y baja
+  const h = best ? getFloor(world, x, y) : world.top;
+  return {
+    x, y, h, vx: 0, vy: 0, vh: 0, heading: at.heading, grounded: !!best, floating: false, ground: h, distance: 0, held: 0
+  };
+}
+
 /** Lugar libre sobre la mesa, del lado de la cámara y mirando hacia la creación. */
 export function createWalkState(world: WalkWorld, blocks: BlockInstance[], viewer: { x: number; y: number }): WalkState {
   const points = blocks.flatMap(getPieceFootprint).flat();

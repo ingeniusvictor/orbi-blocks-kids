@@ -14,6 +14,13 @@ import { normalizeLearnGhostInstance, computeFinalGhostRotation, getCanonicalLea
 import { getColorById, getEnergyColorById } from '../../../data/colorCatalog';
 import { areDevToolsEnabled } from '../../../shared/devTools';
 import { getRenderCenterHeight } from '../engine/pieceTransform';
+import { findRides } from '../../livingBuilds/rides';
+import { FlightRig, FlightSession } from '../../flight/flightRig';
+import { Obstacle } from '../../flight/flightSimulation';
+import { RestPlaces, restorePlaces } from '../../livingBuilds/drawings';
+import { FigureLife, getReaction } from '../../livingBuilds/figureLife';
+import { lightUpAtNight, markNightLights, NightSky } from '../../livingBuilds/nightSky';
+import { getConnectedGroups } from '../../livingBuilds/vehicleAssembly';
 import { DrivingSession, VehicleRig } from '../../livingBuilds/vehicleRig';
 import { WalkRig, WalkSession } from '../../explorer/walkRig';
 import { getLittleCameraView, LittleFramingContext } from '../../littleBuilder/littleFraming';
@@ -3046,6 +3053,16 @@ function rebuildTableAndRim(
 
 const NO_IDS: string[] = [];
 
+/** Los adornos propios de un mundo, para no atravesarlos volando. */
+function getDecorationObstacles(scene: THREE.Scene, columns: number, rows: number): Obstacle[] {
+  const items = scene.getObjectByName('scenario_group')?.children ?? [];
+  return items.filter(item => item.name === 'decoration_item' && item.visible).map(item => {
+    const { min, max } = new THREE.Box3().setFromObject(item);
+    const [x0, x1, y0, y1] = [min.x + columns / 2, max.x + columns / 2, min.z + rows / 2, max.z + rows / 2];
+    return { polygon: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], top: max.y };
+  });
+}
+
 interface BuilderCanvas3DProps {
   blocks: BlockInstance[];
   selectedBlockId: string | null;
@@ -3105,7 +3122,9 @@ interface BuilderCanvas3DProps {
   busy?: boolean;
   /** Mientras existe, la mesa no se edita: el vehículo rueda y la cámara lo sigue. */
   /** Conducir o pasear por la creación, sin modificarla. */
-  playing?: DrivingSession | WalkSession | null;
+  playing?: DrivingSession | FlightSession | WalkSession | null;
+  /** De noche brillan las ventanas y las piezas de FOTON. */
+  night?: boolean;
   /** Piezas recién puestas: caen, se asientan y suenan al tocar. */
   landing?: Landing | null;
   /** Pequeño constructor: sin consejos escritos ni ejes X/Y/Z. */
@@ -3162,6 +3181,7 @@ export default function BuilderCanvas3D({
   viewCenterRef,
   busy = false,
   playing = null,
+  night = false,
   landing = null,
   simple = false,
   onTapPlace,
@@ -3222,6 +3242,11 @@ export default function BuilderCanvas3D({
   const calmRef = useRef(isReducedMotion);
   useEffect(() => { calmRef.current = isReducedMotion; }, [isReducedMotion]);
   const toyRoomRef = useRef<ToyRoom | null>(null);
+  const nightRef = useRef<{ sky: NightSky; wanted: boolean; lanterns: THREE.Vector3[] }>({ sky: null!, wanted: night, lanterns: [] });
+  nightRef.current.wanted = night;
+  /** Lo que se mueve al tocarlo o al acercarse ENERGY. */
+  const lifeRef = useRef<FigureLife | null>(null);
+  const greetersRef = useRef<{ group: BlockInstance[]; x: number; y: number; radius: number; readyAt: number }[]>([]);
   const snapMotionRef = useRef<SnapMotion | null>(null);
   // La sombra es lo más caro de dibujar: se rehace solo cuando algo pudo moverse.
   // Todo cambio de la escena que no ocurre en el bucle de dibujo viene de un render de React.
@@ -3233,7 +3258,9 @@ export default function BuilderCanvas3D({
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
-  const playRigRef = useRef<VehicleRig | WalkRig | null>(null);
+  const playRigRef = useRef<VehicleRig | FlightRig | WalkRig | null>(null);
+  /** Vista y lugares de las piezas antes de jugar. Duran aunque se cambie de auto o se camine. */
+  const beforePlayingRef = useRef<{ position: THREE.Vector3; target: THREE.Vector3; places: RestPlaces } | null>(null);
   const cameraAfterPlayingRef = useRef<{ position: THREE.Vector3; target: THREE.Vector3; at: number } | null>(null);
 
   const [activeQualityPresetId, setActiveQualityPresetId] = React.useState<'QUALITY_LOW' | 'QUALITY_BALANCED' | 'QUALITY_HIGH'>(qualityPresetId);
@@ -3723,6 +3750,8 @@ export default function BuilderCanvas3D({
         if (cameraTransitionRef.current) {
           cameraTransitionRef.current.active = false;
         }
+        // Se abre donde se dejó, sin llegada: si no, los botones quedaban escondidos hasta el primer toque
+        setIsArriving(false);
         
         camera.position.set(cameraPositionRef.current.x, cameraPositionRef.current.y, cameraPositionRef.current.z);
         controls.target.set(cameraTargetRef.current.x, cameraTargetRef.current.y, cameraTargetRef.current.z);
@@ -4179,6 +4208,14 @@ export default function BuilderCanvas3D({
     fillLight.name = 'fill_light';
     fillLight.position.set(-8, 5, -6);
     scene.add(fillLight);
+
+    const nightSky = nightRef.current.sky = new NightSky(scene, activeQualityPresetId !== 'QUALITY_LOW');
+    const life = lifeRef.current = new FigureLife(scene, id => blockMeshesRef.current[id], sound => soundManager.playLife(sound));
+    /** Toca una construcción entera: su figura, o las piezas sueltas que estén unidas. */
+    const wake = (ids: string[]) => {
+      const { gridWidth, gridDepth } = activeScenarioRef.current;
+      life.play(blocksRef.current.filter(block => ids.includes(block.instanceId)), gridWidth, gridDepth, { calm: calmRef.current });
+    };
 
     // 6. Build the Building Table/Mesa
     const tableGroup = new THREE.Group();
@@ -4666,6 +4703,7 @@ export default function BuilderCanvas3D({
         if (!hit) return;
         const [dx, dy] = [Math.round(hit.point.x - groupDrag.from.x), Math.round(hit.point.z - groupDrag.from.z)];
         if (dx === groupDrag.dx && dy === groupDrag.dy) return;
+        life.stop();
         Object.assign(groupDrag, { dx, dy, tapped: '' });
         figureRef.current.onDragGroup?.move(dx, dy);
         return;
@@ -5051,7 +5089,7 @@ export default function BuilderCanvas3D({
         if (tapped && figureRef.current.isPicking) {
           soundManager.playPick();
           onSelectBlockRef.current(tapped);
-        }
+        } else if (tapped) wake(figureRef.current.getDragGroup?.(tapped) ?? [tapped]);
         return;
       }
       if (heroTouch?.pointerId === event.pointerId) {
@@ -5076,6 +5114,13 @@ export default function BuilderCanvas3D({
       if (isDraggingRef.current) {
         isDraggingRef.current = false;
         controls.enabled = true; // Re-enable orbit controls
+
+        const touched = !hasMovedDuringDragRef.current && blocksRef.current.find(b => b.instanceId === draggedInstanceIdRef.current);
+        // Una pieza que se eligió sola dentro de su figura no despierta a la figura
+        if (touched && !touched.assemblyId) {
+          const group = getConnectedGroups(blocksRef.current.filter(b => !b.assemblyId)).find(members => members.includes(touched));
+          if (group && group.length > 1) wake(group.map(b => b.instanceId));
+        }
 
         // Tocar una pieza sin moverla no es encajarla: ya sonó al elegirla
         if (hasMovedDuringDragRef.current && draggedInstanceIdRef.current) {
@@ -5116,12 +5161,21 @@ export default function BuilderCanvas3D({
     let animFrameId: number;
     let lastFrameTime = performance.now();
     let shadowFrame = 0;
+    /** Al pasar cerca, lo construido saluda. Después espera un rato para no cansar. */
+    const greetEnergy = ({ state }: WalkRig, now: number) => {
+      const { gridWidth, gridDepth } = activeScenarioRef.current;
+      const near = greetersRef.current.find(({ x, y, radius, readyAt }) => readyAt < now && Math.hypot(state.x - x, state.y - y) < radius + 1.8);
+      if (!near) return;
+      near.readyAt = now + 9000;
+      life.play(near.group, gridWidth, gridDepth, { calm: calmRef.current, outside: true });
+    };
     const animate = () => {
       animFrameId = requestAnimationFrame(animate);
       const frameTime = performance.now();
       const elapsed = (frameTime - lastFrameTime) / 1000;
       lastFrameTime = frameTime;
-      const pieceMoving = snapMotionRef.current?.update(elapsed) || isDraggingRef.current || !!groupDrag;
+      const lifeMoving = life.update(elapsed);
+      const pieceMoving = snapMotionRef.current?.update(elapsed) || lifeMoving || isDraggingRef.current || !!groupDrag;
       if (viewCenterRef) {
         const { gridWidth, gridDepth } = activeScenarioRef.current;
         viewCenterRef.current = { x: controls.target.x + gridWidth / 2, y: controls.target.z + gridDepth / 2 };
@@ -5198,6 +5252,14 @@ export default function BuilderCanvas3D({
         }
         wholeFloorRef.current?.floor.update(camera);
       }
+
+      const { sky, wanted, lanterns } = nightRef.current;
+      const space = playRig instanceof FlightRig ? playRig.space : 0;
+      if (sky.update(elapsed, { night: wanted, space, gaze: controls.target, lanterns, calm: calmRef.current })) {
+        piecePrototypesRef.current.forEach(drawing => lightUpAtNight(drawing, sky.dark));
+      }
+      if (landscapeRef.current instanceof WholeLandscape) landscapeRef.current.setDark(sky.sky);
+      if (playRig instanceof WalkRig) greetEnergy(playRig, frameTime);
 
       // El repaso periódico cubre lo imprevisto, como que el navegador reinicie la gráfica
       shadowFrame = (shadowFrame + 1) % 60;
@@ -5308,6 +5370,9 @@ export default function BuilderCanvas3D({
       rimMat.dispose();
       dragPlaneGeom.dispose();
       dragPlaneMat.dispose();
+      life.dispose();
+      lifeRef.current = null;
+      nightSky.dispose();
       toyRoomRef.current?.dispose();
       toyRoomRef.current = null;
       landscapeRef.current?.dispose();
@@ -5393,6 +5458,7 @@ export default function BuilderCanvas3D({
     if (ambL) {
       ambL.color.setHex(ambientColor);
       ambL.intensity = ambientIntensity;
+      ambL.userData.day = { color: ambL.color.clone(), intensity: ambientIntensity };
     }
 
     const dirL = scene.getObjectByName('dir_light') as THREE.DirectionalLight;
@@ -5401,13 +5467,16 @@ export default function BuilderCanvas3D({
       if (!isWholeWorld(activeScenario.id)) fitSunToTable(dirL, tableWidth, tableDepth);
       dirL.color.setHex(dirColor);
       dirL.intensity = dirIntensity;
+      dirL.userData.day = { color: dirL.color.clone(), intensity: dirIntensity };
     }
 
     const fillL = scene.getObjectByName('fill_light') as THREE.DirectionalLight;
     if (fillL) {
       fillL.color.setHex(fillColor);
       fillL.intensity = fillIntensity;
+      fillL.userData.day = { color: fillL.color.clone(), intensity: fillIntensity };
     }
+    nightRef.current.sky.refresh();
 
     // Paisaje alrededor de la mesa. Trae su propio cielo y sus estrellas
     const landscapeWanted = MULTIVERSE_ENABLED && activeQualityPresetId !== 'QUALITY_LOW';
@@ -6612,6 +6681,9 @@ export default function BuilderCanvas3D({
     rendererRef.current?.render(scene, cameraRef.current!);
   }, [activeScenario, activeQualityPresetId, diagnostics.disableTransparencies, diagnostics.forceMatte, diagnostics.disableEmissive, diagnostics.hideStuds, diagnostics.hideZones, diagnostics.hidePaths, diagnostics.hideGrid, diagnostics.disableShadows, chunkStatuses]);
 
+  // Si cambia lo construido, lo que se estaba moviendo vuelve antes a su lugar
+  useEffect(() => () => lifeRef.current?.stop(), [blocks]);
+
   // Update Block and Ghost Meshes when blocks, selection, or preview changes
   useEffect(() => {
     const scene = sceneRef.current;
@@ -6732,6 +6804,12 @@ export default function BuilderCanvas3D({
       blockGroup.userData = { instanceId: block.instanceId, drawingKey };
       placeGroup(blockGroup);
 
+      const prepareForNight = (drawing: THREE.Object3D) => {
+        giveToyShine(drawing, toyRoomRef.current);
+        markNightLights(drawing, block.colorId === 'foton', blockColorHex);
+        lightUpAtNight(drawing, nightRef.current.sky.dark);
+        return drawing;
+      };
       const buildMaterial = () => new THREE.MeshStandardMaterial({
         color: blockColorHex,
         roughness: (colorDef as any).roughness ?? 0.25,
@@ -6824,7 +6902,7 @@ export default function BuilderCanvas3D({
       }
 
       // B. Physical Visual Render Mesh (detailed, hollow, rounded)
-      const visualMesh = piecePrototypesRef.current.get(visualKey, () => giveToyShine(createPhysicalVisualMesh(
+      const visualMesh = piecePrototypesRef.current.get(visualKey, () => prepareForNight(createPhysicalVisualMesh(
         def,
         dims,
         buildMaterial(),
@@ -6837,7 +6915,7 @@ export default function BuilderCanvas3D({
         showHighContrastDevMode,
         block.jointValues,
         block.mirrored
-      ), toyRoomRef.current));
+      )));
 
       // Shadow Optimization: Disable shadow casting for VISIBLE/DORMANT blocks
       const shouldCastShadow = shadowsEnabled && (blockState === "ACTIVE");
@@ -7575,37 +7653,79 @@ export default function BuilderCanvas3D({
     shadowsStaleRef.current = true;
   }, [blocks, activeScenario, activeQualityPresetId, diagnostics]);
 
-  // Conducir o pasear: va después de colocar las piezas, porque usa sus dibujos
+  // Lo de FOTON alumbra de noche, y lo que tiene vida saluda a ENERGY
+  useEffect(() => {
+    const { gridWidth, gridDepth } = activeScenario;
+    nightRef.current.lanterns = blocks.filter(block => block.colorId === 'foton').map(block => {
+      const { w, d, h } = getPlacementProfile(block.blockDefinitionId, block.rotation, block.rotationX || 0, block.rotationY || 0).dimensions;
+      return new THREE.Vector3(block.x + w / 2 - gridWidth / 2, (block.z || 0) + h + 0.6, block.y + d / 2 - gridDepth / 2);
+    });
+  }, [blocks, activeScenario]);
+  const isWalking = !!playing && 'kind' in playing && playing.kind === 'walk';
+  useEffect(() => {
+    if (!isWalking) return;
+    const figures = new Map<string, BlockInstance[]>();
+    blocks.forEach(block => { if (block.assemblyId) figures.set(block.assemblyId, [...(figures.get(block.assemblyId) || []), block]); });
+    greetersRef.current = [...figures.values(), ...getConnectedGroups(blocks.filter(block => !block.assemblyId))]
+      // Los vehículos quedan donde se estacionaron, y las puertas se abren solas
+      .filter(group => group.length > 1 && findRides(group).length === 0 && getReaction(group))
+      .map(group => {
+        const { x, y, w, d } = getBox(group);
+        return { group, x: x + w / 2, y: y + d / 2, radius: Math.max(w, d) / 2, readyAt: performance.now() + 1500 };
+      });
+    return () => { greetersRef.current = []; };
+  }, [isWalking, blocks]);
+
+  // Conducir, volar o pasear: va después de colocar las piezas, porque usa sus dibujos
   useEffect(() => {
     const camera = cameraRef.current;
     const controls = controlsRef.current;
-    if (!playing || !camera || !controls || !sceneRef.current) return;
+    const scene = sceneRef.current;
+    if (!playing || !camera || !controls || !scene) return;
     snapMotionRef.current?.finish();
+    lifeRef.current?.stop();
     const { gridWidth, gridDepth } = activeScenarioRef.current;
-    const view = { position: camera.position.clone(), target: controls.target.clone() };
     const getPiece = (id: string) => blockMeshesRef.current[id];
-    const rig = 'kind' in playing
-      ? new WalkRig(playing, getPiece, gridWidth, gridDepth, sceneRef.current, camera)
-      : new VehicleRig(playing, getPiece, gridWidth, gridDepth);
+    const before = beforePlayingRef.current ??= {
+      position: camera.position.clone(), target: controls.target.clone(), places: new Map()
+    };
     controls.enabled = false;
     const transition = cameraTransitionRef.current;
     if (transition?.active) {
       // Salir a pasear en plena llegada: al volver, la vista ya es la de construir
-      view.position.copy(transition.endPos);
-      view.target.copy(transition.endTarget);
+      before.position.copy(transition.endPos);
+      before.target.copy(transition.endTarget);
       transition.active = false;
       setIsArriving(false);
     }
+    const landscape = landscapeRef.current;
+    const rig = !('kind' in playing) ? new VehicleRig(playing, getPiece, gridWidth, gridDepth, scene, before.places)
+      : playing.kind === 'walk' ? new WalkRig(playing, getPiece, gridWidth, gridDepth, scene, camera)
+      : new FlightRig(playing, getPiece, gridWidth, gridDepth, scene, before.places,
+        [...(landscape instanceof WholeLandscape ? landscape.getObstacles() : []), ...getDecorationObstacles(scene, gridWidth, gridDepth)]);
     playRigRef.current = rig;
     return () => {
-      rig.dispose();
+      // Lo que se condujo queda estacionado: ENERGY puede bajarse y seguir caminando
+      if (rig instanceof WalkRig) rig.dispose();
+      else rig.dispose(true);
       playRigRef.current = null;
-      controls.enabled = true;
-      camera.position.copy(view.position);
-      controls.target.copy(view.target);
-      controls.update();
-      cameraAfterPlayingRef.current = { ...view, at: Date.now() };
     };
+  }, [playing]);
+
+  // Al terminar de jugar, cada pieza y la vista vuelven a como estaban
+  useEffect(() => {
+    const before = beforePlayingRef.current;
+    const camera = cameraRef.current;
+    const controls = controlsRef.current;
+    if (playing || !before || !camera || !controls) return;
+    beforePlayingRef.current = null;
+    restorePlaces(before.places, id => blockMeshesRef.current[id]);
+    controls.enabled = true;
+    camera.position.copy(before.position);
+    controls.target.copy(before.target);
+    controls.update();
+    cameraAfterPlayingRef.current = { position: before.position, target: before.target, at: Date.now() };
+    shadowsStaleRef.current = true;
   }, [playing]);
 
   const previewDiagnostics = React.useMemo(() => {
@@ -8367,7 +8487,7 @@ export default function BuilderCanvas3D({
         aria-label={simple ? 'Ver mi construcción' : undefined}
         className={simple
           ? 'absolute top-20 right-3 z-20 size-14 rounded-full bg-white/95 border-4 border-white shadow-xl text-2xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer select-none'
-          : `${busy ? 'bottom-40' : 'bottom-3 md:bottom-[165px]'} absolute right-3 z-20 bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-black text-[11px] uppercase tracking-wider px-3.5 py-2.5 rounded-2xl shadow-xl flex items-center gap-1.5 border border-emerald-400/30 transition-all cursor-pointer select-none`}
+          : `${busy ? 'bottom-40' : 'bottom-3 md:bottom-[165px] [@media(max-height:480px)]:bottom-3'} absolute right-3 z-20 bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-black text-[11px] uppercase tracking-wider px-3.5 py-2.5 rounded-2xl shadow-xl flex items-center gap-1.5 border border-emerald-400/30 transition-all cursor-pointer select-none`}
         title={activeScenario.id === 'mesa-block-city' ? "Centrar Ciudad (Tecla Home o Doble Clic)" : "Centrar Mundo (Tecla Home o Doble Clic)"}
         id="btn-recenter-camera"
       >
@@ -8377,7 +8497,7 @@ export default function BuilderCanvas3D({
       </button>
 
       {/* Educational XYZ Axis Compass Widget - Fully optimized with refs */}
-      <div style={technicalOverlayStyle} className="absolute bottom-3 right-3 bg-white/90 backdrop-blur-md px-4 py-3 rounded-2xl shadow-xl border border-indigo-50/50 hidden md:flex flex-col items-center pointer-events-none gap-1 select-none">
+      <div style={technicalOverlayStyle} className="absolute bottom-3 right-3 bg-white/90 backdrop-blur-md px-4 py-3 rounded-2xl shadow-xl border border-indigo-50/50 hidden md:flex [@media(max-height:480px)]:hidden flex-col items-center pointer-events-none gap-1 select-none">
         <span className="text-[10px] font-black text-indigo-900/60 uppercase tracking-wider">Ejes X/Y/Z</span>
         <svg width="90" height="90" className="overflow-visible">
           {/* Subtle circular grid guides */}

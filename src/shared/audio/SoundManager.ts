@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { LifeSound } from '../../features/livingBuilds/figureLife';
+
 /** Cómo es la pieza que encaja: cuántos botones cubre y a qué altura queda (0 es la mesa). */
 export interface SnapFeel { cells: number; level: number }
 
@@ -29,6 +31,28 @@ function createCeilingCurve(): Float32Array<ArrayBuffer> {
   curve.forEach((_, i) => { curve[i] = limitLevel(i / 1024 - 1); });
   return curve;
 }
+
+/** Espera, forma de onda, tono inicial y final, duración y volumen de cada nota. */
+type Note = [wait: number, type: OscillatorType, from: number, to: number, seconds: number, volume: number];
+const LIFE_NOTES: Record<LifeSound, Note[]> = {
+  quack: [[0, 'sawtooth', 520, 300, 0.13, 0.05], [0.2, 'sawtooth', 500, 280, 0.16, 0.05]],
+  bark: [[0, 'square', 330, 150, 0.1, 0.05], [0.24, 'square', 360, 160, 0.12, 0.05]],
+  roar: [[0, 'sawtooth', 120, 190, 0.3, 0.06], [0.28, 'sawtooth', 190, 70, 0.6, 0.06]],
+  robot: [[0, 'square', 520, 520, 0.08, 0.035], [0.12, 'square', 780, 780, 0.08, 0.035], [0.24, 'square', 650, 980, 0.14, 0.035]],
+  giggle: [[0, 'sine', 880, 985, 0.09, 0.05], [0.09, 'sine', 1046, 1170, 0.09, 0.05], [0.18, 'sine', 988, 1106, 0.09, 0.05]],
+  splash: [[0, 'sine', 700, 1500, 0.12, 0.04], [0.14, 'sine', 900, 1700, 0.12, 0.04], [0.3, 'sine', 640, 1300, 0.14, 0.04], [0.5, 'sine', 980, 1800, 0.12, 0.03], [0.75, 'sine', 760, 1500, 0.14, 0.03]],
+  bell: [[0, 'sine', 659, 659, 0.45, 0.09], [0.32, 'sine', 523, 523, 0.6, 0.09]],
+  horn: [[0, 'triangle', 392, 392, 0.16, 0.08], [0.22, 'triangle', 392, 392, 0.22, 0.08]],
+  whistle: [[0, 'triangle', 740, 880, 0.18, 0.06], [0.24, 'triangle', 880, 820, 0.5, 0.06], [0.24, 'sine', 1108, 1040, 0.5, 0.03]],
+  siren: [[0, 'sine', 587, 587, 0.24, 0.07], [0.27, 'sine', 440, 440, 0.24, 0.07], [0.54, 'sine', 587, 587, 0.24, 0.07], [0.81, 'sine', 440, 440, 0.3, 0.07]],
+  ship: [[0, 'triangle', 165, 160, 0.8, 0.1], [0, 'sine', 247, 240, 0.8, 0.06]],
+  rustle: [[0, 'triangle', 1500, 900, 0.07, 0.02], [0.09, 'triangle', 1700, 1000, 0.08, 0.02], [0.2, 'triangle', 1300, 800, 0.1, 0.02]],
+  chime: [[0, 'sine', 784, 784, 0.35, 0.06], [0.12, 'sine', 988, 988, 0.35, 0.06], [0.24, 'sine', 1175, 1175, 0.5, 0.06]],
+  whirr: [[0, 'triangle', 90, 210, 0.7, 0.06], [0.7, 'triangle', 210, 200, 0.9, 0.05], [1.6, 'triangle', 200, 80, 0.8, 0.05]],
+  whoosh: [[0, 'triangle', 80, 240, 0.7, 0.08], [0.3, 'sine', 300, 900, 0.7, 0.04]],
+  boing: [[0, 'sine', 180, 420, 0.12, 0.1], [0.12, 'sine', 420, 230, 0.2, 0.08]],
+  beep: [[0, 'sine', 784, 784, 0.1, 0.05], [1.05, 'sine', 659, 659, 0.1, 0.05], [2.1, 'sine', 523, 523, 0.14, 0.05]]
+};
 
 class SoundManager {
   private ctx: AudioContext | null = null;
@@ -290,6 +314,16 @@ class SoundManager {
   playDoor() {
     this.init();
     this.createOscillator('triangle', 330, 440, 0.16, 0.06);
+  }
+
+  /** Voz de una figura al tocarla. Todas son cortas y suaves, y se dibujan con tonos: no hay grabaciones. */
+  playLife(sound: LifeSound) {
+    this.init();
+    LIFE_NOTES[sound].forEach(([wait, type, from, to, seconds, volume]) => {
+      const play = () => this.createOscillator(type, from, to, seconds, volume);
+      if (wait === 0) play();
+      else setTimeout(play, wait * 1000);
+    });
   }
 
   startMotor() {

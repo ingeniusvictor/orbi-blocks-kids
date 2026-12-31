@@ -109,6 +109,10 @@ export class PiecePrototypeCache {
     return instantiatePrototype(prototype);
   }
 
+  forEach(visit: (prototype: THREE.Object3D) => void): void {
+    this.prototypes.forEach(visit);
+  }
+
   clear(): void {
     this.prototypes.forEach(prototype => prototype.traverse(object => {
       if (!(object instanceof THREE.Mesh)) return;

@@ -24,11 +24,14 @@ const ROOM = 2;
 /** Cuánto se separa del centro lo primero que se ve al fondo. */
 const BEHIND = 8;
 
+/** Alto del héroe con su pedestal. Su modelo puede no haber llegado todavía. */
+const HERO_TOP = 14.5;
+
 /** Alto de un lugar cualquiera. */
 const TALLEST = 9;
 
 export interface Spot { x: number; z: number }
-interface Plot extends Spot { group: THREE.Group; halfX: number; halfZ: number; built: boolean; shown: number }
+interface Plot extends Spot { group: THREE.Group; halfX: number; halfZ: number; top: number; built: boolean; shown: number }
 
 /** Dónde van el lugar emblemático y el héroe: al fondo, a los lados de la mirada. */
 export function getStage(worldId: string): { landmark: Spot; hero: Spot } {
@@ -123,6 +126,7 @@ export class WholeLandscape {
   readonly hero: WorldHero;
   private readonly bricks = new BrickSet(undefined, true);
   private readonly backdrop = new THREE.Group();
+  private readonly farGround: THREE.Mesh;
   private readonly plots: Plot[] = [];
   private seconds = 0;
   private settled = false;
@@ -132,7 +136,8 @@ export class WholeLandscape {
     const scenery = SCENERY[this.sceneryId];
     this.horizon = scenery.horizon;
     this.group.name = 'world_landscape';
-    this.backdrop.add(createSkyDome(scenery.top, scenery.horizon, SKY_RADIUS), this.createFarGround(scenery.ground, scenery.horizon));
+    this.farGround = this.createFarGround(scenery.ground, scenery.horizon);
+    this.backdrop.add(createSkyDome(scenery.top, scenery.horizon, SKY_RADIUS), this.farGround);
     if (scenery.stars) this.backdrop.add(createStars(260, SKY_RADIUS * 0.95, 2.2));
     this.group.add(this.backdrop);
 
@@ -167,7 +172,10 @@ export class WholeLandscape {
   private addPlot({ x, z }: Spot, halfX: number, halfZ: number, group: THREE.Group): void {
     group.position.set(x, 0, z);
     this.group.add(group);
-    this.plots.push({ x, z, halfX, halfZ, group, built: false, shown: 1 });
+    const { max } = new THREE.Box3().setFromObject(group);
+    // El modelo del héroe llega después
+    const top = group === this.hero.root ? HERO_TOP : Number.isFinite(max.y) ? max.y : TALLEST;
+    this.plots.push({ x, z, halfX, halfZ, top, group, built: false, shown: 1 });
   }
 
   /** `areas` es lo que ocupan las piezas en la escena: `x` es lo ancho e `y` lo profundo. */
@@ -178,6 +186,15 @@ export class WholeLandscape {
       );
       plot.built = areas.some(area => area.intersectsBox(land));
     });
+  }
+
+  /** Lo que hay que esquivar volando, en casillas. Lo que cedió su lugar a una construcción no cuenta. */
+  getObstacles(): { polygon: { x: number; y: number }[]; top: number }[] {
+    return this.plots.filter(plot => !plot.built).map(({ x, z, halfX, halfZ, top }) => ({
+      polygon: [[-halfX, -halfZ], [halfX, -halfZ], [halfX, halfZ], [-halfX, halfZ]]
+        .map(([dx, dy]) => ({ x: x + dx + WORLD_COLUMNS / 2, y: z + dy + WORLD_ROWS / 2 })),
+      top
+    }));
   }
 
   /** `target`: lo que se está mirando. Solo se aparta lo que queda delante de eso, y nada mientras se llega volando. */
@@ -209,6 +226,11 @@ export class WholeLandscape {
     const { x, z } = this.hero.root.position;
     const body = new THREE.Box3(new THREE.Vector3(x - 4.5, 0, z - 3), new THREE.Vector3(x + 4.5, 14.5, z + 3));
     return ray.intersectsBox(body);
+  }
+
+  /** El suelo lejano no recibe luz, así que se oscurece aparte. `dark` va de 0 a 1. */
+  setDark(dark: number): void {
+    (this.farGround.material as THREE.MeshBasicMaterial).color.setRGB(1 - 0.96 * dark, 1 - 0.94 * dark, 1 - 0.82 * dark);
   }
 
   setTalking(talking: boolean): void {

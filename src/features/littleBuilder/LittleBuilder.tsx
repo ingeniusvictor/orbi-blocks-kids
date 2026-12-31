@@ -115,6 +115,8 @@ interface LittleActionsProps {
   hasTarget: boolean;
   canUndo: boolean;
   canDrive: boolean;
+  /** Dibujo de la nave, si lo que se va a usar vuela. */
+  rideIcon?: string;
   onPlace: () => void;
   onTurn: () => void;
   onDelete: () => void;
@@ -169,8 +171,8 @@ export function LittleActions(props: LittleActionsProps) {
           </button>
         )}
         {props.canDrive && !props.placing ? (
-          <button type="button" aria-label="Conducir mi vehículo" onClick={props.onDrive} className={`${ROUND} !size-20 bg-emerald-500 text-white`}>
-            <Play size={40} fill="currentColor" aria-hidden />
+          <button type="button" aria-label={props.rideIcon ? 'Volar mi nave' : 'Conducir mi vehículo'} onClick={props.onDrive} className={`${ROUND} !size-20 bg-emerald-500 text-white`}>
+            {props.rideIcon ? <span className="text-4xl" aria-hidden>{props.rideIcon}</span> : <Play size={40} fill="currentColor" aria-hidden />}
           </button>
         ) : (
           <button type="button" aria-label="Poner la pieza" disabled={!props.placing} onClick={props.onPlace} className={`${ROUND} !size-20 bg-emerald-500 text-white`}>
