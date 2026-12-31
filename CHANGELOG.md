@@ -1,6 +1,6 @@
 # Cambios
 
-Lo fechado hasta el 30-12-2026 está en la [web pública](https://orbi-blocks-kids.vercel.app). `main` no lo incluye.
+Todo lo de abajo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 31-12-2026. `main` no lo incluye.
 
 ## La ciudad cobra vida, 31-12-2026
 
