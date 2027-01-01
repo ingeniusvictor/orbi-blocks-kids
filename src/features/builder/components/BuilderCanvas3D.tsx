@@ -86,6 +86,7 @@ import { getGuideBox, getGuideView, isInView } from '../../guide/guideView';
 import { getBox } from '../../figures/groupPlacement';
 import { RestingHand } from '../../../shared/device/restingHand';
 import { FluidityMeter, getPictureStep, PICTURE_STEPS } from '../../../shared/device/fluidity';
+import { noteError } from '../../../shared/device/health';
 
 export const OrbiConnectorSpec = CentralSpec;
 
@@ -3698,6 +3699,8 @@ export default function BuilderCanvas3D({
   const isDraggingRef = useRef<boolean>(false);
   const draggedInstanceIdRef = useRef<string | null>(null);
   const dragPlaneRef = useRef<THREE.Mesh | null>(null);
+  /** Tamaño con que se ve el mundo al construir. */
+  const shownSizeRef = useRef<{ width: number; height: number } | null>(null);
   const dragOffsetRef = useRef<THREE.Vector3>(new THREE.Vector3());
   const initialBlockPosRef = useRef<{ x: number; y: number; z: number }>({ x: 0, y: 0, z: 0 });
   const hasMovedDuringDragRef = useRef<boolean>(false);
@@ -3943,6 +3946,16 @@ export default function BuilderCanvas3D({
       if (camera && controls && previousView && Date.now() - previousView.at < 1000) {
         camera.position.copy(previousView.position);
         controls.target.copy(previousView.target);
+        controls.update();
+        return;
+      }
+      const was = shownSizeRef.current;
+      shownSizeRef.current = { width, height };
+      if (camera && controls && was) {
+        // Giró la pantalla, cambió el nivel o apareció una barra: se sigue mirando lo mismo, de más lejos si quedó angosto
+        if ((was.width === width && was.height === height) || cameraTransitionRef.current?.active) return;
+        const getReach = (size: { width: number; height: number }) => Math.max(1, 1.05 * size.height / size.width);
+        camera.position.sub(controls.target).multiplyScalar(getReach({ width, height }) / getReach(was)).add(controls.target);
         controls.update();
         return;
       }
@@ -4596,13 +4609,17 @@ export default function BuilderCanvas3D({
     // Llevar la pieza con el dedo (onTapPlace): dos dedos que se mueven la sueltan y mueven la cámara
     const hand = new RestingHand();
     // OrbitControls escucha todo el documento: con la palma en la mesa, el dedo que venía desde la bandeja giraba la cámara
-    const camera3d = controls as unknown as { _onPointerMove: (event: PointerEvent) => void };
+    const camera3d = controls as unknown as { _onPointerMove: (event: PointerEvent) => void; _pointers: number[]; _pointerPositions: Record<number, unknown> };
     const turnCamera = camera3d._onPointerMove;
     camera3d._onPointerMove = event => { if (event.pointerType !== 'touch' || hand.has(event.pointerId)) turnCamera(event); };
     /** Dedo que arrastra algo ya puesto: los demás no lo mueven. */
     let dragPointer: number | null = null;
+    /** Cómo va quedando la pieza que se arrastra. En un aparato lento, React va atrasado: preguntarle a él la devolvía a su lugar al soltar. */
+    let dragged: BlockInstance | null = null;
     let carryingPointer: number | null = null;
     let cameraGesture = false;
+    /** En una pantalla táctil la pieza se lleva con el dedo; con ratón, solo en el nivel que pone al soltar. */
+    const isCarried = (event: PointerEvent) => !!previewBlockRef.current && (!!onTapPlaceRef.current || event.pointerType !== 'mouse');
     const startCarrying = (pointerId: number) => {
       carryingPointer = pointerId;
       controls.enableRotate = false;
@@ -4620,7 +4637,23 @@ export default function BuilderCanvas3D({
       isDraggingRef.current = false;
       draggedInstanceIdRef.current = null;
       draggedGhostIdRef.current = null;
+      dragged = null;
       controls.enabled = true;
+    };
+
+    /** Android a veces corta un gesto sin avisar. El primer dedo de un toque nuevo es el único que hay: lo anterior se suelta. */
+    const forgetLostFingers = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch' || !event.isPrimary || playRigRef.current) return;
+      hand.clear();
+      if (camera3d._pointers?.length) {
+        camera3d._pointers.length = 0;
+        camera3d._pointerPositions = {};
+      }
+      if (dragPointer !== null || isDraggingRef.current || groupDrag) finishDrag();
+      if (carryingPointer !== null) stopCarrying();
+      figureTouch = null;
+      cameraGesture = false;
+      controls.enabled = controls.enableZoom = controls.enablePan = true;
     };
 
     // Tocar al héroe es un toque corto y quieto: arrastrar desde él sigue moviendo la cámara
@@ -4642,7 +4675,7 @@ export default function BuilderCanvas3D({
           ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY } : null;
         return;
       }
-      if (onTapPlaceRef.current && previewBlockRef.current) {
+      if (isCarried(event)) {
         if (hand.size > 1) {
           // Hasta saber si son dos dedos o una mano apoyada, la cámara no se mueve
           if (cameraGesture) return;
@@ -4760,9 +4793,19 @@ export default function BuilderCanvas3D({
         });
       });
 
-      const intersects = raycaster.intersectObjects(meshesToTest, true);
+      let intersects = raycaster.intersectObjects(meshesToTest, true);
       if (intersects.length === 0 && hand.areOthersResting(event.pointerId) && event.button === 0 && isHeroUnder(event)) {
         heroTouch = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+      } else if (intersects.length === 0 && event.pointerType === 'touch') {
+        // Un dedo tapa más de lo que acierta: si cae justo al lado de una pieza, es esa
+        for (let i = 0; i < 16 && intersects.length === 0; i++) {
+          const [reach, angle] = [i < 8 ? 11 : 22, i * Math.PI / 4];
+          raycaster.setFromCamera(new THREE.Vector2(
+            mouseX + Math.cos(angle) * reach / rect.width * 2, mouseY + Math.sin(angle) * reach / rect.height * 2
+          ), camera);
+          intersects = raycaster.intersectObjects(meshesToTest, true);
+        }
+        raycaster.setFromCamera(new THREE.Vector2(mouseX, mouseY), camera);
       }
 
       if (intersects.length > 0) {
@@ -4797,7 +4840,7 @@ export default function BuilderCanvas3D({
             }
             dragPlane.position.y = intersects[0].point.y;
             dragPlane.updateMatrixWorld();
-            groupDrag = { from: intersects[0].point.clone(), dx: 0, dy: 0, tapped: instId };
+            groupDrag = { from: raycaster.intersectObject(dragPlane)[0]?.point ?? intersects[0].point.clone(), dx: 0, dy: 0, tapped: instId };
             figureRef.current.onDragGroup?.start(dragIds);
             return;
           }
@@ -4808,6 +4851,7 @@ export default function BuilderCanvas3D({
             dragPointer = event.pointerId;
             isDraggingRef.current = true;
             draggedInstanceIdRef.current = instId;
+            dragged = blockObj;
             hasMovedDuringDragRef.current = false;
 
             initialBlockPosRef.current = { x: blockObj.x, y: blockObj.y, z: blockObj.z || 0 };
@@ -4877,7 +4921,7 @@ export default function BuilderCanvas3D({
         figureRef.current.onDragGroup?.move(dx, dy);
         return;
       }
-      if (onTapPlaceRef.current && previewBlockRef.current && !cameraGesture) {
+      if (isCarried(event) && previewBlockRef.current && !cameraGesture) {
         // Una pieza sacada de la bandeja llega ya con el dedo apoyado, sin pointerdown aquí
         if (carryingPointer === null && !hand.has(event.pointerId) && hand.areOthersResting(event.pointerId) && (event.buttons & 1)) startCarrying(event.pointerId);
         if (carryingPointer === event.pointerId) {
@@ -5127,7 +5171,7 @@ export default function BuilderCanvas3D({
         const desiredX = hitPoint.x - dragOffsetRef.current.x;
         const desiredZ = hitPoint.z - dragOffsetRef.current.z;
 
-        const blockObj = blocksRef.current.find((b) => b.instanceId === draggedInstanceIdRef.current);
+        const blockObj = dragged;
         if (!blockObj) return;
 
         const dims = getBlock3DDimensions(blockObj.blockDefinitionId);
@@ -5225,13 +5269,10 @@ export default function BuilderCanvas3D({
             meshGroup.position.y = targetZ;
           }
 
-          onUpdateBlockRef.current({
-            ...blockObj,
-            x: targetGX,
-            y: targetGY,
-            z: targetZ,
-            updatedAt: Date.now()
-          });
+          // La que se saca de su figura queda suelta
+          const loose = blockObj.assemblyId ? { assemblyId: undefined, starterBuildType: undefined } : {};
+          dragged = { ...blockObj, ...loose, x: targetGX, y: targetGY, z: targetZ, updatedAt: Date.now() };
+          onUpdateBlockRef.current(dragged);
         }
       }
     };
@@ -5274,7 +5315,8 @@ export default function BuilderCanvas3D({
       if (carryingPointer === event.pointerId) {
         stopCarrying();
         const spot = event.type === 'pointerup' && previewBlockRef.current ? getSnappedCoords(event) : null;
-        if (spot) onTapPlaceRef.current?.(spot.x, spot.y);
+        if (spot && onTapPlaceRef.current) onTapPlaceRef.current(spot.x, spot.y);
+        else if (spot) onUpdatePreviewPositionRef.current(spot.x, spot.y, spot.z);
         return;
       }
       if (draggedGhostIdRef.current) {
@@ -5289,23 +5331,20 @@ export default function BuilderCanvas3D({
         isDraggingRef.current = false;
         controls.enabled = true; // Re-enable orbit controls
 
-        const touched = !hasMovedDuringDragRef.current && blocksRef.current.find(b => b.instanceId === draggedInstanceIdRef.current);
+        const touched = hasMovedDuringDragRef.current ? null : dragged;
         // Una pieza que se eligió sola dentro de su figura no despierta a la figura
         if (touched && !touched.assemblyId) {
-          const group = getConnectedGroups(blocksRef.current.filter(b => !b.assemblyId)).find(members => members.includes(touched));
+          const group = getConnectedGroups(blocksRef.current.filter(b => !b.assemblyId)).find(members => members.some(b => b.instanceId === touched.instanceId));
           if (group && group.length > 1) wake(group.map(b => b.instanceId));
         }
 
         // Tocar una pieza sin moverla no es encajarla: ya sonó al elegirla
-        if (hasMovedDuringDragRef.current && draggedInstanceIdRef.current) {
-          const blockObj = blocksRef.current.find((b) => b.instanceId === draggedInstanceIdRef.current);
-          if (blockObj) {
-            const { w, d } = getBlock3DDimensions(blockObj.blockDefinitionId);
-            soundManager.playSnap({ cells: w * d, level: blockObj.z || 0 });
-            onUpdateBlockRef.current({ ...blockObj });
-          }
+        if (hasMovedDuringDragRef.current && dragged) {
+          const { w, d } = getBlock3DDimensions(dragged.blockDefinitionId);
+          soundManager.playSnap({ cells: w * d, level: dragged.z || 0 });
         }
         draggedInstanceIdRef.current = null;
+        dragged = null;
       }
     };
 
@@ -5324,6 +5363,8 @@ export default function BuilderCanvas3D({
       }
     };
 
+    // En la captura, para llegar antes que la cámara
+    renderer.domElement.addEventListener('pointerdown', forgetLostFingers, true);
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('pointermove', onPointerMove);
     renderer.domElement.addEventListener('pointerup', onPointerUp);
@@ -5346,6 +5387,15 @@ export default function BuilderCanvas3D({
     };
     const animate = () => {
       animFrameId = requestAnimationFrame(animate);
+      try {
+        drawFrame();
+      } catch (error) {
+        // Un tropiezo en un adorno no puede dejar el mundo congelado: se dibuja igual y se sigue
+        noteError(error, 'cuadro');
+        renderer.render(scene, camera);
+      }
+    };
+    const drawFrame = () => {
       const frameTime = performance.now();
       const elapsed = (frameTime - lastFrameTime) / 1000;
       lastFrameTime = frameTime;
@@ -5553,6 +5603,7 @@ export default function BuilderCanvas3D({
     const piecePrototypes = piecePrototypesRef.current;
     return () => {
       cancelAnimationFrame(animFrameId);
+      renderer.domElement.removeEventListener('pointerdown', forgetLostFingers, true);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);

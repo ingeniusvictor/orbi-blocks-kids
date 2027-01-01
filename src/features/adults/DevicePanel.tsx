@@ -9,6 +9,7 @@ import { useMemo, useState } from 'react';
 import { Tablet } from 'lucide-react';
 import { soundManager } from '../../shared/audio/SoundManager';
 import { choosePicture, getPictureStep, PictureMode, PICTURE_STEPS, readFluidity } from '../../shared/device/fluidity';
+import { readLastError, readTouches } from '../../shared/device/health';
 import { isNativeApp } from '../../shared/device/nativeApp';
 import VERSION from '../../../version.json';
 
@@ -34,6 +35,7 @@ export function DevicePanel() {
   const [mode, setMode] = useState(() => readFluidity().mode);
   const chip = useMemo(getChip, []);
   const { fps } = readFluidity();
+  const touches = readTouches();
   const agent = navigator.userAgent;
   const data = [
     ['Versión', `${VERSION.code} (${VERSION.name}) · ${isNativeApp() ? 'app' : 'web'}`],
@@ -42,7 +44,9 @@ export function DevicePanel() {
     ['Sistema', /Android [\d.]+/.exec(agent)?.[0] ?? navigator.platform],
     ['Motor web', /Chrome\/(\d+)/.exec(agent)?.[1] ?? 'otro'],
     ['Imagen', `paso ${getPictureStep() + 1} de ${PICTURE_STEPS.length}`],
-    ['Fluidez', fps ? `${fps} cuadros por segundo` : 'se mide al construir']
+    ['Fluidez', fps ? `${fps} cuadros por segundo` : 'se mide al construir'],
+    ['Toques', `${touches.all} · ${touches.cut} cortados por el sistema · hasta ${touches.fingers} dedos`],
+    ['Último error', readLastError() ?? 'ninguno']
   ];
 
   return (

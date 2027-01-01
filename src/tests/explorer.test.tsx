@@ -359,6 +359,84 @@ describe('Pasear — en la escena', () => {
   });
 });
 
+describe('Pasear — tocando el mundo', () => {
+  const start = (blocks: BlockInstance[], reducedMotion = true) => {
+    const { scene, getPiece } = build(blocks);
+    const camera = new THREE.PerspectiveCamera(45, 1);
+    camera.position.set(0, 10, 20);
+    const session: WalkSession = {
+      kind: 'walk', blocks, cells: TABLE, input: { current: createWalkInput() }, reducedMotion, onEvent: vi.fn(), start: { x: 12.5, y: 18.5, heading: -Math.PI / 2 }
+    };
+    const rig = new WalkRig(session, getPiece, SIZE, SIZE, scene, camera);
+    const run = (seconds: number) => { for (let t = 0; t < seconds; t += 1 / 60) rig.update(1 / 60, camera, new THREE.Vector3()); };
+    /** Dónde se ve en la pantalla un lugar del suelo. */
+    const see = (x: number, y: number) => {
+      const seen = new THREE.Vector3(x - SIZE / 2, rig.state.h, y - SIZE / 2).project(camera);
+      return { x: seen.x, y: seen.y };
+    };
+    run(0.5);
+    return { scene, session, rig, run, see, input: session.input.current };
+  };
+
+  it('va hasta donde se tocó, se detiene ahí y la marca desaparece', () => {
+    const { scene, rig, run, see, input } = start([piece('block_2x2', 2, 2)]);
+    const before = scene.children.length;
+    input.goTo = see(15, 14);
+    run(0.3);
+    expect(scene.children.length).toBe(before + 1);
+    run(3);
+    expect(Math.hypot(rig.state.x - 15, rig.state.y - 14)).toBeLessThan(0.3);
+    expect(scene.children.length).toBe(before);
+    const stopped = rig.state.distance;
+    run(1);
+    expect(rig.state.distance - stopped).toBeLessThan(0.05);
+  });
+
+  it('tocar algo construido lo lleva hasta ahí, y si no puede subir deja de empujar', () => {
+    const tower = [0, 2, 4].map(z => piece('block_alto_1x1', 12, 12, z));
+    const { rig, run, see, input } = start(tower);
+    input.goTo = { ...see(12.5, 13), y: see(12.5, 13).y + 0.25 };
+    run(6);
+    expect(Math.hypot(rig.state.x - 12.5, rig.state.y - 13)).toBeLessThan(1.2);
+    const stopped = rig.state.distance;
+    run(1);
+    expect(rig.state.distance - stopped).toBeLessThan(0.05);
+  });
+
+  it('sigue al dedo que lo lleva y se queda donde lo sueltan', () => {
+    const { rig, run, input } = start([piece('block_2x2', 2, 2)]);
+    input.lead = { x: 0.9, y: 0 };
+    run(1);
+    expect(rig.state.x).toBeGreaterThan(14);
+    input.lead = null;
+    run(0.3);
+    const stopped = rig.state.distance;
+    run(1);
+    expect(rig.state.distance).toBe(stopped);
+  });
+
+  it('con el cielo también entiende para qué lado, y el disco manda sobre el toque', () => {
+    const { rig, run, input } = start([piece('block_2x2', 2, 2)]);
+    input.goTo = { x: 0, y: 1 };
+    run(1);
+    expect(rig.state.y).toBeLessThan(17);
+    input.forward = -1;
+    run(1);
+    input.forward = 0;
+    run(0.3);
+    const stopped = rig.state.distance;
+    run(1);
+    expect(rig.state.distance).toBe(stopped);
+  });
+
+  it('anota dónde se ve ENERGY, para poder tomarlo con el dedo', () => {
+    const { input } = start([piece('block_2x2', 2, 2)]);
+    expect(Math.abs(input.seen!.x)).toBeLessThan(0.1);
+    expect(Math.abs(input.seen!.y)).toBeLessThan(0.5);
+    expect(input.seen!.reach).toBeGreaterThan(0.05);
+  });
+});
+
 describe('Pasear — mandos', () => {
   const setup = () => {
     const input = { current: createWalkInput() };

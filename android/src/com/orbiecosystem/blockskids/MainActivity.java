@@ -52,8 +52,9 @@ public class MainActivity extends Activity {
     private String saving;
     private long lastCrash;
     private final Handler clock = new Handler(Looper.getMainLooper());
+    private boolean awake;
     private final Runnable sleep = new Runnable() {
-        @Override public void run() { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }
+        @Override public void run() { awake = false; getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }
     };
 
     @Override
@@ -110,6 +111,7 @@ public class MainActivity extends Activity {
             }
         });
         frame.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        web.requestFocus();
         warnOldEngine(s.getUserAgentString());
         web.loadUrl("https://" + HOST + "/index.html" + query);
     }
@@ -262,7 +264,9 @@ public class MainActivity extends Activity {
     }
 
     private void stayAwake() {
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // Solo al despertar: pedirlo en cada toque obligaba a Android a rehacer la ventana con el dedo apoyado
+        if (!awake) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        awake = true;
         clock.removeCallbacks(sleep);
         clock.postDelayed(sleep, AWAKE_MS);
     }

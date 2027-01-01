@@ -2,13 +2,13 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * Mandos para pasear con ENERGY: un disco para caminar y un botón para saltar. Sin texto
- * obligatorio, con dos pulgares o con teclado.
+ * Mandos para pasear con ENERGY: un disco para caminar y un botón para saltar. También se lo puede
+ * llevar con el dedo o tocar el lugar adonde ir. Sin texto obligatorio, y además con teclado.
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowBigUp } from 'lucide-react';
-import { BackToBuildButton, HoldButton, RideButton, ThumbPad } from '../livingBuilds/playControls';
+import { BackToBuildButton, HoldButton, RideButton, ThumbPad, useFingers } from '../livingBuilds/playControls';
 import { createWalkInput, WalkInput } from './walkRig';
 
 type Key = 'forward' | 'back' | 'left' | 'right' | 'jump';
@@ -23,6 +23,12 @@ const KEYS: Record<string, Key> = {
 
 /** Radianes que gira la cámara por cada píxel arrastrado. */
 const LOOK_PER_PIXEL = 0.007;
+/** Un toque más quieto y corto que esto es «ven aquí»; si no, es mirar alrededor o una mano apoyada. */
+const STILL_PX = 14;
+const TAP_MS = 1500;
+/** ENERGY se toma aunque el dedo caiga un poco al lado. */
+const GRAB_PX = 46;
+const TAP_JUMP = -1;
 
 interface WalkControlsProps {
   input: { current: WalkInput };
@@ -35,7 +41,8 @@ export default function WalkControls({ input, onExit, ride }: WalkControlsProps)
   const keys = useRef(new Map<string, Key>());
   const pad = useRef<{ x: number; y: number } | null>(null);
   const jumpers = useRef(new Set<number>());
-  const look = useRef<{ id: number; x: number } | null>(null);
+  const touch = useRef<{ id: number; x: number; from: { x: number; y: number }; at: number; still: boolean; isEnergy: boolean } | null>(null);
+  const world = useRef<HTMLDivElement>(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const [jumping, setJumping] = useState(false);
 
@@ -74,7 +81,8 @@ export default function WalkControls({ input, onExit, ride }: WalkControlsProps)
       keys.current.clear();
       jumpers.current.clear();
       pad.current = null;
-      look.current = null;
+      touch.current = null;
+      input.current.lead = null;
       refresh();
     };
     window.addEventListener('keydown', onKeyDown);
@@ -90,29 +98,57 @@ export default function WalkControls({ input, onExit, ride }: WalkControlsProps)
     };
   }, [input, refresh]);
 
-  const releaseLook = (event: React.PointerEvent) => {
-    if (look.current?.id === event.pointerId) look.current = null;
+  const place = (event: { clientX: number; clientY: number }) => {
+    const box = world.current!.getBoundingClientRect();
+    return { box, x: (event.clientX - box.left) / (box.width || 1) * 2 - 1, y: 1 - (event.clientY - box.top) / (box.height || 1) * 2 };
   };
+  const isOnEnergy = (event: { clientX: number; clientY: number }) => {
+    const { seen } = input.current;
+    const { box, x, y } = place(event);
+    return !!seen && Math.hypot((x - seen.x) * box.width / 2, (y - seen.y) * box.height / 2) < Math.max(GRAB_PX, seen.reach * box.height / 2);
+  };
+  const fingers = useFingers({
+    onDrag: event => {
+      const finger = touch.current;
+      if (finger?.id !== event.pointerId) return;
+      finger.still &&= Math.hypot(event.clientX - finger.from.x, event.clientY - finger.from.y) < STILL_PX;
+      if (finger.isEnergy) {
+        const { x, y } = place(event);
+        if (!finger.still) input.current.lead = { x, y };
+      } else input.current.look += (event.clientX - finger.x) * LOOK_PER_PIXEL;
+      finger.x = event.clientX;
+    },
+    onRelease: (pointerId, event) => {
+      const finger = touch.current;
+      if (finger?.id !== pointerId) return;
+      touch.current = null;
+      input.current.lead = null;
+      if (event?.type !== 'pointerup' || !finger.still || event.timeStamp - finger.at > TAP_MS) return;
+      if (!finger.isEnergy) {
+        const { x, y } = place(event);
+        input.current.goTo = { x, y };
+        return;
+      }
+      // Tocarlo a él lo hace dar un salto
+      jumpers.current.add(TAP_JUMP);
+      refresh();
+      setTimeout(() => { if (jumpers.current.delete(TAP_JUMP)) refresh(); }, 140);
+    }
+  });
 
   return (
     <div className="absolute inset-0 z-30 select-none" role="group" aria-label="Pasear con ENERGY">
-      {/* Arrastrar en cualquier otra parte mira alrededor */}
+      {/* Arrastrar a ENERGY lo lleva, tocar el suelo lo manda ahí y arrastrar lo demás mira alrededor */}
       <div
+        ref={world}
         className="absolute inset-0 touch-none"
         data-testid="mirar"
         onPointerDown={event => {
-          if (look.current) return;
-          event.currentTarget.setPointerCapture?.(event.pointerId);
-          look.current = { id: event.pointerId, x: event.clientX };
+          if (touch.current) return;
+          fingers.current.add(event.pointerId);
+          const { clientX: x, clientY: y } = event;
+          touch.current = { id: event.pointerId, x, from: { x, y }, at: event.timeStamp, still: true, isEnergy: isOnEnergy(event) };
         }}
-        onPointerMove={event => {
-          if (look.current?.id !== event.pointerId) return;
-          input.current.look += (event.clientX - look.current.x) * LOOK_PER_PIXEL;
-          look.current.x = event.clientX;
-        }}
-        onPointerUp={releaseLook}
-        onPointerCancel={releaseLook}
-        onLostPointerCapture={releaseLook}
       />
       <div className="absolute top-3 left-3"><BackToBuildButton onClick={onExit} /></div>
       {ride && (

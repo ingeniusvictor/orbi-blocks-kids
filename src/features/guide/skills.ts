@@ -40,6 +40,8 @@ export interface Skill {
   cue: (now: PlayView) => Cue;
   /** Botón que, al tocarlo, demuestra que ya se sabe. */
   button?: string;
+  /** Mando que se demuestra con solo apoyar el dedo: un arrastre no llega a ser un toque de botón. */
+  control?: string;
   isDone?: (now: PlayView, before: PlayView) => boolean;
   /** Cuándo sirve. */
   isUseful?: (now: PlayView) => boolean;
@@ -106,6 +108,10 @@ export const TIPS: readonly Skill[] = [
   {
     id: 'walk', text: 'Toca mi cara y paseamos juntos por lo que construiste.', isUseful: now => isFree(now) && now.blocks.length >= 4,
     cue: () => ({ gesture: 'tap', at: label('Pasear con ENERGY') }), button: label('Pasear con ENERGY')
+  },
+  {
+    id: 'steer', text: 'Mueve este círculo y yo camino. ¡También voy donde tú toques!', isUrgent: true, isUseful: now => now.playing === 'walk',
+    cue: () => ({ gesture: 'swipe', at: label('Caminar') }), control: label('Caminar')
   },
   {
     id: 'walk-build', text: 'Toca el martillo y construye mientras paseas.', isUseful: now => now.playing === 'walk',

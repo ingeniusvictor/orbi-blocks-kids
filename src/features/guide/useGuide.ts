@@ -196,24 +196,28 @@ export function useGuide({ worldId, now, ground, viewCenter, isLittle, busy, oth
   // Lo que se usa sin que nadie lo enseñe también queda aprendido
   useEffect(() => {
     if (!GUIDE_ENABLED) return;
-    const onClick = (event: Event) => {
+    const notice = (event: Event, by: 'button' | 'control') => {
       const target = event.target instanceof Element ? event.target : null;
-      const used = target && SKILLS.find(skill => skill.button && target.closest(skill.button));
+      const used = target && SKILLS.find(skill => skill[by] && target.closest(skill[by]));
       if (!used) return;
       const { activity: was } = latest.current;
       if (was?.kind === 'skill' && was.skill === used) learned(used);
       else knownSkills.add(used.id);
     };
+    const onClick = (event: Event) => notice(event, 'button');
+    const onPress = (event: Event) => notice(event, 'control');
     const onTouch = () => {
       touchedAt.current = Date.now();
       alone.current = 0;
     };
     window.addEventListener('click', onClick, true);
+    window.addEventListener('pointerdown', onPress, true);
     // Arrastrar con calma también es estar jugando
     const touches = ['pointerdown', 'pointermove', 'pointerup'] as const;
     touches.forEach(type => window.addEventListener(type, onTouch, { capture: true, passive: true }));
     return () => {
       window.removeEventListener('click', onClick, true);
+      window.removeEventListener('pointerdown', onPress, true);
       touches.forEach(type => window.removeEventListener(type, onTouch, { capture: true }));
     };
   }, [learned]);

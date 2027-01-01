@@ -13,11 +13,14 @@ import { findNearRide, RideSpot } from '../livingBuilds/rides';
 import { SparkEvent, SparkHunt } from '../sparks/sparkHunt';
 import { EnergyFigure, STRIDE } from './energyFigure';
 import { BODY_HEIGHT, createWalkState, createWalkStateNear, STEP, stepWalk, WalkCommand, WalkEvent, WalkState } from './walkSimulation';
-import { addPieces, createWalkWorld, isBlocked, WalkWorld } from './walkWorld';
+import { addPieces, createWalkWorld, getGround, isBlocked, WalkWorld } from './walkWorld';
 import { Ground, Spot } from '../figures/groupPlacement';
 import { HeldFigure } from '../figures/HeldFigure';
 import { findRooms, isInside, Room } from '../interiors/rooms';
 import { carryTo, findSpotAhead } from '../walkBuild/buildAhead';
+
+/** Un punto de lo que se ve, de -1 a 1. `y` crece hacia arriba. */
+export interface Glance { x: number; y: number }
 
 /** `right` y `forward` son relativos a la pantalla, de -1 a 1. */
 export interface WalkInput {
@@ -26,6 +29,12 @@ export interface WalkInput {
   jump: boolean;
   /** Giro de cámara pendiente, en radianes, pedido al arrastrar el dedo. */
   look: number;
+  /** Se tocó el mundo: ENERGY camina hasta ahí. */
+  goTo: Glance | null;
+  /** Dedo que lleva a ENERGY, mientras no se levante. */
+  lead: Glance | null;
+  /** Dónde se ve ENERGY y cuánto ocupa a lo alto. Lo escribe el paseo. */
+  seen: (Glance & { reach: number }) | null;
   /** Se pidió una pista para encontrar la chispa. */
   hint: boolean;
   /** Lo que ENERGY lleva para poner, o `null` si va con las manos libres. */
@@ -64,7 +73,7 @@ export interface WalkSession {
   onEvent: (event: WalkEvent | SparkEvent | 'step' | 'door') => void;
 }
 
-export const createWalkInput = (): WalkInput => ({ right: 0, forward: 0, jump: false, look: 0, hint: false, hand: null, place: false });
+export const createWalkInput = (): WalkInput => ({ right: 0, forward: 0, jump: false, look: 0, goTo: null, lead: null, seen: null, hint: false, hand: null, place: false });
 
 interface Door { id: string; x: number; y: number; h: number; open: number; side: number }
 
@@ -90,6 +99,12 @@ const BUILD_DISTANCE = 1.25;
 const ROOM_TILT = 0.95;
 /** Para salir hay que cruzar la puerta entera: en el umbral el techo no parpadea. */
 const ROOM_EXIT = 0.95;
+/** A esta distancia de donde se tocó, ya llegó. */
+const ARRIVED = 0.2;
+/** Lo más lejos que va con un toque. */
+const LONGEST_TRIP = 18;
+/** Sin acercarse durante este rato, deja de intentarlo. */
+const GIVE_UP = 0.8;
 /** Lo apartado tarda un poco en volver: así no parpadea al pasar junto a una pared. */
 const COVERED_TIME = 0.4;
 
@@ -122,13 +137,19 @@ export class WalkRig {
   private spot: Spot | null = null;
   private aimed: { key: string; hand: BlockInstance[] | null } = { key: '', hand: null };
   private canBuild = false;
+  private trip: { x: number; y: number; led: boolean; nearest: number; tired: number } | null = null;
+  private readonly ray = new THREE.Raycaster();
+  private readonly mark = new THREE.Mesh(
+    new THREE.RingGeometry(0.46, 0.8, 32).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.92, depthWrite: false })
+  );
 
   constructor(
     private readonly session: WalkSession,
     private readonly getPiece: (id: string) => THREE.Object3D | undefined,
     private readonly tableWidth: number,
     private readonly tableDepth: number,
-    scene: THREE.Object3D,
+    private readonly scene: THREE.Object3D,
     camera: THREE.Camera,
     private readonly createGhost?: () => HeldFigure
   ) {
@@ -200,6 +221,7 @@ export class WalkRig {
     this.shadowsStale = false;
     this.yaw += input.current.look;
     input.current.look = 0;
+    this.readTouch(camera, time);
 
     this.pending += time;
     while (this.pending >= STEP) {
@@ -268,10 +290,68 @@ export class WalkRig {
 
   private getCommand(): WalkCommand {
     const { right, forward, jump } = this.session.input.current;
+    if (right || forward) this.trip = null;
+    if (this.trip) return { ...this.getWayThere(this.trip), jump };
     // Al ir hacia un lado la cámara acompaña girando despacio. Con movimiento reducido no gira sola
     if (!this.session.reducedMotion) this.yaw += right * CAMERA_TURN * STEP;
     const cos = Math.cos(this.yaw), sin = Math.sin(this.yaw);
     return { x: cos * forward - sin * right, y: sin * forward + cos * right, jump };
+  }
+
+  /** Un toque en el mundo manda a ENERGY hasta ahí, y un dedo que parte en él se lo lleva. */
+  private readTouch(camera: THREE.Camera, time: number): void {
+    const { goTo, lead } = this.session.input.current;
+    this.session.input.current.goTo = null;
+    const touched = lead ?? goTo;
+    if (touched) this.trip = { ...this.findPlace(touched, camera), led: !!lead, nearest: Infinity, tired: 0 };
+    else if (this.trip?.led) this.trip = null;
+    const { trip, mark } = this;
+    if (trip && !trip.led) {
+      const left = Math.hypot(trip.x - this.state.x, trip.y - this.state.y);
+      trip.tired = left < trip.nearest - 0.05 ? 0 : trip.tired + time;
+      trip.nearest = Math.min(trip.nearest, left);
+      if (left < ARRIVED || trip.tired > GIVE_UP) this.trip = null;
+    }
+    if (!this.trip || this.trip.led) return void mark.removeFromParent();
+    if (!mark.parent) this.scene.add(mark);
+    const { x, y } = this.trip;
+    const ground = getGround(this.world, x, y, 0.3, this.state.h + BODY_HEIGHT) ?? this.state.ground;
+    mark.position.set(x - this.tableWidth / 2, ground + 0.05, y - this.tableDepth / 2);
+    const beat = this.session.reducedMotion ? 1 : 1 + Math.sin(performance.now() / 130) * 0.12;
+    mark.scale.set(beat, 1, beat);
+  }
+
+  /** Lugar del mundo bajo un punto de la pantalla: lo construido o, si no hay nada, el suelo. */
+  private findPlace(at: Glance, camera: THREE.Camera): { x: number; y: number } {
+    this.ray.setFromCamera(new THREE.Vector2(at.x, at.y), camera);
+    const { origin, direction } = this.ray.ray;
+    const flat = Math.hypot(direction.x, direction.z) || 1;
+    const floor = this.state.ground;
+    // Hacia el cielo no hay suelo: va para ese lado
+    const reach = direction.y < -0.01 ? (floor - origin.y) / direction.y : Infinity;
+    const place = new THREE.Vector3();
+    for (let t = 0.5; ; t += 0.2) {
+      const isLast = t >= reach;
+      place.copy(direction).multiplyScalar(isLast ? reach : t).add(origin);
+      const [x, y] = [place.x + this.tableWidth / 2, place.z + this.tableDepth / 2];
+      const away = Math.hypot(x - this.state.x, y - this.state.y);
+      if (isLast && away <= LONGEST_TRIP) return { x, y };
+      if (isLast || t * flat > LONGEST_TRIP + DISTANCE * 2) break;
+      if (away < LONGEST_TRIP && isBlocked(this.world, x, y, 0.1, place.y - 0.1, place.y + 0.1)) return { x, y };
+    }
+    const [dx, dy] = [place.x + this.tableWidth / 2 - this.state.x, place.z + this.tableDepth / 2 - this.state.y];
+    const far = Math.hypot(dx, dy) || 1;
+    return { x: this.state.x + dx / far * LONGEST_TRIP, y: this.state.y + dy / far * LONGEST_TRIP };
+  }
+
+  private getWayThere({ x, y, led }: { x: number; y: number; led: boolean }): { x: number; y: number } {
+    const [dx, dy] = [x - this.state.x, y - this.state.y];
+    const left = Math.hypot(dx, dy);
+    if (left < (led ? 0.5 : ARRIVED)) return { x: 0, y: 0 };
+    // Como con el disco: la cámara acompaña despacio hacia el lado al que va
+    if (!this.session.reducedMotion) this.yaw += Math.sin(Math.atan2(dy, dx) - this.yaw) * CAMERA_TURN * STEP;
+    const pace = Math.min(1, left / 0.5) / left;
+    return { x: dx * pace, y: dy * pace };
   }
 
   private moveDoors(time: number): void {
@@ -333,6 +413,10 @@ export class WalkRig {
     const lift = this.session.input.current.hand ? BUILD_LIFT : this.session.openWorld && !this.room ? OPEN_WORLD_LIFT : 0;
     this.lift += (lift - this.lift) * (this.session.reducedMotion ? 1 : 1 - Math.exp(-time * 5));
     camera.lookAt(this.gaze.x, this.gaze.y + this.lift, this.gaze.z);
+    camera.updateMatrixWorld();
+    const top = this.place.set(x, this.state.h + BODY_HEIGHT, z).project(camera).y;
+    const middle = this.place.set(x, this.state.h + BODY_HEIGHT / 2, z).project(camera);
+    this.session.input.current.seen = { x: middle.x, y: middle.y, reach: Math.abs(top - middle.y) };
   }
 
   /** ¿Se ve a ENERGY desde ahí, sin piezas por delante? */
@@ -387,6 +471,9 @@ export class WalkRig {
 
   dispose(): void {
     this.figure.dispose();
+    this.mark.removeFromParent();
+    this.mark.geometry.dispose();
+    this.mark.material.dispose();
     this.ghost?.dispose();
     this.hunt?.dispose();
     this.setAside(new Set());

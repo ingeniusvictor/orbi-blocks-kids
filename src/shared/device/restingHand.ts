@@ -28,6 +28,11 @@ export class RestingHand {
     this.fingers.delete(id);
   }
 
+  /** Empieza un toque nuevo: de los dedos anteriores no llegó el aviso de soltar. */
+  clear(): void {
+    this.fingers.clear();
+  }
+
   has(id: number): boolean {
     return this.fingers.has(id);
   }

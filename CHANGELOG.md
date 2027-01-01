@@ -2,6 +2,30 @@
 
 Todo lo de abajo está en la [web pública](https://orbi-blocks-kids.vercel.app) desde el 31-12-2026, salvo la app misma. `main` no lo incluye.
 
+## El dedo manda, versión 5 (0.5)
+
+Nace de probar la app en un aparato de verdad: no dejaba mover los bloques ya puestos ni llevar a ENERGY.
+
+### Corregido
+- **Las piezas ya puestas se mueven y se quedan donde se sueltan.** Al levantar el dedo, el juego volvía a guardar el lugar anterior si todavía no alcanzaba a dibujar el nuevo: en un toque rápido la pieza parecía clavada.
+- **Un gesto que Android corta sin avisar ya no deja nada pegado.** El primer dedo de un toque nuevo suelta lo anterior, en el taller, en el disco y en los botones de manejar y volar.
+- En «Más piezas», con pantalla táctil, la pieza en la mano se lleva con el dedo. Antes giraba la cámara y «Poner aquí» la dejaba en otra parte.
+- Al cambiar de nivel o girar la pantalla se sigue mirando lo mismo. Antes la vista saltaba a la ciudad entera y las piezas quedaban diminutas.
+- Arrastrar sobre una ventana del juego ya no hace volver a la página anterior ni recargar, y en el teléfono la barra del navegador no tapa los botones de abajo.
+
+### Añadido
+- **ENERGY va donde se toca.** También se lo puede llevar con el dedo, y si se lo toca da un salto. El disco sigue igual, y la primera vez ENERGY enseña a usarlo.
+- Una pieza se toma aunque el dedo caiga un poco al lado.
+- «Este aparato», en la zona de adultos, muestra los toques que el sistema cortó y el último error, para poder ayudar con una foto. No se envía a ninguna parte.
+
+## Lista para Google Play, versión 4 (0.4)
+
+### Añadido
+- **Política de privacidad**, en español y en inglés, dentro de la zona de adultos y en `/privacidad.html`.
+
+### Corregido
+- En teléfonos chicos la ventana de la guía ya no tapa lo que se construye.
+
 ## Guía y aprender, versión 3 (0.3)
 
 ### Añadido

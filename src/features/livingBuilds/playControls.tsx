@@ -5,7 +5,7 @@
  * Mandos que se repiten al conducir, volar y pasear: siempre iguales y en el mismo lugar.
  */
 
-import React, { useRef } from 'react';
+import React, { RefObject, useEffect, useRef } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 
 /** Salida del juego hacia el taller, igual en todos lados. */
@@ -80,40 +80,87 @@ interface ThumbPadProps {
   onMove: (at: { x: number; y: number } | null) => void;
 }
 
-/** Disco para el pulgar izquierdo. */
+interface FingerWatch {
+  onDrag?: (event: PointerEvent) => void;
+  /** `event` falta si el aviso de soltar nunca llegó. */
+  onRelease: (pointerId: number, event?: PointerEvent) => void;
+}
+
+/**
+ * Dedos apoyados en un mando. Se siguen en toda la ventana, así no importa quién retenga el gesto, y
+ * el primer dedo de un toque nuevo suelta a los anteriores: Android a veces corta uno sin avisar.
+ */
+export function useFingers(watch: FingerWatch): RefObject<Set<number>> {
+  const fingers = useRef(new Set<number>());
+  const latest = useRef(watch);
+  latest.current = watch;
+  useEffect(() => {
+    const held = fingers.current;
+    const release = (pointerId: number, event?: PointerEvent) => { if (held.delete(pointerId)) latest.current.onRelease(pointerId, event); };
+    const onDown = (event: PointerEvent) => { if (event.pointerType === 'touch' && event.isPrimary) [...held].forEach(pointerId => release(pointerId)); };
+    const onDrag = (event: PointerEvent) => { if (held.has(event.pointerId)) latest.current.onDrag?.(event); };
+    const onUp = (event: PointerEvent) => release(event.pointerId, event);
+    window.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('pointermove', onDrag, true);
+    window.addEventListener('pointerup', onUp, true);
+    window.addEventListener('pointercancel', onUp, true);
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('pointermove', onDrag, true);
+      window.removeEventListener('pointerup', onUp, true);
+      window.removeEventListener('pointercancel', onUp, true);
+    };
+  }, []);
+  return fingers;
+}
+
+/** Con ratón, para no perder el arrastre al salir de la ventana. Un dedo que ya se levantó no se puede retener. */
+function hold(event: React.PointerEvent): void {
+  try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch { /* ya no está */ }
+}
+
+const getKnobPlace = ({ x, y }: { x: number; y: number }) => ({ left: `${50 + x * 24}%`, top: `${50 + y * 24}%` });
+
+/** Disco para el pulgar izquierdo. Manda el último dedo que lo tocó, y la perilla lo sigue sin esperar a React. */
 export function ThumbPad({ label, knob, onMove }: ThumbPadProps) {
+  const disc = useRef<HTMLDivElement>(null);
+  const handle = useRef<HTMLDivElement>(null);
   const pointer = useRef<number | null>(null);
-  const move = (event: React.PointerEvent) => {
-    const box = event.currentTarget.getBoundingClientRect();
+  const report = (at: { x: number; y: number } | null) => {
+    if (handle.current) Object.assign(handle.current.style, getKnobPlace(at ?? { x: 0, y: 0 }));
+    onMove(at);
+  };
+  const move = (event: { clientX: number; clientY: number }) => {
+    const box = disc.current!.getBoundingClientRect();
     const reach = box.width * 0.36 || 1;
     let x = (event.clientX - box.left - box.width / 2) / reach;
     let y = (event.clientY - box.top - box.height / 2) / reach;
     const length = Math.hypot(x, y);
     if (length > 1) { x /= length; y /= length; }
     if (length < DEAD_ZONE) x = y = 0;
-    onMove({ x, y });
+    report({ x, y });
   };
-  const release = (event: React.PointerEvent) => {
-    if (pointer.current !== event.pointerId) return;
-    pointer.current = null;
-    onMove(null);
-  };
+  const fingers = useFingers({
+    onDrag: event => { if (pointer.current === event.pointerId) move(event); },
+    onRelease: pointerId => {
+      if (pointer.current !== pointerId) return;
+      pointer.current = null;
+      report(null);
+    }
+  });
   return (
     <div
+      ref={disc}
       role="group"
       aria-label={label}
       className="pointer-events-auto absolute bottom-4 left-3 sm:left-6 size-40 sm:size-48 [@media(max-height:480px)]:size-36 rounded-full bg-indigo-500/75 border-4 border-white shadow-xl touch-none text-white"
       onPointerDown={event => {
-        if (pointer.current !== null) return;
         event.preventDefault();
-        event.currentTarget.setPointerCapture?.(event.pointerId);
+        hold(event);
+        fingers.current.add(event.pointerId);
         pointer.current = event.pointerId;
         move(event);
       }}
-      onPointerMove={event => { if (pointer.current === event.pointerId) move(event); }}
-      onPointerUp={release}
-      onPointerCancel={release}
-      onLostPointerCapture={release}
       onContextMenu={event => event.preventDefault()}
     >
       <ChevronUp size={40} strokeWidth={4} className="absolute top-0 left-1/2 -translate-x-1/2" aria-hidden />
@@ -121,8 +168,9 @@ export function ThumbPad({ label, knob, onMove }: ThumbPadProps) {
       <ChevronLeft size={40} strokeWidth={4} className="absolute left-0 top-1/2 -translate-y-1/2" aria-hidden />
       <ChevronRight size={40} strokeWidth={4} className="absolute right-0 top-1/2 -translate-y-1/2" aria-hidden />
       <div
+        ref={handle}
         className="absolute size-[42%] rounded-full bg-white shadow-lg -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-        style={{ left: `${50 + knob.x * 24}%`, top: `${50 + knob.y * 24}%` }}
+        style={getKnobPlace(knob)}
         aria-hidden
       />
     </div>
@@ -140,7 +188,7 @@ interface HoldButtonProps {
 
 /** Botón que funciona mientras se mantiene pulsado. */
 export function HoldButton({ label, pressed, className, onHold, children }: HoldButtonProps) {
-  const release = (event: React.PointerEvent) => onHold(event.pointerId, false);
+  const fingers = useFingers({ onRelease: pointerId => onHold(pointerId, false) });
   return (
     <button
       type="button"
@@ -148,12 +196,10 @@ export function HoldButton({ label, pressed, className, onHold, children }: Hold
       aria-pressed={pressed}
       onPointerDown={event => {
         event.preventDefault();
-        event.currentTarget.setPointerCapture?.(event.pointerId);
+        hold(event);
+        fingers.current.add(event.pointerId);
         onHold(event.pointerId, true);
       }}
-      onPointerUp={release}
-      onPointerCancel={release}
-      onLostPointerCapture={release}
       onContextMenu={event => event.preventDefault()}
       className={`pointer-events-auto border-4 border-white shadow-xl flex items-center justify-center text-white touch-none select-none ${className} ${pressed ? 'scale-95 brightness-90' : ''}`}
     >

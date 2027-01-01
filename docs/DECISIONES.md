@@ -99,3 +99,5 @@
 | 95 | ENERGY enseña y cuenta en todos los mundos; el héroe propone y habla de lo suyo | Una sola voz conocida para aprender a jugar, y cada energía con su personaje | Pruebas con niños |
 | 96 | Equivocarse en una pregunta solo aparta ese dibujo. No hay puntos, y las cantidades crecen al acertar | Es para descubrir, no un examen | Nunca |
 | 97 | Las torres que se comparan se dibujan todas a la misma escala | Si no, la de dos pisos se veía tan alta como la de cinco y enseñaba mal | No aplica |
+| 98 | Lo que se arrastra lo recuerda el lienzo, no React, y el primer dedo de un toque nuevo suelta lo anterior | En un aparato real los avisos llegan pegados o no llegan: la pieza volvía a su lugar o quedaba trabada | No aplica |
+| 99 | ENERGY va donde se lo toca o se lo lleva con el dedo; el disco es una forma más | Un niño intenta mover lo que ve, no un mando | Pruebas con niños |

@@ -69,7 +69,7 @@ export function GuideHand({ cue, spotRef }: GuideHandProps) {
         const { x, y, width, height } = from.box;
         Object.assign(ring.current.style, {
           transform: `translate(${x - 7}px, ${y - 7}px)`, width: `${width + 14}px`, height: `${height + 14}px`,
-          borderRadius: Math.abs(width - height) < 6 && width < 100 ? '9999px' : '1.4rem'
+          borderRadius: Math.abs(width - height) < 6 && width < 200 ? '9999px' : '1.4rem'
         });
       }
       const time = (performance.now() - start) / 1000;

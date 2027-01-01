@@ -21,7 +21,12 @@ html, body, #root {
   font-family: var(--font-sans);
   background-color: #F8FAFC;
   overflow: hidden;
+  /* Un dedo que arrastra nunca vuelve a la página anterior ni recarga el juego */
+  overscroll-behavior: none;
 }
+
+/* Sobre el mundo los gestos son del juego: si el navegador los toma para desplazar, el arrastre se corta a la mitad */
+.orbi-stage { touch-action: none; }
 
 /* Custom bounce active state animation helpers */
 .active-bounce:active {

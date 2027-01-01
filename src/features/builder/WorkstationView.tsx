@@ -2185,7 +2185,7 @@ export default function WorkstationView({ projectId, onBack, initialLevel = 'exp
     : true;
 
   return (
-    <div className="h-screen w-full bg-slate-100 flex flex-col justify-between overflow-hidden select-none relative">
+    <div className="h-screen supports-[height:100dvh]:h-dvh w-full bg-slate-100 flex flex-col justify-between overflow-hidden select-none relative">
       
       {/* HEADER BAR */}
       <header style={fullWorkshopStyle} className={`bg-white/95 backdrop-blur border-b-2 border-gray-200 px-4 shadow-sm flex items-center justify-between z-10 flex-shrink-0 ${isShortScreen ? 'py-1.5' : 'py-3'}`}>
