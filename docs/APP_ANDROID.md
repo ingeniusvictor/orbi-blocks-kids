@@ -33,9 +33,17 @@ Va en `android/keys/`, que git ignora: `blocks-kids-release.keystore` y `pass.tx
 
 `scripts/icono/dibujar.py` lo dibuja en 3D con Blender y `scripts/icono/armar.py` escribe todas las medidas.
 
+## Privacidad
+
+El texto es uno solo: `public/privacidad.html`. Queda en `https://orbi-blocks-kids.vercel.app/privacidad.html`, la dirección que pide Google Play, y el juego lo muestra en la zona de adultos sin usar internet. Si cambia lo que se guarda, los permisos o la conexión, se cambia ahí en la misma versión.
+
+## Modelos de los héroes
+
+Los nueve héroes con modelo 3D (todos menos GAIA y ENERGY) se hicieron con el plan gratis de Tripo. Según las [condiciones de Tripo](https://www.tripo3d.ai/terms) del 13 de noviembre de 2026, punto 5.2.1, se pueden usar en un producto comercial sin pagar ni nombrarlos, pero cualquiera puede usar esos mismos modelos. Su página de precios todavía dice «uso no comercial». Lo que se genere con un plan pagado sí es exclusivo (5.2.2); contratarlo después no cambia los modelos ya hechos.
+
 ## Falta para publicar en Google Play
 
 1. Probar en tabletas reales.
-2. Política de privacidad con dirección web. Es obligatoria en apps para niños.
-3. Ficha: textos, capturas, imagen destacada y cuestionarios de contenido y público infantil.
+2. Dejar publicada la página de privacidad.
+3. Crear la app en Play Console con la ficha, las imágenes y las respuestas del documento de campaña.
 4. Prueba cerrada, si la cuenta de desarrollador la exige.

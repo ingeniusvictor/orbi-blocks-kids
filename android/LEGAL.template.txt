@@ -9,7 +9,7 @@ juego son propiedad de su autor y titular. Queda prohibida su copia, distribuci�
 modificación, descompilación o uso comercial, total o parcial, sin autorización escrita
 de ORBI Ecosystem SpA.
 
-Versión {{VERSION_NAME}} · uso de prueba.
+Versión {{VERSION_NAME}}. Política de privacidad: www/privacidad.html
 Componentes de terceros: three.js, React, Motion y Lucide (licencias MIT e ISC); fuentes
 Outfit, Inter y JetBrains Mono (SIL Open Font License 1.1). Las voces son sintéticas,
-grabadas para este juego. Las licencias completas vienen en www/licencias.
+grabadas para este juego. Los modelos 3D de nueve guardianes se hicieron con ayuda de Tripo. Las licencias completas vienen en www/licencias.

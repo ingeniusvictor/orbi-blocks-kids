@@ -46,12 +46,13 @@ export function GuidePanel({ voice, text, speaking, picture, steps, count, onAga
     <section
       aria-label="Guía"
       data-testid="guide-panel"
-      className="orbi-bubble absolute top-[5.25rem] inset-x-0 z-30 mx-auto w-max max-w-[min(27rem,calc(100%-11.5rem))] max-[480px]:max-w-[calc(100%-10.5rem)] rounded-3xl border-4 border-violet-400 bg-white/95 p-2 pr-5 shadow-2xl select-none"
+      className="orbi-bubble absolute top-[5.25rem] inset-x-0 z-30 mx-auto w-max max-w-[min(27rem,calc(100%-11.5rem))] max-[480px]:left-3 max-[480px]:right-auto max-[480px]:mx-0 max-[480px]:max-w-[calc(100%-7rem)] rounded-3xl border-4 border-violet-400 bg-white/95 p-2 pr-5 shadow-2xl select-none"
     >
-      <button type="button" aria-label={`${text} Tocar para escuchar otra vez`} onClick={onAgain} className="flex items-center gap-2 text-left cursor-pointer active:scale-[0.98] transition-transform max-[480px]:flex-col max-[480px]:gap-1 max-[480px]:text-center">
+      <button type="button" aria-label={`${text} Tocar para escuchar otra vez`} onClick={onAgain} className="flex items-center gap-2 text-left cursor-pointer active:scale-[0.98] transition-transform">
         <span className={speaking ? 'orbi-speaking' : ''}><SpeakerFace voice={voice} /></span>
         {picture && (
-          <span className="block w-24 shrink-0 overflow-hidden rounded-xl bg-sky-50 max-[480px]:w-16">
+          // En un teléfono parado la ventana es baja mientras se arma: el lugar que brilla ya muestra la pieza
+          <span className={`block w-24 shrink-0 overflow-hidden rounded-xl bg-sky-50 max-[480px]:w-16 ${steps ? 'max-[480px]:hidden' : ''}`}>
             {typeof picture === 'string' ? <img src={picture} alt="" draggable={false} width={320} height={240} className="block w-full" /> : <BuildThumbnail blocks={picture} backgroundColor="#eaf6ff" />}
           </span>
         )}
@@ -78,7 +79,7 @@ export function GuidePanel({ voice, text, speaking, picture, steps, count, onAga
         <X size={24} strokeWidth={4} aria-hidden />
       </button>
       {!!count && (
-        <span key={count} className="orbi-guide-count absolute -left-7 -bottom-7 size-16 rounded-full border-4 border-white bg-amber-400 text-amber-950 shadow-xl flex items-center justify-center font-display font-black text-4xl" aria-hidden="true">{count}</span>
+        <span key={count} className="orbi-guide-count absolute -left-7 -bottom-7 max-[480px]:left-2 max-[480px]:-bottom-14 max-[480px]:size-14 size-16 rounded-full border-4 border-white bg-amber-400 text-amber-950 shadow-xl flex items-center justify-center font-display font-black text-4xl" aria-hidden="true">{count}</span>
       )}
     </section>
   );

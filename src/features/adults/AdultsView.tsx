@@ -4,7 +4,7 @@
  */
 
 import { useState, useEffect } from 'react';
-import { Shield, Volume2, VolumeX, Eye, ArrowLeft, Trash2, Heart, Info, HelpCircle } from 'lucide-react';
+import { Shield, Volume2, VolumeX, Eye, ArrowLeft, Trash2, Heart } from 'lucide-react';
 import { OrbiKidsButton, OrbiKidsIconButton, OrbiKidsCard } from '../../components/OrbiKidsComponents';
 import { soundManager } from '../../shared/audio/SoundManager';
 import { clearAllProjects } from '../../shared/persistence/indexedDb';
@@ -17,6 +17,7 @@ import { BLOCKS } from '../../data/blockCatalog';
 import { forgetAllFigures } from '../figures/ownFigures';
 import { BackupPanel } from './BackupPanel';
 import { DevicePanel } from './DevicePanel';
+import { PrivacyPanel } from './PrivacyPanel';
 import VERSION from '../../../version.json';
 
 interface AdultsViewProps {
@@ -283,18 +284,7 @@ export default function AdultsView({ onBack }: AdultsViewProps) {
             </div>
           </div>
 
-          {/* Privacy & Safety Information */}
-          <div className="bg-amber-50 p-4 rounded-2xl border border-amber-100 text-sm">
-            <h3 className="font-display font-bold text-amber-900 flex items-center gap-1.5 mb-2">
-              <Info size={18} className="text-amber-500" />
-              <span>Privacidad Segura Infantil</span>
-            </h3>
-            <ul className="list-disc list-inside space-y-1.5 text-amber-800 text-xs">
-              <li><strong>Sin internet:</strong> Las creaciones se guardan localmente en el dispositivo.</li>
-              <li><strong>Privacidad total:</strong> No requerimos correo, nombre, fotos ni perfiles.</li>
-              <li><strong>Libre de anuncios:</strong> No incluye compras integradas, anuncios, chat ni enlaces nocivos.</li>
-            </ul>
-          </div>
+          <PrivacyPanel />
 
           {/* ORBI MOTION INTEGRITY Diagnostic Module */}
           {devTools && <div className="bg-slate-900 text-slate-100 p-4 rounded-2xl border border-slate-800 font-mono text-xs">
